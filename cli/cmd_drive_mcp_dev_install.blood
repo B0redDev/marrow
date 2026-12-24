@@ -4683,7 +4683,7 @@ test "cli_install_prism_idempotent_layouts_pack_shaders_loaders_and_traversal" {
             assert cmd_install(["install", "--prism", "1.21.1", "--prism-dir", prism_root.clone(), "--name", "Ok", "--clot", "${base}/../evil.clot"]) == 2u8
 
             // (e) --dry-run --json writes nothing, emits valid JSON, and auto-discovers core jars over legacy jars.
-            let auto_dir: str = pjoin_os(fake_la, "marrow")
+            let auto_dir: str = pjoin_os(pjoin_os(fake_la, "marrow"), "lib")
             assert fs_write_text(pjoin_os(auto_dir, "marrow-agent-core.jar"), "PK-auto-core")
             assert fs_write_text(pjoin_os(auto_dir, "marrow-bridge-core.jar"), "PK-auto-bridge")
             assert fs_write_text(pjoin_os(auto_dir, "marrow-agent.jar"), "PK-auto-legacy")
