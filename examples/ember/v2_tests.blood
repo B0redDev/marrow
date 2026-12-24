@@ -3245,25 +3245,25 @@ priv layer V2tGatedCloseWorldWrite(
     fn open_screen(player_id: u32, screen_id: u16, dim: i32, x: i32, y: i32, z: i32) -> bool {
         provide { marrow.SimHost(s) } { marrow.WorldWrite.open_screen(player_id, screen_id, dim, x, y, z) }
     }
-    fn port_register(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8, access: u8, capacity: i64) -> bool {
+    fn port_register(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64, access: u8, capacity: i64) -> bool {
         provide { marrow.SimHost(s) } { marrow.WorldWrite.port_register(dim, x, y, z, face, domain, access, capacity) }
     }
-    fn port_unregister(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8) -> bool {
+    fn port_unregister(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> bool {
         provide { marrow.SimHost(s) } { marrow.WorldWrite.port_unregister(dim, x, y, z, face, domain) }
     }
-    fn port_insert(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8, rh: u64, mid: u32, amt: i64, sim_only: bool) -> i64 {
+    fn port_insert(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64, rh: u64, mid: u32, amt: i64, sim_only: bool) -> i64 {
         provide { marrow.SimHost(s) } { marrow.WorldWrite.port_insert(dim, x, y, z, face, domain, rh, mid, amt, sim_only) }
     }
-    fn port_extract(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8, rh: u64, mid: u32, max_amt: i64, sim_only: bool) -> i64 {
+    fn port_extract(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64, rh: u64, mid: u32, max_amt: i64, sim_only: bool) -> i64 {
         provide { marrow.SimHost(s) } { marrow.WorldWrite.port_extract(dim, x, y, z, face, domain, rh, mid, max_amt, sim_only) }
     }
-    fn port_transfer(sd: i32, sx: i32, sy: i32, sz: i32, sf: u8, dd: i32, dx: i32, dy: i32, dz: i32, df: u8, dom: u8, rh: u64, mid: u32, max_amt: i64) -> i64 {
+    fn port_transfer(sd: i32, sx: i32, sy: i32, sz: i32, sf: u8, dd: i32, dx: i32, dy: i32, dz: i32, df: u8, dom: u64, rh: u64, mid: u32, max_amt: i64) -> i64 {
         provide { marrow.SimHost(s) } { marrow.WorldWrite.port_transfer(sd, sx, sy, sz, sf, dd, dx, dy, dz, df, dom, rh, mid, max_amt) }
     }
     fn player_effect(pid: u64, eh: u64, dur: i32, amp: u8, amb: bool, show: bool) -> bool {
         provide { marrow.SimHost(s) } { marrow.WorldWrite.player_effect(pid, eh, dur, amp, amb, show) }
     }
-    fn port_sync_state(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8, rh: u64, mid: u32, amt: i64) -> bool {
+    fn port_sync_state(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64, rh: u64, mid: u32, amt: i64) -> bool {
         provide { marrow.SimHost(s) } { marrow.WorldWrite.port_sync_state(dim, x, y, z, face, domain, rh, mid, amt) }
     }
     fn close_screen() -> bool {

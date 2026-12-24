@@ -5,7 +5,7 @@ A task is **not done** until all applicable items below pass against the real co
 1. **Real implementation:** No stubs, `todo`, dead placeholders, or bypassed paths. Keep changes consistent with `site/docs/specs/MARROW_ARCHITECTURE.md`, Blood's first-principles design (explicit capabilities, zero-allocation SoA/CSR hot paths, zero hidden reflection/Mixin/global mutable state), and the strict package DAG (`Tier(dep) < Tier(pkg)`).
 2. **Unit & property tests:** Add or update `blood test` cases (using `marrow.SimHost` for mods) plus property/edge-case tests for parsers, codecs, solvers, and wire formats. Guard hot paths with `@budget(max_heap_allocs: 0)`.
 3. **End-to-end tests:** Exercise the change through Marrow's actual compiled runtime (`marrow.dll`/`.dylib`/`.so`, `marrow-agent.jar`, `pack.clot`) and headless `packages/agent/agent` driver (`tests/e2e`), covering both happy paths and failure/quarantine paths (e.g. `401`/`403`, bad input, trap isolation, clean exit `0`).
-4. **Keyframe snapshots (visual, UI, shader, or host-hook changes):** Capture real frames across affected Minecraft versions (`1.7.10`, `1.21.1`, `26.1.2`) through `tests/e2e` (`/screenshot`) and add or intentionally update the matching golden PNG snapshot (inspecting the `5x` diff PNG whenever a snapshot changes). Never snapshot mockups or fake UIs.
+4. **Keyframe snapshots (visual, UI, shader, or host-hook changes):** Capture real frames on Minecraft `26.4.1` (`VLatest`) through `tests/e2e` (`/screenshot`) and add or intentionally update the matching golden PNG snapshot (inspecting the `5x` diff PNG whenever a snapshot changes). Never snapshot mockups or fake UIs.
 5. **Docs & receipts:** Keep `///` doc comments directly above every `pub` item (no blank line between doc and item) for `site/scripts/gen_docs.ts`. Never fabricate benchmark numbers; record `null` or `pending` until measured on hardware.
 
 ## Stop-and-Log Dogfooding Ledgers
@@ -28,7 +28,7 @@ A task is **not done** until all applicable items below pass against the real co
 - **Explicit non-Blood exceptions (call out any new one before adding):**
   - `site/` (`marrowmc.com` browser frontend: React + TypeScript + Vite SSR, fed by `marrow docs --json` and `marrow bench --json`).
   - `host` and JVM-side FFM/comparator tests (`NativeE2eTest.java`, `JavaBlockEntityBench.java`) that must execute inside Minecraft's JVM.
-  - `packages/engine/sys/c/*.c` thin C11 OS/OpenGL/JNI shim (shrink as Blood gains native equivalents; log gaps in `site/docs/ledgers/BLOOD_FEEDBACK.md`).
+  - `packages/engine/sys/c/*.c` (and `.m` on macOS) thin C11/ObjC OS/GPU shim; JNI is removed in favor of JDK 25 FFM (shrink as Blood gains native equivalents; log gaps in `site/docs/ledgers/BLOOD_FEEDBACK.md`).
 
 ## In-Game UI Must Feel Native to Minecraft (No Web Components)
 - **True to Minecraft's art form:** Reserve sleek web styling (`oc-2` rounded cards, smooth CSS curves, hairline dividers) for `marrowmc.com`, **never** inside Minecraft! In-game UI (mods, HUDs, drawers, machines, terminals) must look like authentic Minecraft / AE2 / Ender IO / Mekanism / Jade UI:
@@ -41,7 +41,7 @@ A task is **not done** until all applicable items below pass against the real co
 
 ## Version Policy (Latest Stable Minecraft Only)
 - **Always target `VLatest`:** Marrow targets the latest stable Minecraft Java Edition release only (`26.4.1` as of December 2026). We ship for the newest release first, and Marrow's version is tied to its #1 supported Minecraft version.
-- **Older versions are best-effort:** `1.7.10` is frozen, and `1.21.1` / `26.1.2` receive minimal maintenance only. Direct all new engineering effort to Minecraft `VLatest`.
+- **Older versions are archived:** `1.7.10`, `1.21.1`, `26.1.2`, Java 8, and JNI are archived on branch `archive/legacy-multi-version` (`9b5f0c51`) and removed from `main`. `main` targets JDK 25 FFM and unobfuscated Minecraft `26.4.1` (`com.marrow.mc264`) only.
 - **Renderer direction:** Do not invest in new OpenGL 4.1 micro-optimizations. Build the next `GpuDispatch` RHI around Vulkan and native Metal targeting Mojang's `Renderpearl` (`GpuBackend`).
 
 ## Standalone Ecosystem Only (Zero Fallbacks)

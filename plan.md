@@ -41,7 +41,7 @@ Use the move to Minecraft `26.4.1` to remove five full problem classes before ex
   - Implement `ClassFileHooker.java` using the standard `java.lang.classfile.ClassFile` API (automatic `StackMapTable` generation, zero manual constant-pool or offset rewriting) with unit tests verifying `ClassFile.verify`.
   - Migrate active `26.x` hooks onto `ClassFileHooker`, then delete `ClassFilePatcherV2` and `McptLowerer` once no callers remain.
   - Exit check: `ClassFileHookerTest` passes and all active hook plans produce verified classfiles.
-- [ ] **M1.3 Direct-compiled `26.4.1` typed host adapter and proxies.** *(in progress: `MC_26_4_1`, `Mc264Hooks`, `Mc264HooksTest` [12/12 real classes verified], `MarrowBlock`, `MarrowItem`, `MarrowBlockItem`, `MarrowPayload`, `Mc264Adapter`, and `HostCoreAgent` wiring landed; retiring `MinecraftAdapter26`, `Proxy*Factory`, `SymbolTable`, and `MVMAP` remains once `Mc264Adapter` hits full live parity)*
+- [ ] **M1.3 Direct-compiled `26.4.1` typed host adapter and proxies.** *(in progress: `MC_26_4_1`, `Mc264Hooks`, `Mc264HooksTest` [12/12 real classes verified], `MarrowBlock`, `MarrowItem`, `MarrowBlockItem`, `MarrowPayload`, `Mc264Adapter`, `McntDefs`, and `HostCoreAgent` wiring landed; `MinecraftAdapter26`, `Mc26PatchPlan`, `Proxy*Factory`, `MarrowPayloadFactory`, and `HostNetPayloadBridge` deleted; remaining: retire `SymbolTable`/`MVMAP` from the last reflective helpers and finish live `Mc264Adapter` command/entity parity for `#58`, `#62`, `#65`)*
   - Rebase on `origin/main` first and merge with any parallel `26.4.1` work if it landed.
   - Add `MC_26_4_1` to `packages/core/wire` and regenerate `HostAbi.java` via `marrow abi-gen`.
   - Cache the SHA-1-verified official Mojang `26.4.1` `client.jar` (`c51ee711a01fe08367403248f57ab6be85b372ac`) and compile-only libraries outside git (`host/build/mc-cache/26.4.1/` or `MARROW_MC_JAR`).
@@ -65,14 +65,14 @@ Use the move to Minecraft `26.4.1` to remove five full problem classes before ex
   - Stop swallowing `SVC_ERR_DENIED`, `SVC_ERR_UNKNOWN_OP`, and `SVC_ERR_BAD_ARG` into `0` / `false` / `0.0` in `packages/sdk/bmod_layers.blood`.
   - Surface explicit error diagnostics / `SdkError` (trap or record and propagate on capability denial and ABI mismatch; return `Result` on recoverable host failures).
   - Exit check: SDK and loader tests prove denied and unknown opcodes fail loudly instead of returning silent defaults.
-- [ ] **M2.3 Generate the entire SDK boundary from one schema.** *(in progress: `FusedRuntimeInvoker` now uses the 8-byte-aligned thread-local 64 KiB scratch buffer instead of per-call `calloc`/`free`; full service-IDL codegen and direct typed `provide` remain)*
+- [ ] **M2.3 Generate the entire SDK boundary from one schema.** *(in progress: `packages/core/wire/sdk_schema.blood` + `marrow abi-gen --out-sdk-opcodes` now generates `packages/sdk/opcodes_gen.blood` for all 11 services / 136 opcodes, and `FusedRuntimeInvoker` uses the thread-local 64 KiB scratch buffer; remaining: full codec/`bmod_layers`/`loader` dispatch codegen and direct typed `provide`)*
   - Extend `packages/core/wire/abi_schema.blood` and `marrow abi-gen` to declare all SDK services, methods, types, side (`Common`, `Client`, `Server`), and capability bits.
   - Generate `OP_*` tables, `vtable_proxy` codecs, `bmod_layers`, and `runtime` dispatch from the schema, enforced by `marrow abi-gen --check`.
   - Provide direct typed `provide` wiring for fused `.clot` packs (zero byte-marshaling) and keep the versioned vtable strictly for standalone `.bmod`s.
   - Add logical player action bindings on `Client`/`Input` (`jump`, `sneak`, `sprint`, `attack`, `use`, honoring the player's configured keybindings instead of raw GLFW codes) and server-side player movement/pose flags on `WorldRead` (`is_sneaking`, `is_jumping`, `on_ground`) for the M2.5 `Client`/`Server` split (ref `#62`).
   - Add live registry block name <-> `u32` `BlockState` ID lookup (`WorldRead.block_state_id(name)` / `WorldRead.block_state_name(id)`) backed by `Mc264Adapter` so mods can resolve vanilla and mod blocks (for example `"minecraft:obsidian"`) without hardcoded numeric IDs (ref `#62`, `#23`).
   - Exit check: `marrow abi-gen --check` passes with zero drift; SDK and runtime loader tests pass.
-- [ ] **M2.4 Typed runtime-owned mod state and typed event arguments.** *(in progress: `packages/sdk/state.blood` `StateLease<T>`, `state_claim`/`state_release`/`state_drop`, `EventOutcome`, and `DamageOutcome` landed and `examples/probe` migrated; codegen-owned `State`, typed event hook args, and remaining examples remain)*
+- [ ] **M2.4 Typed runtime-owned mod state and typed event arguments.** *(in progress: `packages/sdk/state.blood` now provides `StateLease<T>`, `state_claim`/`state_release`/`state_drop`, `EventOutcome`, `DamageOutcome`, `BlockEvent`, `CommandEvent`, and `CombatEvent`, and `examples/probe` is migrated; remaining: codegen-owned `State`, typed event hook args in `manifest/codegen.blood`, and migrating the other 5 examples)*
   - Update `packages/core/manifest/codegen.blood` and `packages/sdk` so the generated entrypoint shim owns each mod's `State` (removing per-mod `std.hot.try_box_*` and `state_handle_get`/`set` boilerplate).
   - Pass typed event structs into hooks and return `EventOutcome`, replacing ambient `Core.event_context()`, `Core.cancel_event()`, `Core.combat_info()`, and `WorldWrite.set_damage_out()`.
   - Migrate `examples/*` to the typed state and event contract.
@@ -86,28 +86,28 @@ Use the move to Minecraft `26.4.1` to remove five full problem classes before ex
 - [x] **M3.1 Remove mod-specific constants from `VirtualPackV2`.**
   - Delete hardcoded `enderio:*` and `mekanism:*` model/texture fallbacks from `VirtualPackV2.java`; move upstream-JAR asset normalization into `packages/agent/importer` at build time.
   - Exit check: `VirtualPackV2Test` and `importer` tests pass; zero mod namespaces remain in `VirtualPackV2.java`.
-- [ ] **M3.2 Replace `VanillaJeiTransferBridge` and add stateful recipe hook.**
+- [x] **M3.2 Replace `VanillaJeiTransferBridge` and add stateful recipe hook.** *(`VanillaJeiTransferBridge` deleted; generic `ContainerTransfer` + `ContainerTransferTest` and SDK `CraftInput`/`CraftOutput` landed; host-side `26.4.1` recipe-evaluator hook wiring tracks with `Mc264Adapter`)*
   - Replace JEI-specific `marrow:jei_utility` / `JUT1` / `JUT2` code in `hostcore` with a generic server-side container slot-transfer contract.
   - Add a first-class stateful / crafting-remainder recipe hook to the SDK so custom serializers do not stall in `VirtualPackV2.getRaw`.
   - Exit check: host and SDK tests pass; zero `jei` references remain in `host/src/main`.
 - [x] **M3.3 Open `PortBus` to namespaced resource domains.**
   - Replace the closed 4-value `u8` `PORT_DOMAIN_*` enum with namespaced `u64` domain hashes, keeping well-known constants for `marrow:item`, `marrow:fluid`, `marrow:energy`, and `marrow:chemical`.
   - Exit check: `sdk`, `world_mirror`, `runtime`, and `VanillaPortBusBridgeTest` pass, including a custom third-party domain test.
-- [ ] **M3.4 Evict `Vessel` and `Bloodstream` remnants from core.** *(in progress: `packages/runtime/shader_drawer.blood` and `bloodstream.host_drawer` IPC deleted; `Vessel*`, `Shader*`, and `packages/core/glsl` remain)*
+- [ ] **M3.4 Evict `Vessel` and `Bloodstream` remnants from core.** *(in progress: `shader_drawer.blood`, `VesselMmdl2Exporter`, `VesselSectionCompileDelegate`, `VesselRuntime`, `ShaderGbufferBridge`, `ShaderShadowPassDriver`, and `NativeShaderBridge` are all deleted; remaining: `packages/core/glsl` [still imported by `packages/engine/gpu` and `MarrowMC/bloodstream`] and `RuntimeCore.shader_host`)*
   - Remove `packages/runtime/shader_drawer.blood` and the `bloodstream.host_drawer` string-flag IPC; replace `hud.hidden` config IPC with a typed `Client` call.
   - Move `VesselMmdl2Exporter`, `VesselSectionCompileDelegate`, `ShaderGbufferBridge`, `ShaderShadowPassDriver`, `NativeShaderBridge`, and `packages/core/glsl` out of core behind a minimal `Renderpearl`-aligned RHI / host-extension contract.
   - Exit check: zero `bloodstream` or `vessel` coupling remains in `host/src/main` or `packages/runtime`; host and runtime tests pass.
-- [ ] **M3.5 Shrink `packages/sdk` kernel and clarify `packages/game` surface.** *(in progress: dropped `math` dep from `packages/sdk`; `combat`, `ai`, `theme`, `mesh` and `packages/game` audit remain)*
+- [ ] **M3.5 Shrink `packages/sdk` kernel and clarify `packages/game` surface.** *(in progress: dropped `math` dep from `packages/sdk`; external-repo audit confirmed `thermo` is used by `MarrowMC/mekanism` and `world_pool` by `mekanism`/`enderio`/`refinedstorage`/`laserio`, so both stay as opt-in libraries; remaining: move `EntityId` to `prim` and drop `combat`/`ai`/`theme`/`mesh` from `packages/sdk`)*
   - Move minimal shared IDs (such as `EntityId`) into `prim` and remove `combat`, `ai`, `theme`, and `mesh` from `packages/sdk/package.blood`.
   - Keep `packages/game/*` as opt-in libraries outside the core SDK ABI; audit zero-consumer packages (`thermo`, `world_pool`) against external `MarrowMC/*` repos before removing or relocating.
   - Exit check: `marrow check .` passes with zero DAG violations and a smaller `packages/sdk` dependency set.
 
 ### Phase 4: Upstream Blood Toolchain, E2E Probes, and Docs Sync
-- [ ] **M4.1 External workspace dependencies in Blood (`BLD-006`).**
+- [ ] **M4.1 External workspace dependencies in Blood (`BLD-006`).** *(checked upstream `docs/guide/packages.md`: Blood `0.0.21` supports `.Git { url, tag | branch | rev, path? }` + `blood pkg lock` with workspace siblings following the commit; `.Path` remains workspace-internal; switch external mod repos to `.Git` or add out-of-workspace `.Path` upstream once on `0.0.21+`)*
   - Open a PR on `anomalyco/blood` (or `anomalyco/blood-private`, whichever is canonical) to support external `path:` / package dependencies in `workspace.blood`.
   - Once released, retire `stage_sdk_and_mods_workspace` temp-copy staging in `cli/util.blood`.
-- [ ] **M4.2 Safe `--cdylib` unload in Blood (`BLD-001`).**
+- [ ] **M4.2 Safe `--cdylib` unload in Blood (`BLD-001`).** *(tracked upstream as `anomalyco/blood#2472` with full `compiler/llvm/ffi/cdylib_embed.blood` root cause; requires `blood 0.0.21+` bootstrap to build and test a fix PR)*
   - Open a PR upstream to unregister the runtime TLS destructor (`FlsFree` / `pthread_key_delete`) on library unload.
-- [ ] **M4.3 Live world probes (`BLK-028`) and docs sync.**
+- [ ] **M4.3 Live world probes (`BLK-028`) and docs sync.** *(in progress: `agent.world_probe_json` + `Mc264Adapter.publishWorldProbe` wired; `AGENTS.md`, `MARROW_ARCHITECTURE.md`, and `BLOCKERS.md` synced; remaining: live `26.4.1` inventory/port probes and full `site/` guide pass)*
   - Expose blocks, inventories, and ports in `GET /state` for live E2E assertions.
   - Update `AGENTS.md`, `site/docs/specs/MARROW_ARCHITECTURE.md`, `README.md`, and `site/` guides to match JDK 25 `26.4.1` and SDK v3, then deploy `marrowmc.com`.

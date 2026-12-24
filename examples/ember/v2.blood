@@ -1295,7 +1295,7 @@ priv fn ehk_endpoint_has_buffered(
     y: i32,
     z: i32,
     face: u8,
-    domain: u8,
+    domain: u64,
     probe_hash: u64,
     cap: i64,
 ) -> bool needs { marrow.WorldWrite } {

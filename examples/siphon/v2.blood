@@ -299,7 +299,7 @@ priv fn v2_portbus_step_domain(
     dx: i32,
     dy: i32,
     dz: i32,
-    domain: u8,
+    domain: u64,
     max_amount: i64,
     fallback_self_hash: u64,
 ) -> i64 needs { marrow.WorldRead, marrow.WorldWrite } {
