@@ -423,9 +423,6 @@ public final class HostCoreRuntime {
     private final boolean agentEnabled;
     private final boolean dedicatedServer;
     private final long startNs;
-    private final WorldLoadAccel.PhaseTracker worldLoadPhases = WorldLoadAccel.phases();
-    private final WorldLoadAccel.FrameSpikeTracker frameSpikeTracker = new WorldLoadAccel.FrameSpikeTracker();
-    private long lastSpikeFrameNs;
     private final long eventRingCap;
     private final long cmdRingCap;
     private final long diagRingCap;
@@ -1617,7 +1614,6 @@ public final class HostCoreRuntime {
             diagRing.error("NATIVE_INIT_FAILED", msg);
             throw new IllegalStateException(msg);
         }
-        worldLoadPhases.markOnce(WorldLoadAccel.PHASE_NATIVE_INIT);
         long bootUs = Math.max(1L, (System.nanoTime() - startNs) / 1000L);
         if (hostFrame.getLong(HostAbi.HF_BOOT_US) == 0L) {
             hostFrame.putLong(HostAbi.HF_BOOT_US, bootUs);
@@ -3777,17 +3773,6 @@ public final class HostCoreRuntime {
         long nowFrameNs = System.nanoTime();
         long frameIdx = frameCount + 1L;
         frameCount = frameIdx;
-        if (frameIdx == 1L) {
-            worldLoadPhases.markOnce(WorldLoadAccel.PHASE_FIRST_FRAME);
-        }
-        long prevSpikeNs = this.lastSpikeFrameNs;
-        this.lastSpikeFrameNs = nowFrameNs;
-        if (prevSpikeNs != 0L) {
-            String spikeLine = frameSpikeTracker.recordFrameNanos(nowFrameNs - prevSpikeNs);
-            if (spikeLine != null) {
-                System.out.println(spikeLine);
-            }
-        }
         hostFrame.putLong(HostAbi.HF_FRAME_INDEX, frameIdx);
         hostFrame.putLong(HostAbi.HF_WALL_TIME_NS, nowFrameNs - startNs);
         flushInputToHostFrame();
@@ -4005,8 +3990,6 @@ public final class HostCoreRuntime {
 
     /** Handles world load and dispatches {@code HOOK_WORLD_LOAD}. */
     public int onWorldLoad(Path newWorldDir) {
-        frameSpikeTracker.resetForWorldLoad();
-        this.lastSpikeFrameNs = System.nanoTime();
         if (dedicatedServer && !initialized) {
             ensureServerInitialized();
         }
@@ -7264,11 +7247,6 @@ public final class HostCoreRuntime {
     public NativeBackend backend() { return backend; }
     public Path gameDir() { return gameDir; }
 
-    /** Returns the {@code t=0} microsecond phase profiler anchored at agent {@code premain}. */
-    public WorldLoadAccel.PhaseTracker worldLoadPhases() { return worldLoadPhases; }
-
-    /** Returns the continuous frame-1 spike counter tracker (reset only on world load). */
-    public WorldLoadAccel.FrameSpikeTracker frameSpikeTracker() { return frameSpikeTracker; }
     public Path worldDir() { return worldDir; }
     public int mcVersion() { return mcVersion; }
     public boolean isHeadless() { return headless; }

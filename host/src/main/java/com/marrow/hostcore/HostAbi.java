@@ -40,6 +40,8 @@ public final class HostAbi {
     public static final int MC_1_21_1 = 12101;
     /** Minecraft 26.1.2 version identifier. */
     public static final int MC_26_1_2 = 260102;
+    /** Minecraft 26.4.1 version identifier. */
+    public static final int MC_26_4_1 = 260401;
     /** Number of key bits in HostFrame.key_bitmap. */
     public static final int KEY_COUNT = 512;
     /** Maximum UTF-8 byte length of the HostFrame scratch status buffer. */
