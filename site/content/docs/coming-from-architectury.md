@@ -5,18 +5,18 @@ description: Collapse common/, fabric/, and neoforge/ 3-subproject Gradle splits
 
 ← **Coming from hub:** [compare all 16 ecosystems and search concepts](coming-from.md).
 
-Architectury exists to bridge Fabric and NeoForge when you want one codebase. Because Marrow is a single standalone loader across unmodified vanilla `1.7.10`, `1.21.1`, and `26.1.2` (all 3 enter a real world live with 17 mods and `0` traps; full mod parity continues expanding), the entire multiloader split goes away: one folder, one manifest, one build command, and zero `@ExpectPlatform` stubs.
+Architectury exists to bridge Fabric and NeoForge when you want one codebase. Because Marrow is a single standalone loader targeting unmodified vanilla Minecraft `26.4.1` (plus one `lts` track for fixes starting at `27.1`), the entire multiloader split goes away: one folder, one manifest, one build command, and zero `@ExpectPlatform` stubs.
 
 ## At a glance
 
 | In Architectury | In Marrow | Key difference |
 |---|---|---|
 | common/ + fabric/ + neoforge/ | One Blood package folder | No subproject Gradle split or duplicate manifests. |
-| @ExpectPlatform | Direct SDK call (`marrow.*`) | Call `Host`, `Ui`, `World`, `Data`, or `Gpu` directly; no stub class. |
+| @ExpectPlatform | Direct SDK v3 call (`marrow.*`) | Call `Core`, `Ui`, `WorldRead`, `WorldWrite`, `Data`, or `Gpu` directly; no stub class. |
 | DeferredRegister wrapper | `content.ContentPackBuilder` | One builder; no per-loader bootstrap or `register()` shim. |
 | Platform.isFabric() / isNeoForge() | Not needed | Marrow is the only loader; there are no sibling loader branches. |
 | Platform.getEnvironment() | `side: .Client` / `.Server` / `.Both` | Declared statically in `marrow.blood`. |
-| Per-MC-version git branches | `marrow.Host.mc_version()` | One codebase targeting `1.7.10`, `1.21.1`, and `26.1.2`. |
+| Per-MC-version git branches | `sdk:` + `marrow.Core.mc_code()` | Mods compile against `namespace marrow`, not `net.minecraft.*`; host adapters absorb MC drops. |
 
 ## 1. Folder layout: 3 subprojects to 1 package {#folder-layout}
 
@@ -48,7 +48,7 @@ Compare a minimal Architectury repository with the exact same mod in Marrow:
 
 ## 2. @ExpectPlatform to direct calls {#expect-platform}
 
-Instead of throwing `AssertionError` in a `common/` stub and duplicating the method in `fabric/` and `neoforge/`, call `marrow.Host` or `marrow.World` directly. The host agent handles version differences under the hood.
+Instead of throwing `AssertionError` in a `common/` stub and duplicating the method in `fabric/` and `neoforge/`, call `marrow.Core`, `marrow.WorldRead`, or `marrow.WorldWrite` directly. The per-MC host adapter handles version differences under the hood.
 
 :::compare
 ```java label=Architectury title="Java (3 files)"
@@ -66,8 +66,8 @@ public class EmberExpectPlatform {
 namespace ember
 
 /// Reads the mod theme directly with no per-loader wrapper.
-pub fn read_theme_config() -> str needs { marrow.Host } {
-    marrow.Host.cfg("ember.theme", "light")
+pub fn read_theme_config() -> str needs { marrow.Core } {
+    marrow.Core.cfg_get_str("ember.theme", "light")
 }
 ```
 :::
@@ -119,7 +119,7 @@ pub fn register_bricks(mut pack: content.ContentPackBuilder) {
 
 ## 4. Platform.isFabric() and version checks {#platform-checks}
 
-Delete every `Platform.isFabric()` and `Platform.isNeoForge()` check. For client vs. server separation, use `side` in `marrow.blood` (`.Client`, `.Server`, or `.Both`). In the rare case you need different Minecraft version behavior, such as minimum Overworld build height on `1.7.10` (`0`) vs. `1.21.1`/`26.1.2` (`-64`), compare `marrow.Host.mc_version()` against `wire.MC_*` constants.
+Delete every `Platform.isFabric()` and `Platform.isNeoForge()` check. For client vs. server separation, use `side` in `marrow.blood` (`.Client`, `.Server`, or `.Both`). In the rare case you need to branch on the running Minecraft drop (for example between `latest` and `lts`), compare `marrow.Core.mc_code()` against `wire.MC_*` constants (such as `wire.MC_26_4_1`, `260401`).
 
 :::compare
 ```java label=Architectury
@@ -133,40 +133,38 @@ if (Platform.isFabric()) {
 ```blood label=Marrow
 namespace ember
 
-/// Returns the minimum Overworld build Y for the running Minecraft version.
-pub fn overworld_min_y() -> i32 needs { marrow.Host } {
-    if marrow.Host.mc_version() == wire.MC_1_7_10 {
-        return 0i32
-    }
-    -64i32
+/// Returns true when running on Minecraft 26.4.1 or newer.
+pub fn is_mc_26_4_1_or_newer() -> bool needs { marrow.Core } {
+    marrow.Core.mc_code() >= wire.MC_26_4_1
 }
 
-test "overworld_min_y handles 1.7.10 and modern versions" {
+test "is_mc_26_4_1_or_newer checks Core.mc_code" {
     let sim = marrow.sim_new()
     let _: u32 = std.sync.Shared.with_mutex<marrow.SimState, u32>(
         sim,
         |mut st: marrow.SimState| -> u32 {
-            st.mc_version = wire.MC_1_7_10
+            st.mc_version = wire.MC_26_4_1
             st.mc_version
         },
     )
     provide { marrow.SimHost(sim) } {
-        assert overworld_min_y() == 0i32
+        assert is_mc_26_4_1_or_newer()
     }
     marrow.sim_close(move sim)
 }
 ```
 :::
 
-## 5. One manifest for all three versions {#one-manifest}
+## 5. One manifest and SDK range {#one-manifest}
 
-List every target Minecraft version in `marrow.blood` and fuse per target version. All three versions share `marrow-agent-core.jar` (Java 8 JNI on `1.7.10`, Java 21 JNI or Java 25 FFM on `1.21.1` and `26.1.2`).
+Declare your Marrow SDK SemVer range (`sdk:`) and target Minecraft version (`mc:`) in `marrow.blood`. `marrow-agent-core.jar` runs on JDK 25 FFM and enforces `MMET` v1 compatibility when mounting each fused `.clot`.
 
 ```blood title=ember/marrow.blood
 Mod {
     id: "ember"
     name: "Ember"
     version: "0.1.0"
+    sdk: "^0.3.1"
     side: .Both
     mc: ["26.4.1"]
     caps: [.Assets, .Hud]

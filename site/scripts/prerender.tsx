@@ -85,7 +85,6 @@ const CLI_COMMANDS = [
   "build",
   "fuse",
   "inspect",
-  "mvmap",
   "import-assets",
   "dev",
   "install",
@@ -123,6 +122,7 @@ const CLI_COMMANDS = [
   "update",
   "gc",
   "tree",
+  "logo",
 ] as const;
 const CLI_COMMAND_COUNT = CLI_COMMANDS.length;
 
@@ -258,6 +258,7 @@ const DOC_ALIASES: Record<string, string> = {
   "worldgen-and-factories": "first-machine",
   start: "quickstart",
   "bloodstream-shaders": "first-shaderpack-glsl",
+  "vessel-and-aot-patching": "architecture",
 };
 
 function escapeAttr(s: string): string {
@@ -337,7 +338,7 @@ function buildLlmsTxt(): string {
 - Runtime metadata & release list: ${ORIGIN}/registry/v1/runtime.json
 
 ## Public SDK v3 (\`packages/sdk\`, package \`marrow\`)
-11-service capability-split, side-scoped mod SDK v3 (\`.bmod\` ABI v3, declare \`sdk: "^0.3.1"\` and \`mc: ["26.4.1"]\` in \`marrow.blood\`) plus the \`marrow.SimHost\` test layer:
+13-service capability-split, side-scoped mod SDK v3 (174 opcodes, append-only \`.bmod\` ABI v4 with \`SDK1\` prefix compatibility; declare \`sdk: "^0.3.1"\` and \`mc: ["26.4.1"]\` in \`marrow.blood\`) plus the \`marrow.SimHost\` test layer:
 1. \`marrow.Core\`: timing, Minecraft version, host capabilities, logging, mod metadata, and deterministic RNG seed queries.
 2. \`marrow.Input\`: keyboard, pointer, buttons, scroll, typed characters, and active modifier keys.
 3. \`marrow.Assets\`: read-only pack assets, localization lookup, and asset existence probes.
@@ -349,7 +350,9 @@ function buildLlmsTxt(): string {
 9. \`marrow.WorldWrite\`: mutating blocks, fills, entities, damage, audio, player inventory, storage transfers, dirty chunk sections, and screens.
 10. \`marrow.Save\`: per-world opaque blob persistence, dirty flags, and string config key/value storage.
 11. \`marrow.Data\`: tag checks, recipe counts, definition IDs, and canonical hashes.
-12. \`marrow.SimHost\`: deterministic in-memory test layer providing all 11 SDK v3 services without a JVM.
+12. \`marrow.InputWrite\` (client-only): logical player action holds/clicks and local view turning.
+13. \`marrow.MenuWrite\` (client-only): queued open-menu slot clicks, buttons, recipe placement, and merchant trade selection.
+14. \`marrow.SimHost\`: deterministic in-memory test layer providing all 13 SDK v3 services without a JVM.
 
 ## Platform & Bundled Modules
 - **Minecraft 26.4.1 (JDK 25 FFM):** attach directly to unmodified vanilla via \`marrow-agent-core.jar\` (typed \`com.marrow.mc264\` + \`java.lang.classfile\` hooks, zero Forge, Fabric, Mixin, ASM, or JNI).
@@ -371,7 +374,6 @@ Derived directly from \`tests/bench/receipts/*.json\`.
 - Windows runtime core (\`marrow.dll\` + \`marrow-bridge-core.jar\` + \`marrow-agent-core.jar\`): ${fmtMiB(artifacts?.runtimeCoreWinBytes)} vs Fabric + API ${fmtMiB(loaders?.fabricPlusApiBytes)} (${fmtNum(comparisons?.fabricLoaderPlusApiOverMarrowCore, 2, "x")} smaller) vs NeoForge ${fmtMiB(loaders?.neoforgeBytes)} (${fmtNum(comparisons?.neoforgeLoaderOverMarrowCore, 2, "x")} smaller). macOS \`libmarrow.dylib\`: ${fmtMiB(artifacts?.libmarrowDylibBytes)}.
 - Offline 200-mod manifest fuse (\`marrow bench --mods 200\`): ${fmtNum(m200?.fuseColdMs, 3, " ms")} to ${fmtKiB(m200?.clotBytes)} \`.clot\`; warm \`mmap\` + header check: ${fmtNum(m200?.warmBootUs, 1, " us")}; asset lookup: ${fmtNum(m200?.assetLookupNs, 2, " ns/op")}.
 - 10,000-node SoA factory tick (${siphon?.edgeCount?.toLocaleString("en-US") ?? "7,500"} edges, ${siphon?.bytesAllocated ?? 0} B alloc): ${fmtNum(siphon?.avgUs, 2, " us/tick")} vs OpenJDK 25 \`HashMap<Long, BlockEntity>\` ${fmtNum(java10k?.avgUs, 2, " us/tick")} (${speedupHash} faster) and direct-ref OOP ${fmtNum(java10k?.directRefAvgUs, 2, " us/tick")} (${speedupDirect} faster).
-- Standalone Minecraft 1.21.1 FPS (\`RD=12\`, Java 21, LWJGL 3.3.3, preliminary 10 s unified \`bench-probe.jar\`, 3-trial receipts pending): RTX 3080 Ti Laptop 482.8 med FPS (+31.2% vs Vanilla 368.1, -71.1% vs Sodium stack 1,672.5); Apple M4 552.0 med FPS (+9.9% vs Vanilla 502.2, -23.8% vs Sodium stack 724.0). Earlier asymmetric-timer receipts were retracted.
 ## Routes
 - ${ORIGIN}/
 - ${ORIGIN}/download/ (launcher status, CLI/agent quickstart, releases, and Minecraft compatibility)

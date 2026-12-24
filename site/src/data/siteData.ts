@@ -86,17 +86,14 @@ export const HERO_SLIDES: readonly HeroSlide[] = [
 
 // Counts verified against cli/main.blood (registered_cli_subcommands), cli/cmd_new_check.blood (package_tier),
 // packages/core/wire/lib.blood (HOOK_ACTIVE_COUNT), packages/sdk (13-service SDK v3 opcodes),
-// packages/core/mappings/builtin.blood (MVMAP entries), packages/core/patch/spec.blood (MCPT1 targets),
 // host/src/build-core.ps1 (host-core suites), CrossLangWireTest.java (wire checks),
 // packages/core/pack/lib.blood (MAX_SECTIONS), and packages/game/datapack/c_tags.blood (C_TAG_COUNT).
 export const SITE_COUNTS = {
-  cliCommands: 41,
-  workspacePackages: 67,
-  workspaceEdges: 264,
+  cliCommands: 47,
+  workspacePackages: 66,
+  workspaceEdges: 256,
   hooks: 45,
   sdkV2Opcodes: 174,
-  mvmapEntries: 3339,
-  mcptTargets: 34,
   hostCoreSuites: 14,
   crossLangWireChecks: 952,
   clotSections: 16,
@@ -186,7 +183,7 @@ marrow drive wait 5
 marrow drive shot --stage final after.png
 marrow diff-png before.png after.png`;
 
-// Mirrors examples/ember/blade.blood using Blood 0.0.12 + 0.0.13 syntax.
+// Mirrors examples/ember/blade.blood (Blood 0.0.22).
 export const SLASH_CODE_CRIMSON_LINES = [
   "namespace ember",
   "",
@@ -215,21 +212,8 @@ export const SLASH_CODE_ICE_LINES = [
   "}",
 ] as const;
 
-export type McVersion = "1.7.10" | "1.21.1" | "26.1.2";
 export type OsId = "win" | "mac" | "linux";
 
-export function getInstallCommand(mc: McVersion, os: OsId): { cmd: string; label: string } {
-  const bootstrap =
-    os === "win"
-      ? "irm https://marrowmc.com/install.ps1 | iex"
-      : "curl -fsSL https://marrowmc.com/install.sh | sh";
-  return {
-    label: os === "win" ? "PowerShell" : os === "mac" ? "macOS" : "Linux",
-    cmd: `${bootstrap}
-marrow install --prism <dir> --mc ${mc}
-marrow new my-mod && marrow test my-mod`,
-  };
-}
 
 // Metadata consumed by /playground
 export interface CapDef {
@@ -328,7 +312,7 @@ export const CLOT_SECTIONS: ClotSection[] = [
     offsetHex: "0x002400",
     bytes: 1600,
     elems: "200 u64",
-    desc: "Engine (bits 0..9) and host (bits 16..18) capability masks per mod slot.",
+    desc: "Engine (bits 0..11) and host (bits 16..18) capability masks per mod slot.",
     record: "[u64; mod_count]",
   },
   {
@@ -1174,60 +1158,5 @@ components: {
   "!minecraft:lore": {}
 }`,
     note: "ENTRY_FLAG_REMOVED (bit 0) encodes Minecraft 1.21+ !minecraft:* component removals explicitly without carrying payload bytes.",
-  },
-];
-
-export interface EraComparison {
-  version: McVersion;
-  label: string;
-  runtime: string;
-  adapter: string;
-  status: string;
-  tone: StatusTone;
-  mappings: {
-    classes: number;
-    fields: number;
-    methods: number;
-  };
-  imageSrc?: string;
-  imageAlt?: string;
-  note: string;
-}
-
-// MVMAP total is tracked in SITE_COUNTS.mvmapEntries (3,339 entries across all three eras).
-export const ERA_COMPARISONS: readonly EraComparison[] = [
-  {
-    version: "1.7.10",
-    label: "Minecraft 1.7.10 · Java 8",
-    runtime: "Java 8 JNI + LWJGL 2",
-    adapter: "host-core (--release 8)",
-    status: "10/10 captures live",
-    tone: "live",
-    mappings: { classes: 128, fields: 188, methods: 334 },
-    imageSrc: "/media/standalone-1710-title.webp",
-    imageAlt: "Unmodified vanilla Minecraft 1.7.10 title screen running Marrow's Mojangles vitals HUD with zero Forge or LWJGL3ify",
-    note: "Java 8 JNI base with zero Forge; enters a real world live with 18 mods and 0 traps.",
-  },
-  {
-    version: "1.21.1",
-    label: "Minecraft 1.21.1 · Java 25",
-    runtime: "Java 25 FFM + LWJGL 3",
-    adapter: "host-core (versions/25)",
-    status: "Runtime live",
-    tone: "live",
-    mappings: { classes: 273, fields: 223, methods: 633 },
-    note: "Java 25 ClassFile API + FFM bridge; enters a real world live with 18 mods and 0 traps.",
-  },
-  {
-    version: "26.1.2",
-    label: "Minecraft 26.1.2 · Java 25",
-    runtime: "Java 25 FFM + LWJGL 3.4.1",
-    adapter: "host-core (versions/25)",
-    status: "Runtime live",
-    tone: "live",
-    mappings: { classes: 326, fields: 241, methods: 650 },
-    imageSrc: "/media/docs/quickstart-title.webp",
-    imageAlt: "Unmodified vanilla Minecraft 26.1.2 cherry-blossom title screen running Marrow's vitals HUD",
-    note: "Unobfuscated vanilla host with native FFM fast-path; enters a real world live with 18 mods and 0 traps.",
   },
 ];

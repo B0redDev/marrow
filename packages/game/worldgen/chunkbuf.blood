@@ -1,7 +1,7 @@
 namespace worldgen
 
 // ---------------------------------------------------------------------------
-// Chunk dimensions & MCHK wire ABI constants (docs/specs/WAVE5_WORLDGEN_DIMS.md §2.2)
+// Chunk dimensions & MCHK wire ABI constants
 // ---------------------------------------------------------------------------
 
 /// Horizontal chunk width along X in blocks.

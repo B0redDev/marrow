@@ -3,9 +3,9 @@ title: Data components and legacy NBT
 description: Preserve item durability, enchantments, lore, and custom NBT losslessly on Minecraft 26.4.1 using MCP1 component patches, MCD1 intern deltas, Java Modified UTF-8 in nbt, and meta_id checks in storage.
 ---
 
-Minecraft `1.7.10` stores item metadata as a numeric `(damage, NBTTagCompound)` pair, while `1.21.1` and `26.1.2` use typed `DataComponentPatch` maps with explicit `!minecraft:...` removals. Marrow bridges both models through one canonical representation in `packages/game/component` (Tier 2, depending on `wire` and `nbt`), keeping hot inventory structs fixed-size and allocation-free.
+Modern Minecraft (`26.4.1`, and `1.21.1+`) stores item metadata as typed `DataComponentPatch` maps with explicit `!minecraft:...` removals, while legacy `1.7.10` saves and assets used numeric `(damage, NBTTagCompound)` pairs. Marrow represents both through one canonical format in `packages/game/component` (Tier 2, depending on `wire` and `nbt`), keeping hot inventory structs fixed-size and allocation-free and retaining the `1.7.10` NBT converter for importing legacy data.
 
-## 1. One compact item model across three versions {#comp-model}
+## 1. One compact item model {#comp-model}
 
 Plain items never allocate metadata. For cross-mod resource identity, `packages/game/content/reskey.blood` defines `content.CanonicalKey { kind: u8, id_hash: u64 }` where `id_hash = xxh64("namespace:path", 0)` and bare names like `"iron_ingot"` normalize to `"minecraft:iron_ingot"` (`canonical_item_hash`, `canonical_parse_hash`). In `packages/game/resource`, an 8-byte `ResourceKey` packs a 4-bit `ResourceKind`, a 28-bit registry ID, and a 32-bit metadata identifier in bits `0..31` (`key_with_meta`, `key_meta_hash`, `key_base`), paired with `amount: i64` inside a 16-byte `ResourceStack`. Inside container transactions (`packages/game/storage/container_screen.blood`), `storage.SlotStack` carries `item_hash: u64`, `count: i32`, `max_stack: i32`, and `meta_id: u32`. See [Resources & canonical units](resources-and-units.md).
 

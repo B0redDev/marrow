@@ -1,7 +1,7 @@
 namespace gpu
 
 // Exact Wave 5 3D GPU vertex, instance, beam, and decoupled PBR material
-// layouts (`WAVE5_MASTER_ABI.md` section 4, `WAVE5_RENDER_AUDIO.md` sections 4-5),
+// layouts,
 // zero-allocation little-endian serializers, reusable `InstanceBatch` grouping,
 // 256-entry `MaterialLut` (`uMatLut`), and core-safe `WireframeBuilder` helpers.
 //

@@ -7,7 +7,7 @@ description: Define the Cinder Wastes floating-isles dimension with custom sky a
 > Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 > [!WARNING] ChunkGen and PortalIgnite are SimHost-only on 26.4.1
-> The `portal` frame-matching, coordinate-scaling, and `worldgen` helpers run today in `blood test` and `SimHost`. Live `.ChunkGen` and `.PortalIgnite` hook dispatch is not wired on the `1.21.1` or `26.1.2` hosts (planned for `VLatest`), and `marrow fuse` / `marrow check` warn when those hooks are declared for those targets.
+> The `portal` frame-matching, coordinate-scaling, and `worldgen` helpers run today in `blood test` and `SimHost`. Live `.ChunkGen` and `.PortalIgnite` hook dispatch is not wired on the `26.4.1` host yet, and `marrow fuse` / `marrow check` warn when unwired hooks are declared.
 
 **Goal:** Define the **Cinder Wastes** (`ember:cinder_wastes`) floating-isles dimension with custom sky and fog colors, then link it to the Overworld with an ignitable `marrow/portal` frame. Ignite and step through headlessly, tweak the fog tint on save, and compare both transition clips.
 
@@ -131,7 +131,7 @@ Mod {
     side: .Both
     mc: ["26.4.1"]
     caps: [.Assets, .Gen, .WorldRead, .WorldWrite]
-    // .ChunkGen runs in SimHost only on 1.21.1 / 26.1.2 (planned for VLatest).
+    // .ChunkGen currently runs in SimHost only (not yet wired on the 26.4.1 host).
     hooks: [.Init, .ChunkGen, .ServerTick]
     deps: []
 }
@@ -218,7 +218,7 @@ marrow inspect pack.clot --json
 
 ## 4. Ignite and step through headlessly {#capture}
 
-Start standalone vanilla Minecraft (`1.21.1` or `26.1.2`) with `--seed 0x6D6172726F77 --agent --headless`. Build a 4x5 blackstone frame, ignite it, start a `fixed_step` clip via `POST /record/start`, and walk inside.
+Start standalone vanilla Minecraft `26.4.1` with `--seed 0x6D6172726F77 --agent --headless`. Build a 4x5 blackstone frame, ignite it, start a `fixed_step` clip via `POST /record/start`, and walk inside.
 
 :::tabs
 ```sh label="marrow drive"

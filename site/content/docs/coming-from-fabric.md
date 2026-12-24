@@ -15,9 +15,9 @@ If you like Fabric because it stays small and explicit, Marrow will feel familia
 | ModInitializer / ClientModInitializer | `side: .Both` / `.Client` + `on_init` | No interface or entrypoint class string; declare `.Init` in `hooks`. |
 | Registry.register | `content.ContentPackBuilder` | Compiles blocks and items into a `.clot` `MCNT` table read via `marrow.Data`. |
 | HudRenderCallback | `hooks: [.Hud2d]` + `marrow.Ui` | Pixel-snapped immediate-mode widgets exposed in the live UI tree. |
-| ClientTickEvents.END_CLIENT_TICK | `hooks: [.ClientTick]` + `on_client_tick` | Read keys with `marrow.Host.tapped` and world state via `marrow.World`. |
-| Fabric Transfer API | `resource.Inventory` + `World.storage_transfer` | Uses the exact same **81,000** units/bucket (`1 mB = 81`, `1 bottle = 27,000`). |
-| ServerPlayNetworking | `marrow.Host.send_server` / `recv` | Framed binary channels keyed by `marrow.channel_hash("ns:id")`. |
+| ClientTickEvents.END_CLIENT_TICK | `hooks: [.ClientTick]` + `on_client_tick` | Read keys with `marrow.Input.key_just_pressed` and world state via `marrow.WorldRead`. |
+| Fabric Transfer API | `resource.Inventory` + `WorldWrite.storage_transfer` | Uses the exact same **81,000** units/bucket (`1 mB = 81`, `1 bottle = 27,000`). |
+| ServerPlayNetworking | `marrow.Net.send_server` / `recv` | Framed binary channels keyed by `marrow.channel_hash("ns:id")`. |
 | Loom + IDE hotswap | `marrow dev` (fast native reload) | Rebuilds one shadow-copied mod library on save and restores serialized state. |
 
 ## 1. The 13-service capability-split SDK v3 {#sdk-v2-services}
@@ -30,9 +30,9 @@ Instead of hunting across dozens of Fabric API callback interfaces, every runtim
 - `marrow.Net` (4 ops): framed channel messaging across server, player, and chunk-tracking scopes.
 - `marrow.Admin` (4 ops): privileged host command execution, weather, world time, and server broadcast control.
 - `marrow.Ui` (43 ops): capability-safe 2D UI service with kit primitives plus clip, layer, tooltip, drag-and-drop, and composition helpers, `gui_screen_open`/`id`, `set_clipboard`, `send_chat`, `close_local_screen`, and read-only open-menu queries (`menu_info`, `menu_slots`, `menu_carried`, `menu_data`, `menu_offers`).
-- `marrow.Gpu` (16 ops): rendering, FOV and camera overrides, `camera_pose`, textures, instanced meshes (`mesh_upload_v32`/`mesh_unregister`), skeletal bones, particles, lines, and beams.
-- `marrow.WorldRead` (15 ops): read-only dimension-aware world queries, raycasts, lighting, entity bounds, player lists, inventory slot reads, and `PortBus` neighbor/slot reads (`port_query_neighbor`, `port_slot_get`).
-- `marrow.WorldWrite` (22 ops): mutating world, entity, damage, sound, player inventory, storage transfer, chunk-section dirtying, screens (`close_screen`), and `PortBus` endpoints (`port_register`, `port_unregister`, `port_insert`, `port_extract`, `port_transfer`, `port_sync_state`).
+- `marrow.Gpu` (24 ops): rendering, FOV and camera overrides, `camera_pose`, textures, instanced meshes (`mesh_upload_v32`/`mesh_unregister`), skeletal bones, particles, lines, and beams.
+- `marrow.WorldRead` (20 ops): read-only dimension-aware world queries, raycasts, lighting, entity bounds, player lists, inventory slot reads, and `PortBus` neighbor/slot reads (`port_query_neighbor`, `port_slot_get`).
+- `marrow.WorldWrite` (30 ops): mutating world, entity, damage, sound, player inventory, storage transfer, chunk-section dirtying, screens (`close_screen`), and `PortBus` endpoints (`port_register`, `port_unregister`, `port_insert`, `port_extract`, `port_transfer`, `port_sync_state`).
 - `marrow.Save` (5 ops): per-world opaque blob persistence, dirty marking, and string configuration reads and writes.
 - `marrow.Data` (5 ops): read-only tag membership, recipe count, definition ID lookup, canonical identifier hash lookup, and `read_clot_section` (`MCNT`/`MRC2`/`MMDL`/`MLOC2`).
 - `marrow.InputWrite` (3 ops, client-only): logical player action holds and clicks (`action_set_held`, `action_click`) and local player view turning (`turn_view`), gated by `.InputWrite`.
@@ -150,21 +150,24 @@ ClientTickEvents.END_CLIENT_TICK.register(client -> {
 namespace compass
 
 /// Draws a pixel-snapped coordinate readout in the HUD pass.
-pub fn on_hud_2d() needs { marrow.Host, marrow.Ui, marrow.World } {
-    let p: marrow.Vec3d = marrow.Host.pos()
-    let dim: i32 = marrow.Host.dim()
-    let wet: bool = marrow.World.rain(dim) > 0.2f32
-    let label: str = if wet {
-        "${p.x.to_i64()}, ${p.z.to_i64()} (rain)"
+pub fn on_hud_2d() needs { marrow.Ui, marrow.WorldRead } {
+    let p: marrow.Vec3d = marrow.WorldRead.player_pos(marrow.LOCAL_PLAYER_ID)
+    let dim: i32 = marrow.WorldRead.player_dim(marrow.LOCAL_PLAYER_ID)
+    let x: i32 = std.f64.floor(p.x).to_i32()
+    let y: i32 = std.f64.floor(p.y).to_i32()
+    let z: i32 = std.f64.floor(p.z).to_i32()
+    let open: bool = marrow.WorldRead.sees_sky(dim, x, y, z)
+    let label: str = if open {
+        "${x}, ${z} (sky)"
     } else {
-        "${p.x.to_i64()}, ${p.z.to_i64()}"
+        "${x}, ${z}"
     }
-    marrow.Ui.text("compass:xz", label, 12.0f32, 12.0f32, 0xF2F2EFFFu32)
+    marrow.Ui.glyph_run("compass:xz", label, 12.0f32, 12.0f32, 0u8, 1.0f32, 0xF2F2EFFFu32, marrow.GLYPH_FLAG_SHADOW)
 }
 
 /// Toggles zoom when the player taps C and applies FOV through Gpu.
-pub fn on_client_tick(zoomed: bool) -> bool needs { marrow.Host, marrow.Gpu } {
-    let next: bool = if marrow.Host.tapped(marrow.KEY_C) { !zoomed } else { zoomed }
+pub fn on_client_tick(zoomed: bool) -> bool needs { marrow.Input, marrow.Gpu } {
+    let next: bool = if marrow.Input.key_just_pressed(marrow.KEY_C) { !zoomed } else { zoomed }
     let scale: f32 = if next { 0.35f32 } else { 1.0f32 }
     marrow.Gpu.set_fov(scale)
     next
@@ -205,9 +208,9 @@ pub fn pour_bottle(mut tank: resource.Inventory, water_id: u32) -> bool {
 ```
 :::
 
-For neighbor blocks in the world, call `marrow.World.storage_transfer(dim, x, y, z, mesh.FACE_UP, water, bottle, true)` to dry-run against a block's exposed storage port, then pass `false` to commit.
+For neighbor blocks in the world, call `marrow.WorldWrite.storage_transfer(dim, x, y, z, prim.FACE_UP, water, bottle, true)` to dry-run against a block's exposed storage port, then pass `false` to commit.
 
-## 6. Networking: ServerPlayNetworking to Host channels {#networking}
+## 6. Networking: ServerPlayNetworking to Net channels {#networking}
 
 Instead of defining a `PayloadTypeRegistry` entry and `ServerPlayNetworking.registerGlobalReceiver`, hash your channel name with `marrow.channel_hash`, pack bytes with `net.BitWriter`, and poll inbound packets inside `on_net_c2s`.
 
@@ -223,12 +226,12 @@ ClientPlayNetworking.send(new PingPayload(42));
 namespace compass
 
 /// Polls inbound client-to-server ping packets on the compass:ping channel.
-pub fn on_net_c2s() needs { marrow.Host } {
+pub fn on_net_c2s() needs { marrow.Net, marrow.Core } {
     let ch: u64 = marrow.channel_hash("compass:ping")
     let buf: [u8; 32] = [0u8; 32]
-    match marrow.Host.recv(ch, mut buf) {
+    match marrow.Net.recv(ch, mut buf) {
         .Some((sender_id, len)) => {
-            marrow.Host.log(marrow.LogLevel.Info, "ping from ${sender_id} (${len} B)")
+            marrow.Core.log(marrow.LogLevel.Info, "ping from ${sender_id} (${len} B)")
         },
         .None => {},
     }

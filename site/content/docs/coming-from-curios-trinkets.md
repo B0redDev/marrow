@@ -7,10 +7,10 @@ description: Replace Curios, Trinkets, and datapack slot JSON with storage.Playe
 
 In the Java ecosystem, one ring mod often ships two or three loader bridges: Baubles on `1.7.10`, Curios on Forge and NeoForge, and Trinkets on Fabric. Each one splits slot layout into datapack JSON, item eligibility into tags, passive effects into `ICurioItem` or `Trinket` callbacks, and persistence into loader-specific capability or component NBT.
 
-In Marrow, you write **one** Blood implementation targeting `1.7.10`, `1.21.1`, and `26.1.2` (`1.7.10` is wired into unified `host-core` with standalone live capture verified at `10/10` cold-start `200 OK`, `fboEnable:true`, zero Forge; full mod parity continues expanding). Extra accessory slots live in a flat `storage.MirrorSlot` slice indexed right after the 41 vanilla player slots in `storage.PlayerInvMirror`. Shift-click routing is a plain `storage.SlotGroupRule` slice, passive stats live in `combat.AttributeMap` and `combat.EffectMap`, and saves serialize into a single authenticated `save.WorldSaveEnvelope`.
+In Marrow, you write **one** Blood implementation targeting unmodified vanilla Minecraft `26.4.1` (JDK 25 FFM, SDK v3). Extra accessory slots live in a flat `storage.MirrorSlot` slice indexed right after the 41 vanilla player slots in `storage.PlayerInvMirror`. Shift-click routing is a plain `storage.SlotGroupRule` slice, passive stats live in `combat.AttributeMap` and `combat.EffectMap`, and saves serialize into a single authenticated `save.WorldSaveEnvelope`.
 
 > [!NOTE] One API on Minecraft 26.4.1
-> Marrow attaches straight to unmodified vanilla Minecraft on `26.4.1` with no Baubles, Curios, or Trinkets wrapper layer (`1.7.10` standalone live capture verified `10/10` cold-start `200 OK`, `fboEnable:true`, zero Forge; full mod parity continues expanding). Declare target versions in `marrow.blood` (`mc: ["26.4.1"]`) and branch on `marrow.Core.mc_code()` (`10710`, `12101`, or `260102`) in the 13-service capability-split mod SDK v3 (**174 opcodes**). `marrow fuse --compile` defaults to `--release`, auto-harvests `MCNT`, and embeds compiled `.bmod` payloads today (use `marrow sdk install` or `--sdk` / `MARROW_SDK` out-of-tree); full live `marrow.World` host mirroring continues expanding.
+> Marrow attaches straight to unmodified vanilla Minecraft `26.4.1` with no Baubles, Curios, or Trinkets wrapper layer. Declare `sdk: "^0.3.1"` and `mc: ["26.4.1"]` in `marrow.blood`, and read `marrow.Core.mc_code()` (`260401`) if you ever branch across drops in the 13-service capability-split mod SDK v3 (**174 opcodes**). `marrow fuse --compile` defaults to `--release`, auto-harvests `MCNT`, and embeds compiled `.bmod` payloads (use `marrow sdk install` or `--sdk` / `MARROW_SDK` out-of-tree); live `WorldRead`/`WorldWrite` host mirroring continues expanding.
 
 ## At a glance {#curios-map}
 
@@ -22,9 +22,9 @@ In Marrow, you write **one** Blood implementation targeting `1.7.10`, `1.21.1`, 
 | Item + data/curios/tags/item/\*.json | `content.ItemDef` (`ContentPackBuilder.add_item`) | 88-byte fixed-stride record packed into `.clot` slot 10 (`MCNT`). |
 | SlotContext (entity, id, index, cosmetic) | Integer `(player_id: u32, slot_idx: i32)` | No per-tick heap allocation or string identifier hashing. |
 | CuriosApi.getCuriosInventory(player) | Direct slice lookup on your player table | No `Optional` capability probe or `LazyOptional` invalidation. |
-| ICurioItem.curioTick / getAttributeModifiers | `HOOK_SERVER_TICK` + `combat.AttributeMap` / `World.player_effect` | Scans a contiguous `[MirrorSlot]` array at 20 Hz with fixed modifier IDs. |
+| ICurioItem.curioTick / getAttributeModifiers | `HOOK_SERVER_TICK` + `combat.AttributeMap` / `WorldWrite.player_effect` | Scans a contiguous `[MirrorSlot]` array at 20 Hz with fixed modifier IDs. |
 | Capability NBT + sync packets | `save.WorldSaveEnvelope` + `marrow.Save.save_blob` + `marrow.Net.send_player` | Authenticated `data/marrow/<mod_id>.msav` with `.msav.tmp` and `.msav.bak` recovery. |
-| Separate Forge and Fabric jars | One `pack.clot` targeting `1.7.10`, `1.21.1`, `26.1.2` | No Architectury expect-platform shims or Curios-to-Trinkets adapters. |
+| Separate Forge and Fabric jars | One `pack.clot` targeting `26.4.1` | No Architectury expect-platform shims or Curios-to-Trinkets adapters. |
 
 ## 1. Slot registration and shift-click routing {#curios-slots}
 
@@ -161,7 +161,7 @@ pub fn can_equip_ring(extra_slots: [storage.MirrorSlot], local_idx: u64, item_ke
 
 ## 3. Passive ticks and attribute modifiers {#curios-effects}
 
-Curios invokes `curioTick` and rebuilds an `ImmutableMultimap<Holder<Attribute>, AttributeModifier>` keyed by a `ResourceLocation` and `SlotContext`. Marrow subscribes to `HOOK_SERVER_TICK` (`.ServerTick` in `marrow.blood`), loops over each player's flat 4-slot accessory array, and toggles keyed modifiers inside `combat.AttributeMap` (which evaluates Minecraft's exact 3-stage `Add`, `MultiplyBase`, and `MultiplyTotal` formula) or refreshes `World.player_effect`.
+Curios invokes `curioTick` and rebuilds an `ImmutableMultimap<Holder<Attribute>, AttributeModifier>` keyed by a `ResourceLocation` and `SlotContext`. Marrow subscribes to `HOOK_SERVER_TICK` (`.ServerTick` in `marrow.blood`), loops over each player's flat 4-slot accessory array, and toggles keyed modifiers inside `combat.AttributeMap` (which evaluates Minecraft's exact 3-stage `Add`, `MultiplyBase`, and `MultiplyTotal` formula) or refreshes `WorldWrite.player_effect`.
 
 :::compare
 ```java label=Curios
@@ -198,7 +198,7 @@ pub fn sync_player_passives(
     tick: u64,
     extra_slots: [storage.MirrorSlot],
     mut attrs: combat.AttributeMap,
-) needs { marrow.World } {
+) needs { marrow.WorldWrite } {
     let ring_key: u64 = ember_ring_key()
     let has_ring: bool = false
     for i in 0..2 {
@@ -217,11 +217,13 @@ pub fn sync_player_passives(
             0.10f64,
         )
         if tick % 20u64 == 0u64 {
-            let _eff = marrow.World.player_effect(
-                player_id,
+            let _eff = marrow.WorldWrite.player_effect(
+                player_id.to_u64(),
                 combat.EFFECT_FIRE_RESISTANCE,
-                0u8,
                 40i32,
+                0u8,
+                false,
+                true,
             )
         }
     } else {
@@ -316,7 +318,7 @@ pub fn load_accessories(primary: [u8], backup: [u8]) -> save.WorldSaveLoadResult
 
 3. **Replace SlotContext callbacks with tick scans**
 
-   Enable `.ServerTick` (`HOOK_SERVER_TICK`) in `marrow.blood` and apply deterministic modifiers via `combat.AttributeMap` and `marrow.World.player_effect`.
+   Enable `.ServerTick` (`HOOK_SERVER_TICK`) in `marrow.blood` and apply deterministic modifiers via `combat.AttributeMap` and `marrow.WorldWrite.player_effect`.
 
 4. **Persist with WorldSaveEnvelope and track dirty players**
 

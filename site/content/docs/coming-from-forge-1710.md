@@ -5,27 +5,24 @@ description: Leave behind Forge 1.7.10, TileEntity HashMaps, OreDictionary, GuiC
 
 ← **Coming from hub:** [compare all 16 ecosystems and search concepts](coming-from.md).
 
-Marrow attaches directly to unmodified vanilla `1.7.10` on Java 8 through `marrow-agent-core.jar` with zero Forge, zero ASM, zero Mixin, and zero LWJGL3ify. One Blood codebase targets `1.7.10`, `1.21.1`, and `26.1.2`.
-
-> [!IMPORTANT] Status
-> Live on vanilla 1.7.10 (Java 8).
+This guide translates Forge `1.7.10` concepts to Marrow on unmodified vanilla Minecraft `26.4.1` (JDK 25 FFM, SDK v3) with zero Forge, ASM, Mixin, or LWJGL3ify.
 
 ## At a glance
 
 | In Forge 1.7.10 | In Marrow | Key difference |
 |---|---|---|
 | @Mod / FMLPreInitializationEvent | `marrow.blood` + `on_init` | No reflection-scanned annotations or three-phase FML init dance. |
-| GameRegistry.registerBlock | `content.ContentPackBuilder.add_block` | `ContentBridge17` assigns safe numeric IDs and skips `TileEntity` objects. |
+| GameRegistry.registerBlock | `content.ContentPackBuilder.add_block` | `Mc264Adapter` registers typed `MarrowBlock`s before registry freeze; no `TileEntity` objects. |
 | TileEntity.updateEntity() | Flat SoA structs + `graph.GridManager` | Contiguous arrays instead of a `HashMap` of heap-allocated ticking objects. |
 | IInventory | `resource.Inventory` | No 12-method boilerplate contract; handles items, fluids, and energy. |
 | OreDictionary | `craft.TagStore` (`#c:` hashes) | Same conventional tag IDs on `26.4.1`. |
-| SimpleNetworkWrapper | `net.BitWriter` / `BitReader` + `marrow.Host` | No separate `IMessage` and `IMessageHandler` class pairs. |
+| SimpleNetworkWrapper | `net.BitWriter` / `BitReader` + `marrow.Net` | No separate `IMessage` and `IMessageHandler` class pairs. |
 | GuiContainer + Container | `kit_vanilla` + `marrow.Ui` | Immediate-mode 9-slice stone or dark-slate screens; no UV sheet math. |
-| LWJGL 2 / RetroFuturaGradle | `host-core` (`marrow-agent-core.jar`, `--release 8`) | Java 8 JNI bridge translates LWJGL 2 DIK keys and flips mouse Y automatically. |
+| LWJGL 2 / RetroFuturaGradle | `marrow` CLI + `marrow-agent-core.jar` (JDK 25 FFM) | No Gradle or LWJGL 2; `26.4.1` uses SDL3 and `marrow.Input` key/action reads. |
 
 ## 1. One codebase for Minecraft 26.4.1 {#one-codebase}
 
-Instead of `@Mod` annotations and a separate `1.7.10` fork, list all three versions in `marrow.blood`. `marrow-agent-core.jar` resolves obfuscated `1.7.10` names via `MVMAP` and bridges the same 10-function native C ABI over JNI.
+Instead of `@Mod` annotations and a separate `1.7.10` fork, declare `sdk:` and `mc: ["26.4.1"]` in `marrow.blood`. Because Minecraft `26.4.1` is unobfuscated, `marrow-agent-core.jar` needs no mapping table and bridges the 10-function native C ABI over JDK 25 FFM.
 
 :::compare
 ```java label="Forge 1.7.10" title="Java 8"
@@ -44,6 +41,7 @@ Mod {
     id: "ember"
     name: "Ember"
     version: "0.1.0"
+    sdk: "^0.3.1"
     side: .Both
     mc: ["26.4.1"]
     caps: [.Assets, .Machine, .Hud, .Net]
@@ -55,7 +53,7 @@ Mod {
 
 ## 2. Blocks, numeric IDs, and .lang files {#blocks-and-ids}
 
-On `1.7.10`, vanilla `Block` and `Item` share numeric ID slots (items occupy `256..422` and `2256..2267`), and localization uses `en_US.lang` instead of `en_us.json`. Marrow handles both inside `host-core` (`marrow-agent-core.jar`): the `1.7.10` content bridge picks free numeric IDs (`176..255`, `423..2255`, `2268..4095` for blocks; `4096..31999` for standalone items), and `VirtualPack17` automatically translates modern `lang/*.json` keys (`block.*`, `item.*`) into `tile.*.name` and `item.*.name`.
+On `1.7.10`, vanilla `Block` and `Item` share numeric ID slots (items occupy `256..422` and `2256..2267`), and localization uses `en_US.lang` instead of `en_us.json`. On `26.4.1`, numeric IDs are gone: blocks and items register by namespaced ID (`ember:kiln`) via `Mc264Adapter`, and saves persist `xxh64("ns:path")` instead of raw numeric IDs. Use modern `lang/en_us.json` (served from `.clot` by `MarrowPackResources`), or convert old `en_US.lang` files with `text.parse_mc_lang_17`.
 
 :::compare
 ```java label="Forge 1.7.10" title="Java 8"
@@ -170,7 +168,7 @@ pub fn build_ore_tags(copper_item_id: u32) -> craft.TagStore {
 
 ## 5. SimpleNetworkWrapper and GuiContainer {#networking-and-gui}
 
-Skip writing four classes for every packet (`IMessage`, `IMessageHandler`, `Container`, `GuiContainer`). Pack fields with `net.BitWriter` and `marrow.Host.send_server`, and render your machine GUI with `kit_vanilla.container_panel` and `kit_vanilla.mc_slot`.
+Skip writing four classes for every packet (`IMessage`, `IMessageHandler`, `Container`, `GuiContainer`). Pack fields with `net.BitWriter` and `marrow.Net.send_server`, and render your machine GUI with `kit_vanilla.container_panel` and `kit_vanilla.mc_slot`.
 
 :::compare
 ```java label="Forge 1.7.10" title="Java 8"
@@ -183,27 +181,27 @@ net.sendToServer(new ToggleMsg(3));
 namespace ember
 
 /// Sends a compact toggle command on the ember:toggle channel.
-pub fn send_kiln_toggle(slot_id: u32) -> bool needs { marrow.Host } {
+pub fn send_kiln_toggle(slot_id: u32) -> bool needs { marrow.Net } {
     let w: net.BitWriter = net.BitWriter.new()
     net.BitWriter.write_var_u32(mut w, slot_id)
     let pkt: Vec<u8> = net.BitWriter.finish(move w)
-    marrow.Host.send_server(net.channel_hash("ember:toggle"), pkt.view_of())
+    marrow.Net.send_server(net.channel_hash("ember:toggle"), pkt.view_of())
 }
 ```
 :::
 
-## 6. LWJGL 2, Java 8, and CLI workflow {#toolchain-and-lwjgl2}
+## 6. Toolchain and CLI workflow {#toolchain-and-lwjgl2}
 
-You never call `org.lwjgl.input.Keyboard` or maintain a RetroFuturaGradle script. The `1.7.10` adapter inside `host-core` (`marrow-agent-core.jar`) converts LWJGL 2 DIK scan codes into standard GLFW keycodes (`marrow.KEY_C`, `marrow.KEY_F7`), flips bottom-up `Mouse.getY()` to top-down coordinates, and maps `HostFrame` via direct `ByteBuffer`s over JNI.
+You never call `org.lwjgl.input.Keyboard` or maintain a RetroFuturaGradle script. On `26.4.1`, `marrow-agent-core.jar` routes SDL3 input into `marrow.Input` (both keycodes like `marrow.KEY_C` and logical action reads honoring player keybinds) and shares `HostFrame` off-heap over JDK 25 FFM.
 
-```sh title="Terminal (current 1.7.10 commands)"
-# Build and verify unified marrow-agent-core.jar (41 host-core suites)
+```sh title="Terminal (Minecraft 26.4.1)"
+# Build and verify marrow-agent-core.jar (14 host-core suites, JDK 25)
 pwsh -NoProfile -File host/src/build-core.ps1
 
-# Resolve Java 8 + LWJGL 2.9.4 launch plan and create a deterministic arena
+# Resolve JDK 25 launch plan and create a deterministic 26.4.1 arena
 marrow launch-plan --version 26.4.1 --game-dir ./run --json
 marrow arena-init --version 26.4.1 --game-dir ./run --write-options
 
-# Preview single -javaagent: (-Xss8m) PrismLauncher patch for 1.7.10:
+# Preview single -javaagent: (-Xss8m) PrismLauncher patch for 26.4.1
 marrow install --prism /path/to/instance --mc 26.4.1 --dry-run
 ```

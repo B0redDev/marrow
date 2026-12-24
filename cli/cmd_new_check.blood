@@ -146,7 +146,7 @@ pub fn gen_new_manifest(mod_id: str, use_ui: bool, use_gpu: bool, use_world: boo
     bytes_to_str_lossy(b)
 }
 
-/// Generates `lib.blood` using capability-split SDK v2 services (`marrow.Core` only by default).
+/// Generates `lib.blood` using capability-split SDK v3 services (`marrow.Core` only by default).
 pub fn gen_new_lib(mod_ns: str, use_ui: bool, use_gpu: bool, use_world: bool) -> str {
     let b: std.bytes.Bytes = std.bytes.Bytes.new()
     b.push_str("namespace ")
@@ -1945,7 +1945,7 @@ pub fn skill_markdown() -> str {
     b.push_str("}\n")
     b.push_str("```\n")
     b.push_str("\n")
-    b.push_str("## 3. Blood Idioms (`0.0.19+`)\n")
+    b.push_str("## 3. Blood Idioms (`0.0.22`)\n")
     b.push_str("\n")
     b.push_str("- `let x: u64 = 0` (mutable by default; **no** `let mut`). Always pass `mut x` at call sites.\n")
     b.push_str("- Line comments `//` and attached doc comments `///` only (**no** block comments).\n")

@@ -7,7 +7,7 @@ description: Load a ruined Ember Shrine from .schem or .nbt with marrow/schemati
 > Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 > [!WARNING] ChunkGen is SimHost-only on 26.4.1
-> The `schematic` and `worldgen` placement helpers run today in `blood test` and `SimHost`, and structures can be placed via commands or `WorldWrite`. Live `.ChunkGen` dispatch is not wired on the `1.21.1` or `26.1.2` hosts (planned for `VLatest`), so `marrow fuse` and `marrow check` warn if you declare `.ChunkGen` for those targets.
+> The `schematic` and `worldgen` placement helpers run today in `blood test` and `SimHost`, and structures can be placed via commands or `WorldWrite`. Live `.ChunkGen` dispatch is not wired on the `26.4.1` host yet, so `marrow fuse` and `marrow check` warn when unwired hooks are declared.
 
 **Goal:** Place a ruined **Ember Shrine** (`ember:ember_shrine`) from a `.schem` or `.nbt` file on top of terrain with a deterministic loot chest. Capture an aerial shot headlessly, then rotate the shrine 90 degrees and swap its lanterns to soul lanterns using `--seed 0x6D6172726F77`.
 
@@ -17,7 +17,7 @@ Keep the shrine loader, palette map, and loot table in `ember/shrine.blood`. Sto
 
 :::files
 - `ember/`
-  - `marrow.blood` Mod manifest (`caps: [.Assets, .Gen]`, `hooks: [.Init, .ChunkGen]`; `.ChunkGen` is `SimHost`-only on `1.21.1` / `26.1.2`)
+  - `marrow.blood` Mod manifest (`caps: [.Assets, .Gen]`, `hooks: [.Init, .ChunkGen]`; `.ChunkGen` is `SimHost`-only on `26.4.1`)
   - `package.blood` Depends on `schematic`, `worldgen`, and `content`
   - `shrine.blood` Decodes `.schem`/`.nbt`, rotates, anchors to terrain, and rolls loot
   - `shrine_tests.blood` Tests round-trip decode, 90-degree rotation, halo overflow, and loot
@@ -157,7 +157,7 @@ Mod {
     side: .Both
     mc: ["26.4.1"]
     caps: [.Assets, .Gen]
-    // .ChunkGen runs in SimHost only on 1.21.1 / 26.1.2 (planned for VLatest).
+    // .ChunkGen currently runs in SimHost only (not yet wired on the 26.4.1 host).
     hooks: [.Init, .ChunkGen]
     deps: []
 }
@@ -233,7 +233,7 @@ marrow inspect pack.clot --json
 
 ## 4. Capture an aerial shot headlessly {#capture}
 
-Launch standalone vanilla Minecraft (`1.7.10` standalone live capture `10/10` cold-start `200 OK` with `fboEnable:true` and zero Forge, plus `1.21.1` and `26.1.2`; use `marrow launch-plan` to generate silent headless flags and `fboEnable:true` for `1.7.10`) with `--seed 0x6D6172726F77 --agent --headless`. Fly above the shrine, aim down at its center, and save `shrine-before.png` using either the CLI or `marrow mcp`.
+Launch standalone vanilla Minecraft `26.4.1` (use `marrow launch-plan --version 26.4.1` to generate silent headless flags) with `--seed 0x6D6172726F77 --agent --headless`. Fly above the shrine, aim down at its center, and save `shrine-before.png` using either the CLI or `marrow mcp`.
 
 :::tabs
 ```sh label="marrow drive"

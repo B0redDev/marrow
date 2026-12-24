@@ -6,7 +6,7 @@ description: Add the Ember Pickaxe and an energy-shielded Ember Chestplate with 
 > [!IMPORTANT] Status
 > Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
-**Goal:** Add two items to `ember`: the **Ember Pickaxe** (`ember:ember_pickaxe`) with diamond harvest tier and `9.0` mining speed, and the **Ember Chestplate** (`ember:ember_chestplate`) with `8.0` armor, `2.0` toughness, and a `100,000 E` shield. Test mining and shield absorption headlessly on standalone vanilla Minecraft (`1.7.10` standalone live capture `10/10` cold-start `200 OK` with `fboEnable:true` and zero Forge, plus `1.21.1` and `26.1.2`), raise `SHIELD_RATIO` from `0.5` to `0.75`, and compare.
+**Goal:** Add two items to `ember`: the **Ember Pickaxe** (`ember:ember_pickaxe`) with diamond harvest tier and `9.0` mining speed, and the **Ember Chestplate** (`ember:ember_chestplate`) with `8.0` armor, `2.0` toughness, and a `100,000 E` shield. Test mining and shield absorption headlessly on standalone vanilla Minecraft `26.4.1`, raise `SHIELD_RATIO` from `0.5` to `0.75`, and compare.
 
 ## 1. Where every file lives {#files}
 

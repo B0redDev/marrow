@@ -579,7 +579,7 @@ pub fn unwired_host_hooks(hooks_mask: u64, mc_code: u32) -> u64 {
 /// Returns the required capability bitmask (`CAP_*`) for hook `hook_bit` (`0..44`).
 ///
 /// Matches the canonical Cap Gate table in `packages/core/wire` and
-/// `WAVE5_MASTER_ABI.md`. Returns `0` for hooks without an extra capability gate
+/// `packages/core/wire/abi_schema.blood`. Returns `0` for hooks without an extra capability gate
 /// (`Init`, `Shutdown`, `ClientTick`, `ServerTick`, `ConfigReload`) and for
 /// out-of-range bits (`>= HOOK_COUNT`).
 pub fn hook_required_caps(hook_bit: u32) -> u64 {

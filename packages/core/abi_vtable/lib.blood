@@ -255,7 +255,7 @@ pub const BMOD_OFF_FN_LOAD: u64 = 80u64
 pub struct BmodHeader {
     /// Must equal `ABI_VTABLE_MAGIC` (`0x4D565431`, `"MVT1"`).
     pub magic: u32
-    /// Must equal `ABI_VTABLE_VERSION` (`1`).
+    /// Must equal `ABI_VTABLE_VERSION` (`4`).
     pub abi_version: u32
     /// Must equal `BMOD_HEADER_BYTES` (`88`).
     pub struct_size: u32
@@ -386,7 +386,7 @@ pub const VTABLE_OFF_FN_MENU_WRITE_CALL: u64 = 160u64
 pub struct MarrowServiceVtable {
     /// Must equal `ABI_VTABLE_MAGIC` (`0x4D565431`, `"MVT1"`).
     pub magic: u32
-    /// Must equal `ABI_VTABLE_VERSION` (`1`).
+    /// Must equal `ABI_VTABLE_VERSION` (`4`).
     pub abi_version: u32
     /// Must equal `VTABLE_BYTES` (`168`).
     pub struct_size: u32
@@ -980,7 +980,7 @@ pub fn bmod_trampoline_doc(mod_ns: str, hooks_mask: u64, caps_required: u64) -> 
     b.push_str("@export(\"bmod_entry\")\n")
     b.push_str("pub fn bmod_entry(op: u64, a0: u64, a1: u64) -> i64 {\n")
     b.push_str("    match op {\n")
-    b.push_str("        // wire.BMOD_OP_ABI_VER (0): returns ABI_VTABLE_VERSION (== wire.ABI_VERSION).\n")
+    b.push_str("        // wire.BMOD_OP_ABI_VER (0): returns ABI_VTABLE_VERSION (decoupled from wire.ABI_VERSION).\n")
     b.push_str("        0u64 => abi_vtable.ABI_VTABLE_VERSION.to_i64(),\n")
     b.push_str("        // wire.BMOD_OP_INIT (1): a0 = frame_addr, a1 = optional MarrowServiceVtable addr.\n")
     b.push_str("        1u64 => {\n")

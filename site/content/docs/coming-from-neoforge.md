@@ -145,9 +145,9 @@ public final class EmberEvents {
 namespace ember
 
 /// Runs once per server tick when .ServerTick is listed in marrow.blood.
-pub fn on_server_tick() needs { marrow.World, marrow.Host } {
-    if marrow.World.rain(0i32) > 0.0f32 {
-        marrow.Host.log(marrow.LogLevel.Info, "storm active in overworld")
+pub fn on_server_tick() needs { marrow.WorldRead, marrow.Core } {
+    if marrow.WorldRead.is_loaded(0i32, 0i32, 0i32) {
+        marrow.Core.log(marrow.LogLevel.Info, "overworld origin chunk is loaded")
     }
 }
 ```
@@ -155,7 +155,7 @@ pub fn on_server_tick() needs { marrow.World, marrow.Host } {
 
 ## 4. Screens: RegisterMenuScreensEvent to ui and kit_vanilla {#screens}
 
-NeoForge separates a screen into a `MenuType`, an `AbstractContainerMenu`, a `MenuScreens` binding, and a `AbstractContainerScreen` subclass. Marrow draws crisp, integer-pixel Minecraft screens in immediate mode with `kit_vanilla` and `marrow.Ui`, and opens them from the server with `marrow.World.open_screen`.
+NeoForge separates a screen into a `MenuType`, an `AbstractContainerMenu`, a `MenuScreens` binding, and a `AbstractContainerScreen` subclass. Marrow draws crisp, integer-pixel Minecraft screens in immediate mode with `kit_vanilla` and `marrow.Ui`, and opens them from the server with `marrow.WorldWrite.open_screen`.
 
 :::compare
 ```java label=NeoForge
@@ -219,7 +219,7 @@ pub fn stock_machine(mut inv: resource.Inventory) -> (i64, i64) {
 ```
 :::
 
-To push or pull through a world block face without owning its `Inventory`, call `marrow.World.storage_transfer(dim, x, y, z, face, key, signed_delta, simulate)` with a positive delta to insert and a negative delta to extract.
+To push or pull through a world block face without owning its `Inventory`, call `marrow.WorldWrite.storage_transfer(dim, x, y, z, face, key, signed_delta, simulate)` with a positive delta to insert and a negative delta to extract.
 
 ## 6. Item data: DataComponentType to aux_val and ComponentInternTable {#data-components}
 
@@ -267,9 +267,9 @@ pub fn read_heat(table: component.ComponentInternTable, key: resource.ResourceKe
 ```
 :::
 
-## 7. Networking: PayloadRegistrar to net and Host {#networking}
+## 7. Networking: PayloadRegistrar to net and Net {#networking}
 
-NeoForge registers `CustomPacketPayload` records and `StreamCodec`s on `PayloadRegistrar`. Marrow separates channel policy (`net.PacketRouter` with direction masks and per-player `RateBucket` limits), compact wire packing (`net.BitWriter` and `net.BitReader`), dirty-field masks (`net.DirtyFields`), and transport (`marrow.Host.send_server`, `send_to`, `send_tracking`, and `recv`).
+NeoForge registers `CustomPacketPayload` records and `StreamCodec`s on `PayloadRegistrar`. Marrow separates channel policy (`net.PacketRouter` with direction masks and per-player `RateBucket` limits), compact wire packing (`net.BitWriter` and `net.BitReader`), dirty-field masks (`net.DirtyFields`), and transport (`marrow.Net.send_server`, `send_player`, `send_tracking`, and `recv`).
 
 :::compare
 ```java label=NeoForge
@@ -294,11 +294,11 @@ pub fn init_router() -> net.PacketRouter {
 }
 
 /// Sends a toggle packet with a 1-byte varint payload to the server.
-pub fn send_toggle(machine_id: u32) -> bool needs { marrow.Host } {
+pub fn send_toggle(machine_id: u32) -> bool needs { marrow.Net } {
     let w: net.BitWriter = net.BitWriter.new()
     net.BitWriter.write_var_u32(mut w, machine_id)
     let pkt: Vec<u8> = net.BitWriter.finish(move w)
-    marrow.Host.send_server(net.channel_hash("ember:toggle"), pkt.view_of())
+    marrow.Net.send_server(net.channel_hash("ember:toggle"), pkt.view_of())
 }
 ```
 :::
@@ -308,7 +308,7 @@ pub fn send_toggle(machine_id: u32) -> bool needs { marrow.Host } {
 
 ## 8. Reload and test: Gradle vs. marrow dev and SimHost {#reload-and-test}
 
-Run unit tests directly in memory with `marrow.SimHost` (or legacy `marrow.SimHost` for v1 `marrow.Host` helpers) in under 10 ms with no JVM or client launch. When tuning a running world, start `marrow dev` for fast native reload (live E2E timing benchmark in progress). Adding new blocks, items, or registry entries still requires a client restart because vanilla registries freeze on startup.
+Run unit tests directly in memory with `marrow.SimHost` in under 10 ms with no JVM or client launch. When tuning a running world, start `marrow dev` for fast native reload (live E2E timing benchmark in progress). Adding new blocks, items, or registry entries still requires a client restart because vanilla registries freeze on startup.
 
 ```sh title=Terminal
 marrow test ember

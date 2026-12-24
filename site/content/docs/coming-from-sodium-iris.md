@@ -8,7 +8,7 @@ description: Where the Sodium, ImmediatelyFast, FerriteCore, ModernFix, Lithium,
 A typical Java performance setup chains six to ten separate Mixin mods across mismatched licenses, plus Iris compiling a fresh `.vsh`/`.fsh` shader pipeline every time you swap packs. Marrow splits that job cleanly into **Vessel** (performance mods, in [their own repository](https://github.com/MarrowMC/vessel)) and **Bloodstream** (`Off` plus `30` built-in native grading presets driven by a single `#version 330 core` pass graph, paired with the `packages/core/glsl` compiler for external packs summarized below).
 
 > [!IMPORTANT] Status
-> Live on vanilla 1.21.1.
+> Marrow targets Minecraft `26.4.1` on `Renderpearl` / `MRHI` (Vulkan and native Metal 3). Full `Bloodstream` shaderpack and `Vessel` parity on `26.4.1` is in progress.
 
 ## 1. Performance stack to Vessel {#si-map}
 
@@ -23,7 +23,7 @@ Marrow bundles no performance mods. They live in [MarrowMC/vessel](https://githu
 | Switching packs | Reloads and recompiles GLSL programs (`1.1 s` to `5.8 s` measured on M4 Air; `2.96 s` mean across 15 working packs). | Updates one `1,792 B` `std140` `BloodUbo` (`0.002 ms` mean swap, zero recompilation), with hover-dwell preview in the `B` drawer. |
 | Apple Silicon OpenGL 4.1 | `15/30` ran on M4 Air (`2560x1664`, `10` failed, `5` native SIGSEGV crashes). | `30/30` ran on M4 Air (`2560x1664`, NeoForge `1.21.1` harness) with zero crashes. Paired 15-pack mean: `62.52` vs. `33.34` FPS (`1.88x`), faster on `14/15` (Iris was faster on `Mellow`, `77.6` vs. `59.9` FPS). |
 | Disk footprint | `74.2 MiB` for top-30 shaderpack ZIPs; `10.53 MiB` (Fabric + API + Iris + Sodium) or `18.27 MiB` (NeoForge + Iris + Sodium). | `58.7 KiB` for the 30-preset parameter bundle; `5.69 MiB` Marrow Windows runtime core (`marrow.dll` + host JARs). |
-| Custom external shaderpacks | Loads arbitrary OptiFine/Iris `.zip` packs with custom `.fsh`/`.vsh` programs. | Built-in LDR presets and external `.zip` packs (BSL, Complementary Reimagined, MakeUp-UltraFast, Bliss) run live on vanilla `1.21.1`. |
+| Custom external shaderpacks | Loads arbitrary OptiFine/Iris `.zip` packs with custom `.fsh`/`.vsh` programs. | Built-in LDR presets plus the `packages/core/glsl` compiler for external `.zip` packs; `26.4.1` `Renderpearl` / `MRHI` execution is in progress. |
 
 ## 3. GLSL rules for Bloodstream {#si-shader}
 
@@ -62,5 +62,5 @@ uniform sampler2D uDepth; // bound explicitly to unit 1 in Blood
 
 3. **Drop external .zip packs into shaderpacks/**
 
-   Drop BSL, Complementary Reimagined, MakeUp-UltraFast, or Bliss into `shaderpacks/` to run multi-pass G-buffer and shadow stages on vanilla `1.21.1`.
+   Drop BSL, Complementary Reimagined, MakeUp-UltraFast, or Bliss into `shaderpacks/` once `26.4.1` `Renderpearl` / `MRHI` multi-pass shaderpack execution lands.
 :::

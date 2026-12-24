@@ -232,8 +232,8 @@ export function HomePage() {
 
           <div className="home-stats-note">
             <span>3-trial interleaved receipts are pending.</span>
-            <Link href="/docs/vessel-and-aot-patching/" className="text-link">
-              <span>Performance docs</span>
+            <Link href="/docs/architecture/" className="text-link">
+              <span>Architecture</span>
               <PxArrowRight size={10} />
             </Link>
           </div>

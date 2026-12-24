@@ -414,7 +414,7 @@ pub fn BakedIconResult.empty() -> BakedIconResult {
 }
 
 /// Unpacked `32 B` `SECT_MODELS_PACK` `"MMDL"` v1 `BakedQuad` record matching
-/// `WAVE5_CONTENT_BRIDGE.md` section 2.3.
+/// `site/docs/specs/MARROW_ARCHITECTURE.md`.
 @derive(Copy, Eq)
 pub struct MmdlQuad {
     /// Four packed corner positions (`x:10 | y:10 | z:10 | corner:2` in `[-0.5, +1.5]` at `1/512`-block precision).

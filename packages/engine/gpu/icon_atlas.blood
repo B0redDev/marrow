@@ -1,7 +1,7 @@
 namespace gpu
 
 // Pure-Blood `1024x1024 x N` `GL_TEXTURE_2D_ARRAY` LRU icon atlas cache for
-// `uItemSheet` 3D item/block/fluid icon tiles (`WAVE5_MASTER_ABI.md` section 4.1).
+// `uItemSheet` 3D item/block/fluid icon tiles.
 //
 // Default array configuration (`ItemIconAtlas.new_array()`): `1024x1024 x 8`
 // layers = `2,048` crisp `64x64` tiles (`16x16` per layer, `GL_NEAREST` filter,

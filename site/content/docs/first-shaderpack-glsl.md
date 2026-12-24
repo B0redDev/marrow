@@ -10,8 +10,8 @@ Marrow's clean-room shaderpack compiler lives in `packages/core/glsl` (Tier 2, `
 
 | Component | Input format | Execution model | Current status |
 |---|---|---|---|
-| Bloodstream presets | Default `Off` (`0`) plus `30` built-in `PackParams` entries (`pack_params` in `packages/engine/gpu/shader_presets.blood:281`) | Single-pass LDR grading via a 28-float `BloodUbo` upload (instant swap, no recompile; not `.zip` packs) | Live on standalone vanilla `1.21.1` and `26.1.2` |
-| glsl PassGraph compiler | Multi-pass `.zip` archives under `shaders/` (`shaders.properties`, `block.properties`, `.vsh`/`.fsh`/`.gsh`) | Full `#include` expansion, option scanning, stage fallback resolution, and 7-phase `CompiledPassGraph` | Live on vanilla `1.21.1` |
+| Bloodstream presets | Default `Off` (`0`) plus `30` built-in `PackParams` entries (`pack_params` in `packages/engine/gpu/shader_presets.blood:281`) | Single-pass LDR grading via a 28-float `BloodUbo` upload (instant swap, no recompile; not `.zip` packs) | `26.4.1` `Renderpearl` / `MRHI` port in progress |
+| glsl PassGraph compiler | Multi-pass `.zip` archives under `shaders/` (`shaders.properties`, `block.properties`, `.vsh`/`.fsh`/`.gsh`) | Full `#include` expansion, option scanning, stage fallback resolution, and 7-phase `CompiledPassGraph` | `26.4.1` `Renderpearl` / `MRHI` port in progress |
 | glsl Core upgrader | Legacy `#version 120`..`410 [compatibility]` `.vsh`, `.fsh`, `.gsh` stages (`packages/core/glsl/compat.blood`) | Single token-aware pass to `#version 330 core` or `#version 410 core` (`strip_layout_binding` for macOS GL 4.1 Core) | GLSL `330` and `410` Core |
 
 ## 1. Shaderpack archive layout and ZIP safety bounds {#glsl-layout}
@@ -141,10 +141,10 @@ External `.zip` shaderpacks compile and link through `packages/core/glsl` at GLS
 
 | Shaderpack | Shadow map | Core 330 & 410 | Status |
 |---|---|---|---|
-| BSL | `2048 px` | Linked | Live on `1.21.1` |
-| Complementary Reimagined | `2048 px` | Linked | Live on `1.21.1` |
-| MakeUp-UltraFast | `840 px` | Linked | Live on `1.21.1` |
-| Bliss | `2048 px` | Linked | Live on `1.21.1` |
+| BSL | `2048 px` | Linked | `26.4.1` `MRHI` in progress |
+| Complementary Reimagined | `2048 px` | Linked | `26.4.1` `MRHI` in progress |
+| MakeUp-UltraFast | `840 px` | Linked | `26.4.1` `MRHI` in progress |
+| Bliss | `2048 px` | Linked | `26.4.1` `MRHI` in progress |
 
 Because macOS caps OpenGL at `4.1 Core` (where `layout(binding = N)` is rejected on samplers and UBOs), `glsl.UpgradeOpts.new(410u16)` enables `strip_layout_binding` automatically whenever `target_version <= 410` and returns the stripped `(uniform_name, binding)` pairs in `UpgradeResult.bindings` for `glUniform1i` and `glUniformBlockBinding`.
 
@@ -159,9 +159,9 @@ pub fn upgrade_for_macos(legacy_fsh: str) -> glsl.UpgradeResult {
 }
 ```
 
-## 5. Live Bloodstream preset comparison on vanilla 26.1.2 {#glsl-visual}
+## 5. Bloodstream preset comparison {#glsl-visual}
 
-While live G-buffer and shadow frame wiring rolls out alongside live composite `BSL`, you can compare Marrow's live single-pass Bloodstream LDR grading presets right now on unmodified standalone vanilla Minecraft `26.1.2`. The capture below contrasts untouched vanilla (`Off`) against Bloodstream's built-in **Complementary Reimagined** LDR grading preset.
+The comparison below shows Marrow's single-pass Bloodstream LDR grading preset (captured on unmodified vanilla Minecraft `26.1.2`; `26.4.1` `Renderpearl` / `MRHI` recapture pending). The capture below contrasts untouched vanilla (`Off`) against Bloodstream's built-in **Complementary Reimagined** LDR grading preset.
 
 :::compare
 ![Vanilla (Off)](/media/standalone-sunset-vanilla.webp)

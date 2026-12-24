@@ -106,13 +106,13 @@ const TIER_META: readonly TierMeta[] = [
     tier: 2,
     short: "Foundations",
     label: "Engine, Compiler & Game Foundations",
-    desc: "Content, manifests, GLSL pass graphs, AOT patches, mappings, components, and datapacks.",
+    desc: "Content, manifests, append-only vtable ABI, GLSL pass graphs, components, and datapacks.",
   },
   {
     tier: 3,
     short: "SDK & GPU",
     label: "SDK, GPU & World Pipelines",
-    desc: "The 11-service capability-split mod SDK v2, GPU backend, world mirrors, spatial pools, and worldgen.",
+    desc: "The 13-service capability-split mod SDK v3, GPU helpers, world mirrors, spatial pools, and worldgen.",
   },
   {
     tier: 4,

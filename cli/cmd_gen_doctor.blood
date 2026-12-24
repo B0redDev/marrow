@@ -259,7 +259,7 @@ pub fn gen_pack_manifest(spec: SynthModSpec) -> str {
     b.push_str(spec.version)
     b.push_str("\"\n    side: ")
     b.push_str(spec.side)
-    b.push_str("\n    mc: [\"1.21.1\", \"26.1.2\"]\n")
+    b.push_str("\n    mc: [\"26.4.1\"]\n")
     if spec.category == "content_recipe" {
         b.push_str("    caps: [.Assets]\n    hooks: []\n")
     } else if spec.category == "active_tick" {

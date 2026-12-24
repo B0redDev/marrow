@@ -30,7 +30,7 @@ body:
     attributes:
       label: Marrow version or commit checked
       description: So we know which revision of `main` and `plan.md` you inspected.
-      placeholder: "v0.3.2 or commit 9c360965"
+      placeholder: "v0.3.3 or commit 90e301e4"
     validations:
       required: true
 

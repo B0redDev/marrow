@@ -3,7 +3,7 @@ namespace anim
 // Pure-Blood skeletal animation primitives for Marrow (`caps: []`, dep `math`).
 // Portable across Blood 0.0.12 and 0.0.13. Matches `BonePaletteUbo` (`std140`,
 // `256` affine `mat3x4` bones = `768 x vec4` = `12,288 B`) in
-// `docs/specs/WAVE5_RENDER_AUDIO.md`.
+// `site/docs/specs/MARROW_ARCHITECTURE.md`.
 
 /// Maximum number of bones supported in a single `Skeleton` and `BonePaletteUbo` upload.
 pub const MAX_BONES: u64 = 256u64

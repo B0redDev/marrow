@@ -22,7 +22,7 @@ description: Generate an Emberite ore vein and biome height curve using Xoroshir
 
 ## 2. Write the height curve and ore check {#code}
 
-Seed `noise.Xoroshiro128pp` from `marrow.Core.rng_seed()` (or a fixed `u64` seed in offline tests) for terrain. Evaluate a flat `DensityGraph` with a caller-owned scratch array for 3D ore pockets, with zero heap allocations per chunk. Do not rely on live `.ChunkGen` dispatch or legacy SDK v1 `marrow.World.emit_ore` in fused SDK v3 mods targeting `1.21.1` or `26.1.2`.
+Seed `noise.Xoroshiro128pp` from `marrow.Core.rng_seed()` (or a fixed `u64` seed in offline tests) for terrain. Evaluate a flat `DensityGraph` with a caller-owned scratch array for 3D ore pockets, with zero heap allocations per chunk. Do not rely on live `.ChunkGen` dispatch in fused SDK v3 mods targeting `26.4.1` yet.
 
 ```blood title=ember/worldgen.blood
 namespace ember

@@ -20,9 +20,9 @@ Marrow therefore separates three things that change at different speeds:
 ## 2. Version Numbers and Immutability
 
 ### 2.1 Marrow Core & SDK (SemVer 2.0.0)
-- **Single source of truth:** `wire.MARROW_VERSION` (in `packages/core/wire/lib.blood`), mirrored by `cli.CLI_VERSION` and `HostCoreRuntime.MARROW_VERSION` (via `VersionPolicy`).
+- **Single source of truth:** `wire.MARROW_VERSION` (in `packages/core/wire/lib.blood`), mirrored by `cli.CLI_VERSION` and `VersionPolicy.MARROW_VERSION`.
 - **Git tags:** `vMAJOR.MINOR.PATCH` for stable releases, `vMAJOR.MINOR.PATCH-beta.N` (or `-rc.N`) for prereleases.
-- **Immutability:** Once a tag is published as a GitHub Release, never move or overwrite it. Fix mistakes by shipping the next patch tag. (The unreleased, broken pre-spec `v0.3.0` tag is removed once before cutting `v0.3.1`.)
+- **Immutability:** Once a tag is published as a GitHub Release, never move or overwrite it. Fix mistakes by shipping the next patch tag.
 - **Early-stage patch-only rule (current `0.3.x` policy, hard rule):** While Marrow is in early development, **every** release is a patch bump (`v0.3.4`, `v0.3.5`, ...), including new features and SDK/ABI changes. Do not cut a minor (`v0.4.0`) or major (`v1.0.0`) release unless the repo owner explicitly approves one. Binary compatibility is still enforced by `ABI_VTABLE_VERSION` and `SDK_SCHEMA_HASH` (never silently load an incompatible `.bmod`).
 - **Later pre-`1.0` (`0.x.y`, once the owner lifts the patch-only rule):**
   - `0.x.Z` (patch): bug fixes, security fixes, and non-breaking improvements. Never renumbers existing opcodes or breaks `marrow.blood` / `.clot` compatibility.
@@ -33,7 +33,7 @@ Marrow therefore separates three things that change at different speeds:
   - `X.0.0` (major): breaking SDK, ABI, `.clot`, or network protocol changes.
 
 ### 2.2 Release Channels
-- **`stable` (default):** Latest non-prerelease `vX.Y.Z` GitHub Release. Used by `install.sh`, `install.ps1`, the Marrow launcher, `marrowmc.com/docs`, and `marrowmc.com/llms.txt`.
+- **`stable` (default):** Latest non-prerelease `vX.Y.Z` GitHub Release. Used by `install.sh`, `install.ps1`, the Marrow launcher, `marrowmc.com/download`, `marrowmc.com/docs`, and `marrowmc.com/llms.txt`.
 - **`beta` (opt-in):** Latest `vX.Y.Z-beta.N` / `-rc.N` prerelease for mod authors and testers ahead of a minor/major release.
 - **`nightly` (opt-in):** Builds directly from `main` HEAD (`MARROW_CHANNEL=nightly` or `--channel nightly` / `-Channel nightly`). Never the default for players or setup guides.
 
@@ -52,7 +52,7 @@ Mojang ships multiple game drops per year. Marrow does not maintain a branch for
   - Otherwise it queries `a0 = 2` (tagged `0x5344_4B31_0000_0000 | SDK_SERVICE_COUNT`) and `a0 = 3, a1 = svc_id` (`op_count_for_service(svc_id)`), checks `mod_svcs <= host_svcs` and `mod_ops[s] <= host_ops[s]`, and verifies `wire.sdk_schema_hash_prefix(host_schema, mod_ops)` matches the module's 63-bit hash. Additive opcodes and new services keep older `.bmod`s loading cleanly; newer modules and any renamed, removed, reordered, or side-changed opcode fail closed. Bump `wire.SDK_WIRE_EPOCH` (or `ABI_VTABLE_VERSION`) whenever changing an existing opcode's payload encoding.
   - Registry `clot-*` selection (`cli/cmd_registry.blood`) also accepts verified historical ABI v4 snapshots via `marrow.is_compatible_sdk_schema_hash`, recomputed from `canonical_sdk_schema()` prefixes so mutating an older opcode invalidates its snapshot automatically.
 - **Network Handshake ABI:** `NET_ABI_VERSION = 1` on channel `marrow:handshake`.
-- **Blood Toolchain Pin:** Every Marrow release pins one exact Blood compiler version in `release.json` and `MarrowMC/registry/runtime.json` (`0.0.19` for `v0.3.2`; `0.0.22` on `main` for `v0.3.3+`, adding official `windows-x86_64` CI builds). Players running prebuilt releases never need Blood, Clang, or Git installed.
+- **Blood Toolchain Pin:** Every Marrow release pins one exact Blood compiler version in `release.json` and `MarrowMC/registry/runtime.json` (currently `0.0.22`, with official `linux-x86_64`, `macos-arm64`, and `windows-x86_64` archives). Players running prebuilt releases never need Blood, Clang, or Git installed.
 
 ## 3. Mod Manifests (`marrow.blood`)
 
@@ -87,7 +87,7 @@ $MARROW_HOME/
   runtimes/
     0.3.1/
       bin/marrow(.exe)
-      lib/marrow.dll | libmarrow.dylib | libmarrow.so
+      lib/marrow.dll | libmarrow.dylib (+ libmarrow_metal.dylib) | libmarrow.so
       lib/marrow-agent-core.jar
       lib/marrow-bridge-core.jar
       sdk/                      # optional, for mod authors / source builds
@@ -95,7 +95,7 @@ $MARROW_HOME/
   hosts/
     26.4.1-1/                   # used once adapters split from agent-core at 27.1
   toolchains/
-    blood-0.0.19/               # managed by launcher / source-build workflows
+    blood-0.0.22/               # managed by launcher / source-build workflows
   store/                        # content-addressed BLAKE3 mod & asset layers
   lib/                          # active default stable runtime (copied from runtimes/<ver>/lib)
   sdk/                          # active default stable SDK (copied from runtimes/<ver>/sdk)
@@ -116,7 +116,7 @@ Because `MVMAP` was removed on unobfuscated `26.4.1`, every fused `.clot` writes
 | `0` | `4` | `magic` | `0x5445_4D4D` (`"MMET"`) |
 | `4` | `4` | `format_version` | `1` |
 | `8` | `4` | `mc_code` | Packed `major*10000 + minor*100 + patch` (for example `260401`); `0` = version-independent asset/tag-only pack |
-| `12` | `4` | `bmod_abi_version` | `ABI_VTABLE_VERSION` (`3`) |
+| `12` | `4` | `bmod_abi_version` | `ABI_VTABLE_VERSION` (`4`) |
 | `16` | `4` | `sdk_version` | `marrow.SDK_VERSION` (`3`) |
 | `20` | `4` | `net_abi_version` | `1` |
 | `24` | `8` | `sdk_schema_hash` | `marrow.SDK_SCHEMA_HASH` |
@@ -140,9 +140,9 @@ Because `MVMAP` was removed on unobfuscated `26.4.1`, every fused `.clot` writes
     "mc": "26.4.1",
     "mc_code": 260401,
     "world_data_version": 5141,
-    "marrow_version": "0.3.1",
+    "marrow_version": "0.3.3",
     "host_abi": 1,
-    "bmod_abi": 3,
+    "bmod_abi": 4,
     "required_pack_hash": "0x0000000000000000",
     "clots": ["pack.clot"]
   }
@@ -161,8 +161,8 @@ Players must be able to keep their own `.Client`-only mods (HUDs, shaders, zoom,
   - `0..4`: `magic = 0x3153_484D` (`"MHS1"`)
   - `4..8`: `net_abi = 1`
   - `8..12`: `mc_code` (for example `260401`)
-  - `12..16`: `bmod_abi` (for example `3`)
-  - `16..24`: `required_pack_hash` (XOR/mixed `required_pack_hash` across mounted `.clot`s; `0` when the server has no `.Both` content mods)
+  - `12..16`: `bmod_abi` (for example `4`)
+  - `16..24`: `required_pack_hash` (order-independent sorted mix of `required_pack_hash` across mounted `.clot`s; `0` when the server has no `.Both` content mods)
 - **Flow:**
   - Server sends `MHS1` to the joining `ServerPlayer` (or verifies the client's `MHS1` reply on `marrow:handshake`).
   - Client responds with its own `MHS1` (and checks the server's `MHS1` for clear client-side diagnostics).
@@ -192,10 +192,10 @@ Every version mismatch must fail closed with one plain, human-readable message s
 Every `v*` tag push runs `.github/workflows/release.yml`:
 1. **Verify version and changelog (fail-closed):** Confirms tag `vX.Y.Z` matches `wire.MARROW_VERSION` and `VersionPolicy.MARROW_VERSION`, and extracts and validates the mandatory `## YYYY-MM-DD vX.Y.Z` entry from `CHANGELOG.md` (Section 9.1). Fails fast if missing, empty, or malformed.
 2. **Build host JARs (with `com.marrow.mc264` bundled):** Downloads the official Mojang `26.4.1` `client.jar` (verified against SHA-1 `c51ee711a01fe08367403248f57ab6be85b372ac`) and compile-only libraries from Mojang's version manifest into a scratch directory (never committed or redistributed), runs `host/src/build-core.sh` with `MARROW_MC264_CP`, validates both JARs, and confirms `com/marrow/mc264/Mc264Adapter.class` is inside `marrow-agent-core.jar`.
-3. **Build native CLI + runtime (`--opt=2`):** Matrix across `linux-x86_64`, `macos-arm64`, and `windows-x86_64` using the pinned Blood toolchain (`0.0.19`). Packages `marrow-<tag>-<target>.{tar.gz,zip}` containing `bin/marrow(.exe)` and `lib/<runtime-lib>`.
-4. **Package SDK and metadata:** Produces `marrow-sdk-<tag>.tar.gz`, `marrow-agent-core.jar`, `marrow-bridge-core.jar`, `release.json`, and `SHA256SUMS`.
+3. **Build native CLI + runtime (`--opt=2`):** Matrix across `linux-x86_64`, `macos-arm64`, and `windows-x86_64` using the pinned Blood toolchain (`0.0.22`). Packages `marrow-<tag>-<target>.{tar.gz,zip}` containing `bin/marrow(.exe)` and `lib/<runtime-lib>` (plus `lib/libmarrow_metal.dylib` on `macos-arm64`).
+4. **Package SDK and metadata:** Produces `marrow-sdk-<tag>.tar.gz`, `marrow-sdk-<tag>.zip`, `marrow-agent-core.jar`, `marrow-bridge-core.jar`, `release.json`, and `SHA256SUMS`.
 5. **Publish GitHub Release:** Uploads the extracted changelog entry via `--notes-file` on both `gh release create` and `gh release edit` (title `vX.Y.Z`). Marks tags containing `-` as prerelease; stable tags become `releases/latest`.
-6. **Sync docs and registry:** Update `MarrowMC/registry/runtime.json` with the new release entry and dispatch `site.yml` so `marrowmc.com/docs`, `install.{sh,ps1}`, and `llms.txt` match the exact same `stable` release.
+6. **Sync docs and registry:** Update `MarrowMC/registry/runtime.json` with the new release entry and dispatch `site.yml` so `marrowmc.com/download`, `marrowmc.com/changelog`, `marrowmc.com/docs`, `install.{sh,ps1}`, and `llms.txt` match the exact same `stable` release.
 
 ### 9.1 Mandatory Release Changelogs (Hard Rule)
 
@@ -208,16 +208,3 @@ Format (modeled on OpenCode's release changelogs; single source of truth for bot
 - **Area sections (omit empty ones and purely internal/CI/test-only noise):** `### Breaking changes` (when applicable), `### Core & Runtime`, `### SDK`, `### Host`, `### Renderer`, `### CLI & Installers`, `### Site & Docs`. Group `#### Improvements` and `#### Bug fixes` separately inside each area.
 - **Links and attribution:** Link every bullet to its PR (`[#123](...)`) or commit (`[\`abc1234\`](...)`). Thank external community contributors in the detailed sections (`Thanks [@handle](https://github.com/handle).`), never in `Highlights`, and never thank core maintainers or AI tools.
 - **Style and hygiene:** Plain, concise prose, verified against actual diffs (not commit titles alone). No em dashes (U+2014), no `TODO`/`TBD` placeholders, and no model IDs or codenames. End with `**Full Changelog**: https://github.com/MarrowMC/marrow/compare/<prev>...<tag>`.
-
-## 10. Rollout Status
-
-- [x] `site/docs/specs/VERSIONING.md` written and locked.
-- [x] `wire.MARROW_VERSION = "0.3.1"` + `cli.CLI_VERSION` + `VersionPolicy.MARROW_VERSION` unified.
-- [x] `marrow.blood` `sdk:` field parsed, cloned, formatted, and enforced via `manifest.check_sdk_compat` in `marrow build`/`fuse`; `marrow new` + `marrow skill` + `examples/*` updated.
-- [x] `MMET` v1 subtable emitted by `marrow fuse`, displayed by `marrow inspect`, and validated by `HostCoreRuntime.mountClots` (`CLOT_MC_MISMATCH`, `CLOT_ABI_MISMATCH`).
-- [x] `VersionPolicy.java`: `<world>/.marrow/pack.lock.json` atomic save, downgrade refusal (`WORLD_DOWNGRADE_REFUSED`), upgrade/pack-change warnings, and `marrow:handshake` (`MHS1`) codec + verifier wired into `Mc264Adapter`.
-- [x] `.github/workflows/release.yml` (prebuilt binaries + `com.marrow.mc264`-bundled `marrow-agent-core.jar` + SDK archive + `release.json` + `SHA256SUMS`).
-- [x] `site/public/install.sh` and `site/public/install.ps1` switched to `stable` GitHub Release downloads with SHA-256 verification and side-by-side `runtimes/<ver>/` (with `MARROW_CHANNEL=nightly` source-build opt-in), plus `site/public/llms.txt` and honest `InstallModal.tsx` copy.
-- [x] Delete unreleased `v0.3.0` tag, push `v0.3.1`, update `MarrowMC/registry/runtime.json`, and trigger `site.yml`.
-- [ ] **Deferred to `27.1`:** Split `com.marrow.mc264` into standalone `hosts/26.4.1-1/marrow-host-26.4.1.jar` and cut `release/x.y` LTS branch.
-- [ ] **Deferred to `1.0.0`:** Switch `SDK_SCHEMA_HASH` from exact match to append-only `(abi_major, abi_minor)` prefix compatibility.

@@ -3,8 +3,6 @@
 Every shot is a declarative `marrow record` scenario JSON under `shots/`.
 `manifest.json` defines shot order, chapters, synced captions, and the web encoding ladder.
 
-See `site/docs/specs/LANDING_PAGE_AND_TRAILER_PLAN.md` for the full plan, shot list, and VO draft.
-
 ## Commands
 
 Run from the repo root (or drop `--cwd site` inside `site/`):

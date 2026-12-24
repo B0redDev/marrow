@@ -89,7 +89,7 @@ Package {
 
 ### Capability to SDK v3 service {#cap-service-map}
 
-Every mod receives `marrow.Core` automatically. Each of the other 10 SDK v3 services requires the matching capability in `marrow.blood` (`.Host` unlocks `marrow.Admin`, `.WorldWrite` unlocks both `marrow.WorldWrite` and `marrow.Save`, and any one of four capabilities unlocks `marrow.Data`):
+Every mod receives `marrow.Core` automatically. Each of the other 12 SDK v3 services requires the matching capability in `marrow.blood` (`.Host` unlocks `marrow.Admin`, `.WorldWrite` unlocks both `marrow.WorldWrite` and `marrow.Save`, and any one of four capabilities unlocks `marrow.Data`):
 
 | SDK v3 service | marrow.blood capability | What it unlocks |
 |---|---|---|
@@ -150,7 +150,7 @@ marrow fuse --compile coords -o pack.clot --mc 26.4.1
 marrow inspect pack.clot --json
 ```
 
-- **`pack.clot`:** Inspecting with `--json` lists `sections` (including `ASSET_VFS`), `bin_tables` containing `MMAP` (the `MVMAP` v1 symbol table) and the compiled host library (`BWIN` on Windows, `BMAC` on macOS, `BLNX` on Linux, plus the `BMOD` alias), and `class_patches` containing `MCPT` (`marrow/mcpt1`; pass `--no-vessel-patches` to emit an empty 24-byte table with `0` Vessel patches).
+- **`pack.clot`:** Inspecting with `--json` lists `mc`, `marrow_version`, `bmod_abi`, `sdk_schema_hash`, `required_pack_hash`, `sections` (including `ASSET_VFS`), and `bin_tables` containing `MMET` (v1 version and compatibility metadata) plus the compiled native library (`BWIN` on Windows, `BMAC` on macOS, `BLNX` on Linux, and the `BMOD` alias).
 - **`marrow.lock` (v2):** Written beside `pack.clot` (override with `--lock`). Contains `format_version: 2`, `union_hooks_mask`, `union_caps_mask`, and each `LockedMod` entry's 64-character lowercase `blake3_hex` digest, `caps_mask`, `hooks_mask`, and `deps`.
 - **`generated_dispatch.blood`:** Written beside `pack.clot` (override with `--dispatch`). Wraps each 0-arg hook call inside its capability-scoped `provide { ... }` block. `marrow fuse --compile` defaults to `--release` (pass `--dev` for faster unoptimized builds), auto-harvests `MCNT`, and supports `--assets-from` and `--merge-clot`; omit `--compile` to pack manifests and `assets/` only.
 

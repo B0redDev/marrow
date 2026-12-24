@@ -281,7 +281,7 @@ test "cross-checks every wire/lib.blood constant, hook 0..44, and v2 additions" 
     assert (dm_client & dm_server) == 0u64
     assert (dm_shared | dm_client | dm_server) == ((1u64 << 45u64) - 1u64)
 
-    // Key hook required_caps gates match WAVE5_MASTER_ABI.
+    // Key hook required_caps gates match canonical abi_schema.
     assert s.hooks[0u64].required_caps == ABI_CAP_NONE
     assert s.hooks[4u64].required_caps == ABI_CAP_RENDER
     assert s.hooks[6u64].required_caps == ABI_CAP_HUD

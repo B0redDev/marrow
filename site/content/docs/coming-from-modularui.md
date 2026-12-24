@@ -197,8 +197,8 @@ marrow drive act --game-dir ./run '{"type":"click","id":"in_slot"}'
 
 - **One instanced draw call:** Every 9-slice panel, glyph, item icon, tiled fluid, and tooltip packs into `40 B` `UiInstance` records sorted across `5` Z-layers. `uClips[32]` replaces `GL_STENCIL_BUFFER_BIT` clears.
 - **Zero CRTP or GC churn:** No `IWidget` -> `AbstractWidget` -> `Widget<W extends Widget<W>>` chain, no unchecked `getThis()` casts, and no `ArrayList` or `PacketBuffer` allocation per frame or update.
-- **Zero Mixins or ASM:** Marrow attaches directly on vanilla `1.21.1` and `26.1.2`, and `1.7.10` is wired into unified `host-core` with standalone live capture verified (`10/10` cold-start `200 OK`, `fboEnable:true`, zero Forge; full mod parity continues expanding). The same Blood UI code runs across every version.
-- **Native Minecraft look:** Keep `GL_NEAREST` pixel snapping, stepped 9-slice bevels, recessed inset wells, and hard `1px` drop shadows. Reserve rounded web cards for `marrowmc.com`, not inside the game.
+- **Zero Mixins or ASM:** Marrow attaches directly to unmodified vanilla Minecraft `26.4.1` via JDK 25 FFM and `java.lang.classfile`, rendering 2D UI through `MRHI` (`PIPE_UI48`).
+- **Native Minecraft look:** Keep integer pixel snapping, stepped 9-slice bevels, recessed inset wells, and hard `1px` drop shadows (`0px` radius both in-game and on `marrowmc.com`).
 - **Built-in automation:** `UiNode` emission powers `GET /tree`, `POST /act`, `marrow drive`, `marrow mcp`, and fast `< 10 ms` in-memory `SimHost` tests via `marrow test`.
 
 ## 6. Migration steps {#mui-steps}

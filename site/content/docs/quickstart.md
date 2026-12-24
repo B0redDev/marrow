@@ -3,11 +3,11 @@ title: Quickstart
 description: Install the Marrow CLI onto PATH, verify your setup, attach to vanilla Minecraft, and scaffold a tested mod in a minute.
 ---
 
-Marrow targets the latest stable Minecraft Java Edition release: unmodified vanilla **Minecraft `26.4.1`** (JDK 25, FFM only), with no other mod loader, Gradle wrapper, or mapping cache. Players only need **JDK 25** (and PrismLauncher); mod authors building from source also need Blood `0.0.19` and Git. (Older versions `1.7.10`, `1.21.1`, and `26.1.2` are archived on the `archive/legacy-multi-version` branch.)
+Marrow targets the latest stable Minecraft Java Edition release: unmodified vanilla **Minecraft `26.4.1`** (JDK 25, FFM only), with no other mod loader, Gradle wrapper, or mapping cache. Players only need **JDK 25** (and PrismLauncher); mod authors building from source also need Blood `0.0.22` and Git. Marrow follows a two-track policy (`latest` plus one `lts` drop for fixes starting at `27.1`; see [VERSIONING.md](https://github.com/MarrowMC/marrow/blob/main/site/docs/specs/VERSIONING.md)).
 
 ## 1. Install the CLI {#install-cli}
 
-Run the installer for your platform. By default it downloads the latest SHA-256-verified `stable` GitHub Release (CLI, native runtime, `marrow-agent-core.jar` with `26.4.1` hooks bundled, and SDK) into a side-by-side `runtimes/<version>/` directory and updates your default `marrow` in `~/.local/bin`. Pin a version with `MARROW_VERSION=v0.3.1` (or `--version`), skip changing the default with `MARROW_NO_DEFAULT=1`, or opt into building `main` from source with `MARROW_CHANNEL=nightly`.
+Run the installer for your platform. By default it downloads the latest SHA-256-verified `stable` GitHub Release (CLI, native runtime, `marrow-agent-core.jar` with `26.4.1` hooks bundled, and SDK) into a side-by-side `runtimes/<version>/` directory and updates your default `marrow` in `~/.local/bin`. Pin a version with `MARROW_VERSION=v0.3.3` (or `--version`), skip changing the default with `MARROW_NO_DEFAULT=1`, or opt into building `main` from source with `MARROW_CHANNEL=nightly`.
 
 :::tabs
 ```sh label=Windows
@@ -67,11 +67,8 @@ marrow inspect pack.clot --json
 
 When you launch Minecraft with `--agent --headless`, `marrow drive` can open your HUD, advance an exact number of frames, and save a PNG without stealing focus from your editor.
 
-![Standalone vanilla 26.1.2 with Marrow agent attached](/media/docs/quickstart-title.webp)
 
-Unmodified vanilla Minecraft 26.1.2 title screen with the standalone Marrow overlay.
-
-## All 46 CLI commands {#commands}
+## All 47 CLI commands {#commands}
 
 Everything ships in one native binary. Pass `-h` or `--help` to view flags, or `-V` for the version.
 
@@ -85,7 +82,7 @@ Everything ships in one native binary. Pass `-h` or `--help` to view flags, or `
 | marrow build-host | Builds the JDK 25 FFM-only `host-core` Java host JARs (`marrow-agent-core.jar` and `marrow-bridge-core.jar`; `--out-dir`, `--root`). |
 | marrow build \<dir> | Compiles one mod, or a folder of mods, into the same `.bmod` library that `fuse --compile` packs (`--dev\|--release`, `-o`, `--sdk`, `--json`). |
 | marrow fuse \<dir> | Packs or `--compile`s a single mod or parent mods folder into `.clot` plus `marrow.lock` v2 and `generated_dispatch.blood`. A pack is for one Minecraft version: `--mc`, or the newest one every mod lists in `mc:` when you leave it out (printed as `mc:`, and `mc` in `--json`). Defaults to `--release`, auto-harvests `MCNT` (`--no-export-content` to skip), and accepts `--assets-from`, `--merge-clot`, `--mc`, `--sdk`, `--dev\|--release`, `--opt=0\|2`, `--allow-host-caps`, `--include-c-tags`, `--json`. |
-| marrow inspect \<file> | Maps a `.clot` file, verifies BLAKE3-256, and prints the Minecraft version it was fused for, sections, `bin_tables`, `class_patches`, and mods (`--json`). |
+| marrow inspect \<file> | Maps a `.clot` file, verifies BLAKE3-256, and prints `MMET` metadata (`mc`, `marrow_version`, `bmod_abi`, `sdk_schema_hash`, `required_pack_hash`), sections, `bin_tables`, and mods (`--json`). |
 | marrow import-assets \<mod-dir> \<zip> | Imports what the mod's `import.bcfg` allows into `.clot` (`-o`, `--policy <import.bcfg>` instead of the folder, repeatable `--extra-jar`, `--compile-sections` / `--no-compile-sections` for `MTAG`/`MRC2`/`MMDL`/`MLOC2`, `--mc`, `--inspect`, `--json`). |
 | marrow dev \<dir> | Watches files, rebuilds on save, and reloads the mod in the running game (`--game-dir`, `--sdk`, `--once`, `--poll-ms`, `--slot`). |
 | marrow install --prism \<dir\|ver> | Writes a standalone single-`-javaagent:` (`marrow-agent-core.jar`, `-Xss8m`) PrismLauncher patch (`--mc 26.4.1`, `--build-pack`, `--assets-from`, `--merge-clot`, `--shaderpacks`, `--sdk`, `--dry-run`). |
@@ -123,5 +120,6 @@ Everything ships in one native binary. Pass `-h` or `--help` to view flags, or `
 | marrow update \[id\] | Checks for mod updates and installs them only with `--apply` (`--instance`). |
 | marrow gc | Lists unused layers in the shared store, or removes them with `--apply` (`--instance`, `--json`). |
 | marrow tree \[dir\] | Prints the resolved mod dependency tree (`--json`). |
+| marrow logo | Generates a deterministic 3D isometric mod logo PNG (`--name`, `--seed`, `-o`). |
 
 Continue with [Your first mod](first-mod.md) for the full SDK v3 walkthrough, [Live reload on save](hot-reload.md) for `marrow dev`, [Architecture](architecture.md) for runtime internals, or browse the [API reference](/api).

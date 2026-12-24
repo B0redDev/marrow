@@ -190,7 +190,7 @@ marrow inspect pack.clot --json
 
 ## 4. Record a fixed-step burst clip {#capture}
 
-Launch standalone vanilla Minecraft (`1.21.1` or `26.1.2`) with `--seed 0x6D6172726F77 --agent --headless`. Place the Ember Forge, trigger the burst and clang, and record 60 fixed-step frames.
+Launch standalone vanilla Minecraft `26.4.1` with `--seed 0x6D6172726F77 --agent --headless`. Place the Ember Forge, trigger the burst and clang, and record 60 fixed-step frames.
 
 :::tabs
 ```sh label="marrow drive"

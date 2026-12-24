@@ -74,7 +74,6 @@ css: /docs/marrow.css
 - [Advancements & quests](first-advancement.md)
 - [Saved world data](first-save-data.md)
 - [Multiplayer sync](first-multiplayer-sync.md)
-- [Vessel & AOT patching](vessel-and-aot-patching.md)
 - [Multi-tier packages](multi-tier-packages.md)
 
 ## Test & ship

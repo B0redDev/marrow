@@ -117,10 +117,8 @@ description: Build Minecraft mods in Blood. Start with the quickstart, follow a 
   Persist per-world and per-player binary data with marrow/save: MTLV v1 tagged envelopes, BLAKE3 BlobFrame snapshots, torn-write WalLog replay, SchemaPlan migrations, and zero NBT chunk limits.
 - [Multiplayer sync](first-multiplayer-sync.md)
   Sync a kiln counter and container clicks between server and client with BitWriter/BitReader, ChunkTracker, and ScreenTable anti-dupe checks, and reject spoofed out-of-range clicks.
-- [Vessel & AOT patching](vessel-and-aot-patching.md)
-  Why JVM-heap optimizations stay on the JVM via declarative AOT MCPT1 patches and MVMAP tables instead of per-call FFM bridges, while terrain meshing runs natively off-heap.
 - [Multi-tier packages](multi-tier-packages.md)
-  How Marrow's 66-package strict DAG (259 edges, Tier 0 prim through Tier 7 runtime), marrow check --strict-wiring, manifest v2 capability-scoped provide, and the MVT1 abi_vtable boundary keep builds acyclic and sandboxed.
+  How Marrow's 66-package strict DAG (256 edges, Tier 0 prim through Tier 7 runtime), marrow check --strict-wiring, manifest v2 capability-scoped provide, and the MVT1 abi_vtable boundary keep builds acyclic and sandboxed.
 :::
 
 ## Test & ship
