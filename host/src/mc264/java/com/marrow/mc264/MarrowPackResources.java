@@ -1,5 +1,6 @@
 package com.marrow.mc264;
 
+import com.marrow.hostcore.HostAbi;
 import com.marrow.hostcore.McntDefs;
 import com.marrow.hostcore.VirtualPackV2;
 import java.io.ByteArrayInputStream;
@@ -41,10 +42,11 @@ public final class MarrowPackResources extends AbstractPackMetadataResources imp
 
     @Override
     public IoSupplier<InputStream> getRootResource(String... names) {
-        byte[] data = vpack.getRootResource(names);
-        if (data == null && names != null && names.length == 1 && PACK_META.equals(names[0])) {
-            data = vpack.getPackMcmeta();
+        if (names != null && names.length == 1 && PACK_META.equals(names[0])) {
+            byte[] meta = VirtualPackV2.synthesizePackMcmeta(HostAbi.MC_26_4_1);
+            return () -> new ByteArrayInputStream(meta);
         }
+        byte[] data = vpack.getRootResource(names);
         if (data == null) {
             return null;
         }
