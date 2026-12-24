@@ -388,18 +388,26 @@ pub fn format_sdk_schema_hash(val: u64) -> str {
     bytes_to_str_lossy(b)
 }
 
+/// Returns `true` when Marrow release `a` is newer than `b`. An unreadable version counts as oldest.
+priv fn is_newer_marrow(a: str, b: str) -> bool {
+    let va: semver.Version = try { semver.parse_version(a)? } catch { _ => return false }
+    let vb: semver.Version = try { semver.parse_version(b)? } catch { _ => return true }
+    semver.compare(va, vb) > 0i32
+}
+
 /// Selects the layers of a mod version applicable to the current host and runtime schema.
 ///
 /// Keeps all non-`clot-*` layers (`code`, `assets`, `lang`, `audio`, `overrides`) in order.
 /// For `clot-*` layers, keeps at most one layer matching `host_clot_kind` whose effective
-/// `sdk_schema_hash` (layer override, else `version_sdk_hash`) equals `want_sdk_hash`.
+/// `sdk_schema_hash` (layer override, else `version_sdk_hash`) equals `want_sdk_hash`, or else the
+/// newest one whose SDK schema is a compatible prefix.
 pub fn select_layers_for_host(
     layers: [RegLayer],
     version_sdk_hash: str,
     host_clot_kind: Option<str>,
     want_sdk_hash: u64,
 ) -> Vec<RegLayer> {
-    // Pass 1: choose the best matching clot-* layer (prefer exact hash over an additive SDK1 prefix).
+    // Pass 1: choose the best matching clot-* layer: an exact hash, else the newest additive SDK1 prefix.
     let best_idx: Option<u64> = .None
     let best_eff: str = ""
     let best_exact: bool = false
@@ -422,7 +430,11 @@ pub fn select_layers_for_host(
                     best_idx = .Some(pi)
                     best_eff = move eff
                     best_exact = true
-                } else if best_idx is .None && use_live_schema {
+                } else if !best_exact && use_live_schema {
+                    let newer: bool = match best_idx {
+                        .Some(b) => is_newer_marrow(layers[pi].marrow_version, layers[b].marrow_version),
+                        .None => true,
+                    }
                     let prefix_ok: bool = marrow.is_compatible_sdk_schema_hash(got)
                         || (layers[pi].sdk_op_counts.len() > 0u64
                             && wire.sdk_schema_is_compat_abi_v4_prefix(
@@ -430,7 +442,7 @@ pub fn select_layers_for_host(
                                 layers[pi].sdk_op_counts.view_of(),
                                 got,
                             ))
-                    if prefix_ok {
+                    if newer && prefix_ok {
                         best_idx = .Some(pi)
                         best_eff = move eff
                     }

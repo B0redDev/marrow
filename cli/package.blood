@@ -19,5 +19,6 @@ Package {
         Dep { name: "http", caps: [] },
         Dep { name: "datapack", caps: [] },
         Dep { name: "abi_vtable", caps: [] },
+        Dep { name: "semver", caps: [] },
     ]
 }
