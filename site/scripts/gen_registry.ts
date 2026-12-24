@@ -128,7 +128,7 @@ const shaders: any[] = useExternal
 const runtime: any =
   useExternal && existsSync(join(REGISTRY_DIR, "runtime.json"))
     ? JSON.parse(readFileSync(join(REGISTRY_DIR, "runtime.json"), "utf8"))
-    : { schema: 1, mc: CATALOG_MC_VERSION, blood: "0.0.19", marrow_abi: 1, releases: [] };
+    : { schema: 1, mc: CATALOG_MC_VERSION, blood: "0.0.19", marrow_abi: 3, releases: [] };
 
 const index = {
   schema: 1,

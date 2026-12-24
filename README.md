@@ -16,6 +16,7 @@
   <a href="https://marrowmc.com">Website</a> ·
   <a href="https://marrowmc.com/docs">Docs</a> ·
   <a href="site/docs/specs/MARROW_ARCHITECTURE.md">Architecture</a> ·
+  <a href="site/docs/specs/VERSIONING.md">Versioning</a> ·
   <a href="https://discord.gg/HCqhJH6BFN">Discord</a> ·
   <a href="https://x.com/usemarrow">X</a> ·
   <a href="LICENSE">License</a>
@@ -83,7 +84,7 @@ SDK v3 splits host access across **11** capability-scoped services under `marrow
 
 ## Honest status
 
-Marrow is in **active development** and targets the latest stable Minecraft release (**`26.4.1`**, JDK 25, SDK v3, tagged `v0.3.0`). All 8 external `MarrowMC/*` mod repositories target `26.4.1` and SDK v3. The table below also retains historical pre-v3 live proofs from `archive/legacy-multi-version`, where all `3/3` earlier vanilla versions (`1.7.10`, `1.21.1`, `26.1.2`) entered a real world live with `17` mods ([Bloodstream](https://github.com/MarrowMC/bloodstream) and `5` ports, which now live in their own repositories, and `11` performance mods that now live in [Vessel](https://github.com/MarrowMC/vessel)) and `7` raw upstream JARs (`0` traps). Here is what works today and what is still pending:
+Marrow is in **active development** and targets the latest stable Minecraft release (**`26.4.1`**, JDK 25, SDK v3, SemVer `v0.3.x`; see [`VERSIONING.md`](site/docs/specs/VERSIONING.md)). All 8 external `MarrowMC/*` mod repositories target `26.4.1` and SDK v3. The table below also retains historical pre-v3 live proofs from `archive/legacy-multi-version`, where all `3/3` earlier vanilla versions (`1.7.10`, `1.21.1`, `26.1.2`) entered a real world live with `17` mods ([Bloodstream](https://github.com/MarrowMC/bloodstream) and `5` ports, which now live in their own repositories, and `11` performance mods that now live in [Vessel](https://github.com/MarrowMC/vessel)) and `7` raw upstream JARs (`0` traps). Here is what works today and what is still pending:
 
 | Area | Works today | Pending / in progress |
 |---|---|---|

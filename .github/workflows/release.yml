@@ -280,6 +280,7 @@ jobs:
       - name: Assemble SDK archive, release.json, and SHA256SUMS
         shell: bash
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.verify-tag.outputs.tag }}
           VERSION: ${{ needs.verify-tag.outputs.version }}
           PRERELEASE: ${{ needs.verify-tag.outputs.prerelease }}
@@ -288,6 +289,10 @@ jobs:
           set -euo pipefail
           mkdir -p dist sdk-stage
           cp dist-in/* dist/
+          win_zip="marrow-${TAG}-windows-x86_64.zip"
+          if [ ! -f "dist/${win_zip}" ] && gh release view "$TAG" >/dev/null 2>&1; then
+            gh release download "$TAG" -p "${win_zip}" -D dist/ || true
+          fi
           for f in workspace.blood LICENSE; do
             [ -f "$f" ] && cp "$f" sdk-stage/
           done
@@ -338,6 +343,11 @@ jobs:
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
+            if [ "$PRERELEASE" = "true" ]; then
+              gh release edit "$TAG" --draft=false --prerelease
+            else
+              gh release edit "$TAG" --draft=false --latest
+            fi
           else
             gh release create "$TAG" dist/* "${flags[@]}"
           fi

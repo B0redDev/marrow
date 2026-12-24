@@ -5024,6 +5024,10 @@ priv fn compile_mods_to_bmod_with_db(
         .Ok { .. } => (),
         .Err { error } => return .Err(move error),
     }
+    match manifest.check_sdk_compat(mods, wire.MARROW_VERSION) {
+        .Ok { .. } => (),
+        .Err { error } => return .Err(move error),
+    }
     let allowed_caps: u64 = if allow_host_caps { manifest.CAP_HOST_MASK } else { 0u64 }
     let mc: str = if mc_ver.len() > 0u64 {
         mc_ver.clone()
@@ -5769,7 +5773,7 @@ priv fn inspect_mc_version(raw: [u8]) -> Option<str> {
     .Some(mmet_format_mc_code(mc_code))
 }
 
-priv fn inspect_mmet_summary(raw: [u8]) -> Option<(str, u32, u64)> {
+priv fn inspect_mmet_summary(raw: [u8]) -> Option<(str, u32, u64, u64)> {
     let s5: [u8] = pack.section_slice(raw, pack.SECT_BIN_TABLES)
     let .Some((off, len)) = lookup_bin_subtable(s5, FOURCC_MMET) else {
         return .None
@@ -5782,6 +5786,7 @@ priv fn inspect_mmet_summary(raw: [u8]) -> Option<(str, u32, u64)> {
         return .None
     }
     let bmod_abi: u32 = std.bytes.load_u32_le(m, 12u64)
+    let schema_hash: u64 = std.bytes.load_u64_le(m, 24u64)
     let req_hash: u64 = std.bytes.load_u64_le(m, 32u64)
     let vlen: u64 = std.bytes.load_u32_le(m, 44u64).to_u64()
     let ver: str = if vlen > 0u64 && wire.MMET_HEADER_BYTES + vlen <= len {
@@ -5789,7 +5794,7 @@ priv fn inspect_mmet_summary(raw: [u8]) -> Option<(str, u32, u64)> {
     } else {
         ""
     }
-    .Some((move ver, bmod_abi, req_hash))
+    .Some((move ver, bmod_abi, schema_hash, req_hash))
 }
 
 priv fn inspect_status_line(path: str, digest_ok: bool, digest_err: str) -> str {
@@ -5818,6 +5823,22 @@ priv fn format_inspect_json(
     match inspect_mc_version(raw) {
         .Some(mc) => json_push_str(mut jb, mc),
         .None => jb.push_str("null"),
+    }
+    match inspect_mmet_summary(raw) {
+        .Some((mver, babi, shash, rhash)) => {
+            jb.push_str(",\"marrow_version\":")
+            json_push_str(mut jb, mver)
+            jb.push_str(",\"bmod_abi\":")
+            jb.push_u64(babi.to_u64())
+            jb.push_str(",\"sdk_schema_hash\":\"0x")
+            jb.push_str(std.text.fmt_hex_u64(shash, 16u64))
+            jb.push_str("\",\"required_pack_hash\":\"0x")
+            jb.push_str(std.text.fmt_hex_u64(rhash, 16u64))
+            jb.push_byte('"')
+        },
+        .None => {
+            jb.push_str(",\"marrow_version\":null,\"bmod_abi\":null,\"sdk_schema_hash\":null,\"required_pack_hash\":null")
+        },
     }
     jb.push_str(",\"mmap_us\":")
     json_push_f64(mut jb, mmap_us, 2u8)
@@ -6033,8 +6054,8 @@ priv fn cmd_inspect(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std
     } else {
         out_line(inspect_status_line(path, digest_ok, digest_err))
         out_line("  mc:      ${inspect_mc_version(raw) ?? "not recorded (no symbol table)"}")
-        if inspect_mmet_summary(raw) is .Some((mver, babi, rhash)) {
-            out_line("  marrow:  ${mver}  bmod_abi: ${babi}  required_pack_hash: 0x${std.text.fmt_hex_u64(rhash, 16u64)}")
+        if inspect_mmet_summary(raw) is .Some((mver, babi, shash, rhash)) {
+            out_line("  marrow:  ${mver}  bmod_abi: ${babi}  sdk_schema_hash: 0x${std.text.fmt_hex_u64(shash, 16u64)}  required_pack_hash: 0x${std.text.fmt_hex_u64(rhash, 16u64)}")
         }
         out_line("  mmap_us: ${fmt_f64_2(mmap_us)}  verify_us: ${fmt_f64_2(verify_us)}  bytes: ${total}  mods: ${mcount}")
         out_line("  counts:  assets=${metrics.assets}  mcnt=${metrics.mcnt}  mtag=${metrics.mtag}  mrcp2=${metrics.mrcp2}  mmdl=${metrics.mmdl}  mloc2=${metrics.mloc2}  bwin_bytes=${metrics.bwin_bytes}")
@@ -6479,6 +6500,12 @@ test "cli_inspect_shows_which_minecraft_version_a_pack_is_for" {
                 .Ok { value } => assert fs_write_bytes(clot, value.summary.image.view_of()),
                 .Err { .. } => assert false,
             }
+            assert cmd_inspect(["inspect", clot.clone(), "--json"]) == 0u8
+            let jout: str = install_capture_take(out_cap)
+            assert jout.contains("\"marrow_version\":\"${wire.MARROW_VERSION}\"")
+            assert jout.contains("\"bmod_abi\":3")
+            assert jout.contains("\"sdk_schema_hash\":\"0x")
+            assert jout.contains("\"required_pack_hash\":\"0x")
             assert cmd_inspect(["inspect", clot.clone()]) == 0u8
             assert install_capture_take(out_cap).contains("  mc:      ${mc}\n")
             assert cmd_inspect(["inspect", clot.clone(), "--json"]) == 0u8

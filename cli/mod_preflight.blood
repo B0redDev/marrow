@@ -501,6 +501,10 @@ pub fn check_mod_dir_manifest_hooks(mod_dir: str) -> Result<(), str> needs { std
     }
     match parsed {
         .Ok { value } => {
+            match manifest.check_sdk_compat([manifest.clone_manifest(value)], wire.MARROW_VERSION) {
+                .Ok { .. } => (),
+                .Err { error } => return .Err(move error),
+            }
             if value.kind != manifest.PkgKind.Mod {
                 return .Ok(())
             }

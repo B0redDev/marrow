@@ -33,6 +33,15 @@ public final class Mc264Hooks {
     public static final String CLS_LIVING_ENTITY = "net/minecraft/world/entity/LivingEntity";
     public static final String CLS_SERVER_COMMON_NET = "net/minecraft/server/network/ServerCommonPacketListenerImpl";
     public static final String CLS_CLIENT_COMMON_NET = "net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl";
+    public static final String CLS_CLIENTBOUND_CUSTOM_PAYLOAD =
+        "net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket";
+    public static final String CLS_SERVERBOUND_CUSTOM_PAYLOAD =
+        "net/minecraft/network/protocol/common/ServerboundCustomPayloadPacket";
+    public static final String CLS_CUSTOM_PACKET_PAYLOAD =
+        "net/minecraft/network/protocol/common/custom/CustomPacketPayload";
+
+    public static final String DESC_PAYLOAD_CODEC =
+        "(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$FallbackProvider;Ljava/util/List;)Lnet/minecraft/network/codec/StreamCodec;";
 
     public static final String DESC_PACK_REPO_INIT =
         "([Lnet/minecraft/server/packs/repository/RepositorySource;)V";
@@ -68,6 +77,18 @@ public final class Mc264Hooks {
                 ADAPTER, "onLivingHurt",
                 "(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
                 Arg.THIS, Arg.aload(1), Arg.aload(2), Arg.fload(3))
+        ),
+        CLS_CLIENTBOUND_CUSTOM_PAYLOAD, List.of(
+            Hook.redirectInvoke(
+                "<clinit>", "()V",
+                InvokeMatch.all(CLS_CUSTOM_PACKET_PAYLOAD, "codec", DESC_PAYLOAD_CODEC),
+                ADAPTER, "wrapPayloadCodec", DESC_PAYLOAD_CODEC)
+        ),
+        CLS_SERVERBOUND_CUSTOM_PAYLOAD, List.of(
+            Hook.redirectInvoke(
+                "<clinit>", "()V",
+                InvokeMatch.all(CLS_CUSTOM_PACKET_PAYLOAD, "codec", DESC_PAYLOAD_CODEC),
+                ADAPTER, "wrapPayloadCodec", DESC_PAYLOAD_CODEC)
         ),
         CLS_SERVER_COMMON_NET, List.of(
             Hook.headVeto(

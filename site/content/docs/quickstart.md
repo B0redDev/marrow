@@ -3,11 +3,11 @@ title: Quickstart
 description: Install the Marrow CLI onto PATH, verify your setup, attach to vanilla Minecraft, and scaffold a tested mod in a minute.
 ---
 
-Marrow targets the latest stable Minecraft Java Edition release: unmodified vanilla **Minecraft `26.4.1`** (JDK 25, FFM only), with no other mod loader, Gradle wrapper, or mapping cache. You need Git, **JDK 25**, and Blood `0.0.19`. (Older versions `1.7.10`, `1.21.1`, and `26.1.2` are archived on the `archive/legacy-multi-version` branch.)
+Marrow targets the latest stable Minecraft Java Edition release: unmodified vanilla **Minecraft `26.4.1`** (JDK 25, FFM only), with no other mod loader, Gradle wrapper, or mapping cache. Players only need **JDK 25** (and PrismLauncher); mod authors building from source also need Blood `0.0.19` and Git. (Older versions `1.7.10`, `1.21.1`, and `26.1.2` are archived on the `archive/legacy-multi-version` branch.)
 
 ## 1. Install the CLI {#install-cli}
 
-Run the installer for your platform. It builds `marrow` from source with `blood build cli.main --opt=2` and places it in `~/.local/bin` on your `PATH` so you can run plain `marrow` from any folder.
+Run the installer for your platform. By default it downloads the latest SHA-256-verified `stable` GitHub Release (CLI, native runtime, `marrow-agent-core.jar` with `26.4.1` hooks bundled, and SDK) into a side-by-side `runtimes/<version>/` directory and updates your default `marrow` in `~/.local/bin`. Pin a version with `MARROW_VERSION=v0.3.1` (or `--version`), skip changing the default with `MARROW_NO_DEFAULT=1`, or opt into building `main` from source with `MARROW_CHANNEL=nightly`.
 
 :::tabs
 ```sh label=Windows

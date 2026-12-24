@@ -4,6 +4,7 @@ Status: **In progress**
 Default branch: `main`
 Legacy archive branch: `archive/legacy-multi-version` (pinned at `9b5f0c51`, preserving `1.7.10`, `1.21.1`, `26.1.2`, Java 8, and JNI)
 Target Minecraft version: `26.4.1` (latest stable, unobfuscated, JDK 25)
+Versioning & release policy: [`site/docs/specs/VERSIONING.md`](site/docs/specs/VERSIONING.md) (permanent 3-layer SemVer, `stable`/`beta`/`nightly` channels, `latest` + `lts` MC tracks, `MMET` v1, `pack.lock.json`, `MHS1`)
 
 ## Goal
 
@@ -77,7 +78,7 @@ Use the move to Minecraft `26.4.1` to remove five full problem classes before ex
   - Pass typed event structs into hooks and return `EventOutcome`, replacing ambient `Core.event_context()`, `Core.cancel_event()`, `Core.combat_info()`, and `WorldWrite.set_damage_out()`.
   - Migrate `examples/*` to the typed state and event contract.
   - Exit check: `manifest`, `sdk`, `runtime`, and `examples/*` tests pass; `marrow fuse` builds the examples cleanly.
-- [ ] **M2.5 Split `Client` and `Server` runtime instances.** *(in progress: `g_mrt_scratch` is `_Thread_local`, per-side `mrt_domain_try_enter`/`leave` locks exist in `rt_slot.c`, and `manifest.hook_allowed_svc_mask` now enforces strict `Client`/`Server` side scoping both at compile time in all 3 `codegen.blood` emitters [schema-checked against `wire.canonical_abi_schema` and `wire.canonical_sdk_schema`] and at runtime around `BMOD_OP_DISPATCH` in `loader.blood`; all 6 `examples/*` including `ember` are now side-pure; splitting `RuntimeCore` into separate client/server instances remains)*
+- [ ] **M2.5 Split `Client` and `Server` runtime instances.** *(in progress: `g_mrt_scratch` is `_Thread_local`, per-side `mrt_domain_try_enter`/`leave` locks exist in `rt_slot.c`, and `manifest.hook_allowed_svc_mask` now enforces strict `Client`/`Server` side scoping both at compile time in all 3 `codegen.blood` emitters [schema-checked against `wire.canonical_abi_schema` and `wire.canonical_sdk_schema`] and at runtime around `BMOD_OP_DISPATCH` in `loader.blood`; all 6 `examples/*` including `ember` are now side-pure; splitting `RuntimeCore` into separate client/server instances is deferred until a shared `ContainerSession` C2S/S2C protocol replaces the `pending_srv_*` queues in the 5 ported mods and `ember`)*
   - Replace the single process-wide `g_mrt_lock` and global 64 KiB scratch buffer in `packages/runtime/c/rt_slot.c` with per-instance locks and buffers.
   - Run `Client` and `Server` as independent runtime instances even in singleplayer, communicating only through `Net`.
   - Exit check: C11 strict check and `runtime` concurrency/ring tests pass with independent client and server instances.

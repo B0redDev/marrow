@@ -762,6 +762,26 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         return true;
     }
 
+    /**
+     * Appends {@link MarrowPayload} codecs for {@link McntDefs#DEFAULT_CHANNELS} (including
+     * {@code marrow:handshake}) to vanilla's custom-payload {@code StreamCodec} tables.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static net.minecraft.network.codec.StreamCodec wrapPayloadCodec(
+        net.minecraft.network.protocol.common.custom.CustomPacketPayload.FallbackProvider fallback,
+        java.util.List types
+    ) {
+        java.util.ArrayList merged = new java.util.ArrayList(types);
+        for (String ch : McntDefs.DEFAULT_CHANNELS) {
+            net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<MarrowPayload> t =
+                MarrowPayload.typeFor(ch);
+            merged.add(new net.minecraft.network.protocol.common.custom.CustomPacketPayload.TypeAndCodec<>(
+                t, MarrowPayload.codecFor(t)
+            ));
+        }
+        return net.minecraft.network.protocol.common.custom.CustomPacketPayload.codec(fallback, merged);
+    }
+
     public static boolean onClientCustomPayload(
         ClientCommonPacketListenerImpl listener,
         ClientboundCustomPayloadPacket packet
@@ -776,7 +796,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
             VersionPolicy.Handshake srvHs = VersionPolicy.decodeHandshake(data);
             if (srvHs != null) {
                 VersionPolicy.Verdict v = VersionPolicy.verifyHandshake(
-                    srvHs.mcCode(), srvHs.requiredPackHash(),
+                    srvHs.netAbi(), srvHs.mcCode(), srvHs.requiredPackHash(),
                     new VersionPolicy.Handshake(
                         VersionPolicy.NET_ABI_VERSION,
                         ad.runtime.mcVersion(),
@@ -807,6 +827,12 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         }
         if (ad.runtime.isDedicatedServer()) {
             ad.runtime.ensureServerInitialized();
+        }
+        if (player.connection != null) {
+            byte[] frame = VersionPolicy.encodeHandshake(ad.runtime.mcVersion(), ad.runtime.requiredPackHash());
+            player.connection.send(new ClientboundCustomPayloadPacket(
+                new MarrowPayload(MarrowPayload.typeFor(VersionPolicy.HANDSHAKE_CHANNEL), frame)
+            ));
         }
         ad.pushPlayerEvent(HostAbi.EV_PLAYER_JOIN, player);
         ad.runtime.dispatchIfActive(HostAbi.HOOK_PLAYER_JOIN);

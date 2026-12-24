@@ -77,6 +77,8 @@ public final class Mc264HooksTest {
         check("NET_HANDSHAKE_PACK".equals(VersionPolicy.verifyHandshake(HostAbi.MC_26_4_1, 0x9999L, hs).code()), "NET_HANDSHAKE_PACK");
         check("NET_HANDSHAKE_ABI".equals(VersionPolicy.verifyHandshake(HostAbi.MC_26_4_1, 0xABCDL,
             new VersionPolicy.Handshake(99, HostAbi.MC_26_4_1, 3, 0xABCDL)).code()), "NET_HANDSHAKE_ABI");
+        check("NET_HANDSHAKE_ABI".equals(VersionPolicy.verifyHandshake(2, HostAbi.MC_26_4_1, 0xABCDL, hs).code()),
+            "NET_HANDSHAKE_ABI server newer");
     }
 
     private static void testDecodeBlocksFromMcnt() {
@@ -138,8 +140,8 @@ public final class Mc264HooksTest {
     public static void main(String[] args) throws Exception {
         Set<String> serverTargets = Mc264Hooks.targetClasses(true);
         Set<String> clientTargets = Mc264Hooks.targetClasses(false);
-        check(serverTargets.size() == 7, "expected 7 dedicated-server target classes, got " + serverTargets.size());
-        check(clientTargets.size() == 14, "expected 14 client target classes, got " + clientTargets.size());
+        check(serverTargets.size() == 9, "expected 9 dedicated-server target classes, got " + serverTargets.size());
+        check(clientTargets.size() == 16, "expected 16 client target classes, got " + clientTargets.size());
         check(clientTargets.containsAll(serverTargets), "client targets include all server targets");
         check(Mc264Hooks.isTargetClass(Mc264Hooks.CLS_PLAYER_LIST, true), "server targets PlayerList");
         check(!Mc264Hooks.isTargetClass(Mc264Hooks.CLS_MINECRAFT, true), "dedicated server skips Minecraft client");

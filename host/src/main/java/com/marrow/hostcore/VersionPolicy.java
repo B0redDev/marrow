@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  */
 public final class VersionPolicy {
     /** Canonical Marrow SemVer string (mirrors {@code wire.MARROW_VERSION}). */
-    public static final String MARROW_VERSION = "0.3.1";
+    public static final String MARROW_VERSION = "0.3.2";
     /** Expected {@code .bmod} vtable ABI version (mirrors {@code abi_vtable.ABI_VTABLE_VERSION}). */
     public static final int BMOD_ABI_VERSION = 3;
     /** Multiplayer handshake protocol version (mirrors {@code wire.NET_ABI_VERSION}). */
@@ -270,6 +270,11 @@ public final class VersionPolicy {
      * so any client on the matching Minecraft version and network ABI is accepted.
      */
     public static Verdict verifyHandshake(int serverMcCode, long serverRequiredPackHash, Handshake client) {
+        return verifyHandshake(NET_ABI_VERSION, serverMcCode, serverRequiredPackHash, client);
+    }
+
+    /** Verifies a client {@code MHS1} handshake against an explicit server protocol, MC version, and pack hash. */
+    public static Verdict verifyHandshake(int serverNetAbi, int serverMcCode, long serverRequiredPackHash, Handshake client) {
         if (client == null) {
             return new Verdict("NET_HANDSHAKE_ABI", "Invalid Marrow handshake packet. Update Marrow to match the server.");
         }
@@ -280,10 +285,10 @@ public final class VersionPolicy {
                     + ", client is " + formatMc(client.mcCode()) + "."
             );
         }
-        if (client.netAbi() != NET_ABI_VERSION) {
+        if (client.netAbi() != serverNetAbi) {
             return new Verdict(
                 "NET_HANDSHAKE_ABI",
-                "Incompatible Marrow network protocol: server is v" + NET_ABI_VERSION
+                "Incompatible Marrow network protocol: server is v" + serverNetAbi
                     + ", client is v" + client.netAbi() + ". Update Marrow to match the server."
             );
         }

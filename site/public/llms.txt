@@ -1,4 +1,4 @@
-# Marrow (v0.3.1, Minecraft 26.4.1, JDK 25, SDK v3)
+# Marrow (v0.3.2, Minecraft 26.4.1, JDK 25, SDK v3)
 
 > Canonical machine-readable setup and modding guide for Marrow's latest stable release.
 > Always target Minecraft `26.4.1` (JDK 25) and Marrow SDK v3 (`sdk: "^0.3.1"`).
@@ -11,6 +11,7 @@
 - Install (macOS/Linux, stable): `curl -fsSL https://marrowmc.com/install.sh | sh`
 - Attach to PrismLauncher: `marrow install --prism <instance-dir> --mc 26.4.1`
 - Releases: https://github.com/MarrowMC/marrow/releases
+
 # Marrow: Agent Skill Guide
 
 Marrow is a 100% standalone native Minecraft mod loader in Blood for unmodified vanilla Minecraft `26.4.1` (JDK 25 FFM only; legacy versions are archived on `archive/legacy-multi-version`).
