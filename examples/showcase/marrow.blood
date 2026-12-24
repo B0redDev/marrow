@@ -3,6 +3,7 @@ Mod {
     name: "UI Showcase"
     version: "0.1.0"
     side: .Client
+    sdk: "^0.3.1"
     mc: ["26.4.1"]
     caps: [.Hud]
     hooks: [.Shutdown, .Hud2d]

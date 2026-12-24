@@ -1,4 +1,4 @@
 namespace cli
 
 /// Semantic version reported by `marrow --version` and MCP `initialize`.
-pub const CLI_VERSION: str = "0.0.1"
+pub const CLI_VERSION: str = wire.MARROW_VERSION

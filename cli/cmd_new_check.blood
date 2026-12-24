@@ -105,6 +105,9 @@ pub fn gen_new_manifest(mod_id: str, use_ui: bool, use_gpu: bool, use_world: boo
     b.push_str(mod_id)
     b.push_str("\"\n")
     b.push_str("    version: \"0.1.0\"\n")
+    b.push_str("    sdk: \"^")
+    b.push_str(wire.MARROW_VERSION)
+    b.push_str("\"\n")
     let side: str = if use_world { ".Both" } else { ".Client" }
     b.push_str("    side: ")
     b.push_str(side)
@@ -1914,6 +1917,7 @@ pub fn skill_markdown() -> str {
     b.push_str("    id: \"ping\"\n")
     b.push_str("    name: \"Ping\"\n")
     b.push_str("    version: \"0.1.0\"\n")
+    b.push_str("    sdk: \"^0.3.1\"\n")
     b.push_str("    side: .Client\n")
     b.push_str("    mc: [\"26.4.1\"]\n")
     b.push_str("    caps: [.Input, .Hud]\n")

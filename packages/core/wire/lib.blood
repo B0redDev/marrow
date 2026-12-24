@@ -12,6 +12,21 @@ namespace wire
 /// Deterministic XXH64 fingerprint of the Marrow ABI layout (must match Java `HostAbi.ABI_SCHEMA_HASH`).
 pub const ABI_SCHEMA_HASH: u64 = 0xDDF946659267068Cu64
 
+/// Canonical Marrow Core/SDK/CLI SemVer string (single source of truth; see `site/docs/specs/VERSIONING.md`).
+pub const MARROW_VERSION: str = "0.3.1"
+
+/// Multiplayer `marrow:handshake` (`MHS1`) protocol version.
+pub const NET_ABI_VERSION: u32 = 1u32
+
+/// Little-endian FourCC for the canonical `.clot` metadata subtable in `SECT_BIN_TABLES` (`"MMET"`).
+pub const FOURCC_MMET: u32 = 0x5445_4D4Du32
+
+/// Format version of the `MMET` subtable (`1`).
+pub const MMET_FORMAT_VERSION: u32 = 1u32
+
+/// Fixed header byte size of an `MMET` v1 subtable (followed by `marrow_ver_len` UTF-8 bytes).
+pub const MMET_HEADER_BYTES: u64 = 48u64
+
 /// Wire ABI version returned by `marrow_abi_version` and `BMOD_OP_ABI_VER`.
 pub const ABI_VERSION: i32 = 1i32
 

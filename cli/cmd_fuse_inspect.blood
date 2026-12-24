@@ -98,6 +98,85 @@ pub const FOURCC_BLNX: u32 = 0x584E_4C42u32
 /// Little-endian FourCC alias for the active host platform `.bmod` payload (`"BMOD"`).
 pub const FOURCC_BMOD: u32 = 0x444F_4D42u32
 
+/// Little-endian FourCC for the canonical `.clot` metadata subtable (`"MMET"`, v1).
+pub const FOURCC_MMET: u32 = wire.FOURCC_MMET
+
+priv fn mmet_data_version_for_mc(mc_code: u32) -> u32 {
+    if mc_code == wire.MC_26_4_1 {
+        5141u32
+    } else if mc_code == wire.MC_26_1_2 {
+        4790u32
+    } else if mc_code == wire.MC_1_21_1 {
+        3955u32
+    } else {
+        0u32
+    }
+}
+
+priv fn mmet_format_mc_code(mc_code: u32) -> str {
+    let major: u32 = mc_code / 10000u32
+    let minor: u32 = (mc_code / 100u32) % 100u32
+    let patch: u32 = mc_code % 100u32
+    if patch == 0u32 {
+        "${major}.${minor}"
+    } else {
+        "${major}.${minor}.${patch}"
+    }
+}
+
+priv fn compute_required_mods_hash(mods: Vec<manifest.ModManifest>, order: [u32]) -> u64 {
+    let h: std.hash.Xxh64 = std.hash.Xxh64.new(0u64)
+    let count: u64 = 0u64
+    let i: u64 = 0u64
+    while i < order.len() {
+        let idx: u64 = order[i].to_u64()
+        if idx < mods.len() && mods[idx].side == manifest.Side.Both {
+            let id_b: [u8] = mods[idx].id
+            let ver_b: [u8] = mods[idx].version
+            let sep: [u8; 1] = [0u8]
+            h.update(id_b)
+            h.update(sep)
+            h.update(ver_b)
+            h.update(sep)
+            count += 1u64
+        }
+        i += 1u64
+    }
+    if count == 0u64 { 0u64 } else { h.finish() }
+}
+
+priv fn encode_mmet_v1(mc_code: u32, both_mods_hash: u64, mcnt_bytes: [u8]) -> Vec<u8> {
+    let req_hash: u64 = if both_mods_hash == 0u64 && mcnt_bytes.len() == 0u64 {
+        0u64
+    } else {
+        let h: std.hash.Xxh64 = std.hash.Xxh64.new(both_mods_hash)
+        if mcnt_bytes.len() > 0u64 {
+            h.update(mcnt_bytes)
+        }
+        let fin: u64 = h.finish()
+        if fin == 0u64 { 1u64 } else { fin }
+    }
+    let ver_raw: [u8] = wire.MARROW_VERSION
+    let vlen: u64 = if ver_raw.len() > 64u64 { 64u64 } else { ver_raw.len() }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(wire.MMET_HEADER_BYTES + vlen)
+    out.push_u32_le(wire.FOURCC_MMET)
+    out.push_u32_le(wire.MMET_FORMAT_VERSION)
+    out.push_u32_le(mc_code)
+    out.push_u32_le(3u32)
+    out.push_u32_le(marrow.SDK_VERSION)
+    out.push_u32_le(wire.NET_ABI_VERSION)
+    out.push_u64_le(marrow.SDK_SCHEMA_HASH)
+    out.push_u64_le(req_hash)
+    out.push_u32_le(mmet_data_version_for_mc(mc_code))
+    out.push_u32_le(vlen.to_u32())
+    let vi: u64 = 0u64
+    while vi < vlen {
+        out.push_byte(ver_raw[vi])
+        vi += 1u64
+    }
+    out.into_vec()
+}
+
 /// Canonical key storing the compiled `MCPT1` AOT patch table inside `SECT_CLASS_PATCHES`.
 pub const MCPT1_PATCH_ENTRY_NAME: str = "marrow/mcpt1"
 
@@ -1021,6 +1100,10 @@ priv fn fuse_mods_from_dir_with_outputs(
         return empty_fuse_run_err("too many mods (${mods.len()}); .clot supports at most 65535")
     }
 
+    match manifest.check_sdk_compat(mods, wire.MARROW_VERSION) {
+        .Ok { .. } => (),
+        .Err { error } => return empty_fuse_run_err(error),
+    }
     let t_solve0: u64 = std.sys.Clock.now()
     let allowed_caps: u64 = if allow_host_caps { manifest.CAP_HOST_MASK } else { 0u64 }
     let solved: manifest.ResolvedPackV2 = match manifest.solve_pack_v2(mods, mc_ver, allowed_caps) {
@@ -1082,7 +1165,8 @@ priv fn fuse_mods_from_dir_with_outputs(
     }
 
     let loaded_mods: Vec<u64> = fuse_collect_loaded_mods(mods, solved.order.view_of(), stage.extra_loaded_mods.view_of())
-    let fin: FuseStageFinal = match fuse_stage_finalize_sections(move stage, mut cb, loaded_mods.view_of(), mc_code, false) {
+    let both_hash: u64 = compute_required_mods_hash(mods, solved.order.view_of())
+    let fin: FuseStageFinal = match fuse_stage_finalize_sections(move stage, mut cb, loaded_mods.view_of(), mc_code, both_hash, false) {
         .Ok { value } => move value,
         .Err { error } => return empty_fuse_run_err(error),
     }
@@ -2969,6 +3053,8 @@ priv fn fuse_stage_ingest_clot_bytes_inner(
                 .Ok { .. } => (),
                 .Err { error } => return .Err(move error),
             }
+        } else if sub.fourcc == FOURCC_MMET {
+            // Re-emitted freshly for the fused pack in fuse_stage_finalize_sections.
         } else if sub.fourcc == FOURCC_BMOD {
             if deferred_bmod is .None {
                 deferred_bmod = .Some(sub)
@@ -3494,6 +3580,7 @@ priv fn fuse_stage_finalize_sections(
     mut cb: pack.ClotBuilder,
     loaded_mods: [u64],
     mc_code: u32,
+    both_mods_hash: u64,
     emit_empty_dp: bool,
 ) -> Result<FuseStageFinal, str> {
     let mcnt_bytes: Vec<u8> = if st.mcnts.len() > 0u64 {
@@ -3607,7 +3694,12 @@ priv fn fuse_stage_finalize_sections(
         cb.set_section_bytes(pack.SECT_CONTENT_DEFS, mtag_cnt, mtag_bytes.view_of())
     }
 
-    // 6. Slot 5 (`SECT_BIN_TABLES`).
+    // 6. Slot 5 (`SECT_BIN_TABLES`), always including canonical `MMET` v1 when `mc_code != 0`.
+    if mc_code != 0u32 {
+        let mmet: Vec<u8> = encode_mmet_v1(mc_code, both_mods_hash, mcnt_bytes.view_of())
+        bin_tags.push(FOURCC_MMET)
+        bin_payloads.push(move mmet)
+    }
     if bin_tags.len() > 0u64 {
         let alias_cc: u32 = if bmod_alias_idx >= 0i64 { FOURCC_BMOD } else { 0u32 }
         let bin_dir: Vec<u8> = encode_bin_tables_dir(bin_tags.view_of(), bin_payloads, alias_cc, bmod_alias_idx)
@@ -4701,6 +4793,10 @@ priv fn assemble_compiled_clot_with_outputs(
         return .Err("too many mods (${mods.len()}); .clot supports at most 65535")
     }
 
+    match manifest.check_sdk_compat(mods, wire.MARROW_VERSION) {
+        .Ok { .. } => (),
+        .Err { error } => return .Err(move error),
+    }
     let t_solve0: u64 = std.sys.Clock.now()
     let allowed_caps: u64 = if allow_host_caps { manifest.CAP_HOST_MASK } else { 0u64 }
     let solved: manifest.ResolvedPackV2 = match manifest.solve_pack_v2(mods, mc_ver, allowed_caps) {
@@ -4786,7 +4882,8 @@ priv fn assemble_compiled_clot_with_outputs(
 
     // Slots 5 & 10..=13: merged MCNT / MTAG / MRC2 / MMDL / MLOC2 binary tables.
     let loaded_mods: Vec<u64> = fuse_collect_loaded_mods(mods, solved.order.view_of(), stage.extra_loaded_mods.view_of())
-    let fin: FuseStageFinal = match fuse_stage_finalize_sections(move stage, mut cb, loaded_mods.view_of(), mc_code, true) {
+    let both_hash: u64 = compute_required_mods_hash(mods, solved.order.view_of())
+    let fin: FuseStageFinal = match fuse_stage_finalize_sections(move stage, mut cb, loaded_mods.view_of(), mc_code, both_hash, true) {
         .Ok { value } => move value,
         .Err { error } => return .Err(move error),
     }
@@ -5653,8 +5750,46 @@ priv fn inspect_mod_iter_count(raw: [u8], header_count: u32) -> u32 {
 }
 
 /// Returns the Minecraft version named by the image's `MMAP` symbol table, or `.None` without one.
-priv fn inspect_mc_version(_raw: [u8]) -> Option<str> {
-    .None
+priv fn inspect_mc_version(raw: [u8]) -> Option<str> {
+    let s5: [u8] = pack.section_slice(raw, pack.SECT_BIN_TABLES)
+    let .Some((off, len)) = lookup_bin_subtable(s5, FOURCC_MMET) else {
+        return .None
+    }
+    if len < wire.MMET_HEADER_BYTES || off + len > s5.len() {
+        return .None
+    }
+    let m: [u8] = s5[off..off + len]
+    if std.bytes.load_u32_le(m, 0u64) != wire.FOURCC_MMET || std.bytes.load_u32_le(m, 4u64) != wire.MMET_FORMAT_VERSION {
+        return .None
+    }
+    let mc_code: u32 = std.bytes.load_u32_le(m, 8u64)
+    if mc_code == 0u32 {
+        return .None
+    }
+    .Some(mmet_format_mc_code(mc_code))
+}
+
+priv fn inspect_mmet_summary(raw: [u8]) -> Option<(str, u32, u64)> {
+    let s5: [u8] = pack.section_slice(raw, pack.SECT_BIN_TABLES)
+    let .Some((off, len)) = lookup_bin_subtable(s5, FOURCC_MMET) else {
+        return .None
+    }
+    if len < wire.MMET_HEADER_BYTES || off + len > s5.len() {
+        return .None
+    }
+    let m: [u8] = s5[off..off + len]
+    if std.bytes.load_u32_le(m, 0u64) != wire.FOURCC_MMET || std.bytes.load_u32_le(m, 4u64) != wire.MMET_FORMAT_VERSION {
+        return .None
+    }
+    let bmod_abi: u32 = std.bytes.load_u32_le(m, 12u64)
+    let req_hash: u64 = std.bytes.load_u64_le(m, 32u64)
+    let vlen: u64 = std.bytes.load_u32_le(m, 44u64).to_u64()
+    let ver: str = if vlen > 0u64 && wire.MMET_HEADER_BYTES + vlen <= len {
+        fuse_try_utf8_str(m[wire.MMET_HEADER_BYTES..wire.MMET_HEADER_BYTES + vlen]) ?? ""
+    } else {
+        ""
+    }
+    .Some((move ver, bmod_abi, req_hash))
 }
 
 priv fn inspect_status_line(path: str, digest_ok: bool, digest_err: str) -> str {
@@ -5898,6 +6033,9 @@ priv fn cmd_inspect(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std
     } else {
         out_line(inspect_status_line(path, digest_ok, digest_err))
         out_line("  mc:      ${inspect_mc_version(raw) ?? "not recorded (no symbol table)"}")
+        if inspect_mmet_summary(raw) is .Some((mver, babi, rhash)) {
+            out_line("  marrow:  ${mver}  bmod_abi: ${babi}  required_pack_hash: 0x${std.text.fmt_hex_u64(rhash, 16u64)}")
+        }
         out_line("  mmap_us: ${fmt_f64_2(mmap_us)}  verify_us: ${fmt_f64_2(verify_us)}  bytes: ${total}  mods: ${mcount}")
         out_line("  counts:  assets=${metrics.assets}  mcnt=${metrics.mcnt}  mtag=${metrics.mtag}  mrcp2=${metrics.mrcp2}  mmdl=${metrics.mmdl}  mloc2=${metrics.mloc2}  bwin_bytes=${metrics.bwin_bytes}")
         out_line("  blake3:  ${b3_hex}")
@@ -6333,10 +6471,10 @@ test "cli_inspect_shows_which_minecraft_version_a_pack_is_for" {
         let base: str = pjoin(std.sys.temp_dir(), "marrow-inspect-mc-tmp")
         fs_remove_tree_quiet(base)
         defer fs_remove_tree_quiet(base)
-        let mod_dir: str = write_mc_test_mod(base, "demo", "\"1.21.1\", \"26.1.2\"")
+        let mod_dir: str = write_mc_test_mod(base, "demo", "\"1.21.1\", \"26.1.2\", \"26.4.1\"")
         let clot: str = pjoin(base, "demo.clot")
         let fake_bmod: [u8; 4] = [0x4Du8, 0x5Au8, 0x90u8, 0x00u8]
-        for mc in ["1.21.1", "26.1.2"] {
+        for mc in ["1.21.1", "26.1.2", "26.4.1"] {
             match assemble_compiled_clot(mod_dir, mc, false, false, fake_bmod) {
                 .Ok { value } => assert fs_write_bytes(clot, value.summary.image.view_of()),
                 .Err { .. } => assert false,

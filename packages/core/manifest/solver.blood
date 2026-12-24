@@ -433,6 +433,34 @@ pub fn format_solve_error(err: SolveError) -> str {
     finish_utf8(b)
 }
 
+/// Checks every mod's declared `sdk:` SemVer requirement against `sdk_version`
+/// (for example `wire.MARROW_VERSION`). Empty `sdk:` is accepted during the `0.3.x` transition.
+pub fn check_sdk_compat(mods: Vec<ModManifest>, sdk_version: str) -> Result<(), str> {
+    let cur: semver.Version = match parse_ver_v2(sdk_version, 0u32) {
+        .Ok { value } => move value,
+        .Err { .. } => return .Err("invalid Marrow SDK version '${sdk_version}'"),
+    }
+    let i: u64 = 0u64
+    while i < mods.len() {
+        let req_str: str = mods[i].sdk.trim()
+        if req_str.len() > 0u64 {
+            let parsed: Result<semver.VersionReq, semver.SemverError> = try semver.parse_req(req_str)
+            match parsed {
+                .Ok { value } => {
+                    if !semver.matches(value, cur) {
+                        return .Err("MOD_SDK_MISMATCH: mod '${mods[i].id}' requires Marrow SDK '${req_str}', but this SDK is ${sdk_version}. Update the mod or install Marrow matching '${req_str}'.")
+                    }
+                },
+                .Err { .. } => {
+                    return .Err("MOD_SDK_MISMATCH: mod '${mods[i].id}' has invalid sdk requirement '${req_str}' (expected a SemVer range such as '^0.3.1').")
+                },
+            }
+        }
+        i += 1u64
+    }
+    .Ok(())
+}
+
 /// Returns `true` when `mc_code` is one of Marrow's supported Minecraft targets
 /// (`"26.4.1"` current; legacy codes retained only for archive/solver tests).
 pub fn is_supported_mc_version(mc_code: str) -> bool {

@@ -3,6 +3,7 @@ Mod {
     name: "Ember"
     version: "0.1.0"
     side: .Both
+    sdk: "^0.3.1"
     mc: ["26.4.1"]
     caps: [.Machine, .Render, .Hud, .Input, .Net, .Gen, .WorldRead, .WorldWrite]
     hooks: [.Init, .Shutdown, .ServerTick, .ClientTick, .Hud2d, .BlockPlace, .BlockBreak, .BlockInteract, .WorldLoad, .CombatDamage, .ItemAction, .WorldRenderInstanced, .CommandExec, .NetC2s]

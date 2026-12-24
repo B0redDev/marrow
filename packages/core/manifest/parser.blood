@@ -516,6 +516,7 @@ priv fn parse_manifest_impl(src: str, collect: bool, mut detail: str) -> ModMani
     let exports: Vec<str> = []
     let allow_caps: u64 = 0u64
     let keeps_state: bool = false
+    let sdk_req: str = ""
 
     let has_id: bool = false
     let has_name: bool = false
@@ -535,6 +536,7 @@ priv fn parse_manifest_impl(src: str, collect: bool, mut detail: str) -> ModMani
     let has_exports: bool = false
     let has_allow_caps: bool = false
     let has_keeps_state: bool = false
+    let has_sdk: bool = false
 
     let id_line: u32 = start_line
     let version_line: u32 = start_line
@@ -670,6 +672,12 @@ priv fn parse_manifest_impl(src: str, collect: bool, mut detail: str) -> ModMani
             }
             allow_caps = parse_caps_list(src, mut pos, mut line, collect, mut detail)?
             has_allow_caps = true
+        } else if key == "sdk" {
+            if has_sdk {
+                fail_dup_field(collect, mut detail, head, "sdk", field_line)?
+            }
+            sdk_req = read_string(src, mut pos, line)?
+            has_sdk = true
         } else if key == "keeps_state" {
             let word: str = read_ident(src, mut pos)
             if has_keeps_state {
@@ -773,6 +781,7 @@ priv fn parse_manifest_impl(src: str, collect: bool, mut detail: str) -> ModMani
         exports: move exports
         allow_caps: allow_caps
         keeps_state: keeps_state
+        sdk: move sdk_req
     }
 }
 
@@ -830,6 +839,11 @@ pub fn format_manifest(m: ModManifest) -> str {
         b.push_str("\n    allow_caps: ")
         b.push_str(format_caps(m.allow_caps))
     }
+    if m.sdk.len() > 0u64 {
+        b.push_str("\n    sdk: \"")
+        b.push_str(m.sdk)
+        b.push_byte('"')
+    }
     if m.keeps_state {
         b.push_str("\n    keeps_state: true")
     }
@@ -841,7 +855,7 @@ priv const VALID_HEADINGS: str = "Mod, Library, Kit, Pack"
 priv const VALID_SIDE_VARIANTS: str = ".Client, .Server, .Both"
 priv const VALID_KIND_VARIANTS: str = ".Mod, .Library, .Kit, .Pack"
 priv const VALID_DEP_FIELDS: str = "id, req"
-priv const VALID_MOD_FIELDS: str = "id, name, version, side, mc, caps, hooks, deps, kind, provides, optional_deps, breaks, license, authors, repo, exports, allow_caps, keeps_state"
+priv const VALID_MOD_FIELDS: str = "id, name, version, side, mc, caps, hooks, deps, kind, provides, optional_deps, breaks, license, authors, repo, exports, allow_caps, keeps_state, sdk"
 priv const MAX_ERROR_SNIPPET_LEN: u64 = 120u64
 
 priv fn strip_outer_brackets(s: str) -> str {
