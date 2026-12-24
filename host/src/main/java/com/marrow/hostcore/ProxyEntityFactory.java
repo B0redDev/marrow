@@ -4280,22 +4280,6 @@ public final class ProxyEntityFactory {
         }
         Object bootAdapter = HostCoreAgent.Boot.activeAdapter();
         Object dispatcher = MarrowBridge.dispatcher;
-        if (mcVersion == MC_26_1_2) {
-            Object active26 = MinecraftAdapter26.active();
-            publishEffectToAdapter26(bootAdapter, wireId, effect);
-            if (dispatcher != bootAdapter) {
-                publishEffectToAdapter26(dispatcher, wireId, effect);
-            }
-            if (active26 != bootAdapter && active26 != dispatcher) {
-                publishEffectToAdapter26(active26, wireId, effect);
-            }
-        }
-    }
-
-    private static void publishEffectToAdapter26(Object candidate, int wireId, Object effect) {
-        if (candidate instanceof MinecraftAdapter26) {
-            ((MinecraftAdapter26) candidate).registerCustomEffect(wireId, effect);
-        }
     }
 
     private static final class AttributeHolders {

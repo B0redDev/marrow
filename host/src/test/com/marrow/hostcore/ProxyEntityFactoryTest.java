@@ -1103,7 +1103,6 @@ public final class ProxyEntityFactoryTest {
         testRegisterNoopClientRenderersModern();
         testRegisterMobEffectsModern121And26();
         testEffectWireIdResolutionAndCollisions();
-        testSortedEffectWireIdsPublishedToActiveAdapters();
         testRegisterLegacy17AndSlotSkipping();
         testConcurrentLegacy17PotionSlotReservation();
         testRegisterNoopClientRenderers17ManagerBinding();
@@ -3922,85 +3921,6 @@ public final class ProxyEntityFactoryTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static void testSortedEffectWireIdsPublishedToActiveAdapters() throws Exception {
-        ClassLoader cl = ProxyEntityFactoryTest.class.getClassLoader();
-        long hHigh = 0xFFFF_FFFF_FFFF_FF00L;
-        long hLow = 0x0000_0000_0000_0100L;
-        EffectDef effHigh = new EffectDef(0, "pack_hi:scorching", hHigh, 0, 0, 0xFF2200FF, 1, false, 20, 0);
-        EffectDef effLow = new EffectDef(0, "pack_lo:soothing", hLow, 0, 0, 0x22FF44FF, 0, false, 20, 0);
-        EffectDef effCollide = new EffectDef(0, "pack_bad:collide", hLow + 1L, 0, 0, 0x333333FF, 0, false, 20, 0);
-        Map<Long, Integer> resolved = ProxyEntityFactory.resolveEffectWireIds(Arrays.asList(
-                Collections.singletonList(effHigh), Collections.singletonList(effLow)));
-        eq(Integer.valueOf(1000), resolved.get(Long.valueOf(hLow)), "lower hash resolves to 1000");
-        eq(Integer.valueOf(1001), resolved.get(Long.valueOf(hHigh)), "higher hash resolves to 1001");
-
-        Path tmpRoot = Files.createTempDirectory("marrow-pef-eff-");
-        try {
-            // 1. 1.7.10 end-to-end CMD_EFFECT_SYNC routing when higher hash is registered first.
-            ProxyEntityFactory.resetForTest();
-            FakeSelfInsertingPotion17.reset();
-            List<MvEntry> es = new ArrayList<MvEntry>();
-            String cEnt = internalName(FakeSyncEntity17.class);
-            String cLiv = internalName(FakeSyncLiving17.class);
-            String cPot = internalName(FakeSelfInsertingPotion17.class);
-            String cPe = internalName(FakeSyncPotionEffect17.class);
-            String cWld = internalName(FakeSyncWorld17.class);
-            String cSrv = internalName(FakeSyncServer17.class);
-            addClass(es, "net/minecraft/entity/Entity", cEnt);
-            addClass(es, "net/minecraft/entity/EntityLivingBase", cLiv);
-            addClass(es, ProxyEntityFactory.MOJANG_ENTITY_LIVING_17, internalName(FakeEntityLiving17.class));
-            addClass(es, ProxyEntityFactory.MOJANG_WORLD_17, cWld);
-            addClass(es, ProxyEntityFactory.MOJANG_ENTITY_LIST_17, internalName(FakeEntityList17.class));
-            addMethod(es, ProxyEntityFactory.MOJANG_ENTITY_LIST_17, "addMapping",
-                    "(Ljava/lang/Class;Ljava/lang/String;I)V", "add", "");
-            addClass(es, ProxyEntityFactory.MOJANG_POTION_17, cPot);
-            addField(es, ProxyEntityFactory.MOJANG_POTION_17, "potionTypes", "TYPES", "[L" + cPot + ";");
-            addField(es, ProxyEntityFactory.MOJANG_POTION_17, "id", "id", "I");
-            addClass(es, "net/minecraft/potion/PotionEffect", cPe);
-            addClass(es, "net/minecraft/server/MinecraftServer", cSrv);
-            addField(es, "net/minecraft/server/MinecraftServer", "worldServers", "worldServers", "[L" + cWld + ";");
-            addMethod(es, "net/minecraft/entity/Entity", "getEntityId", "()I", "getEntityId", "()I");
-            addMethod(es, "net/minecraft/entity/EntityLivingBase", "addPotionEffect",
-                    "(Lnet/minecraft/potion/PotionEffect;)V", "addPotionEffect", "(L" + cPe + ";)V");
-            addMethod(es, "net/minecraft/entity/EntityLivingBase", "removePotionEffect", "(I)V", "removePotionEffect", "(I)V");
-            addMethod(es, "net/minecraft/world/World", "getEntityByID",
-                    "(I)Lnet/minecraft/entity/Entity;", "getEntityByID", "(I)L" + cEnt + ";");
-            byte[] mv17 = SyntheticMvmap.encode(MC_1_7_10, es);
-            SymbolTable sym17 = SymbolTable.parse(mv17);
-
-            // 3. 26.1.2 adapter receives published custom effects on commit.
-            ProxyEntityFactory.resetForTest();
-            FakeBuiltInRegistries.reset();
-            HostCoreRuntime rt26 = new HostCoreRuntime(
-                    NativeBackend.create(), tmpRoot.resolve("mc26"), HostAbi.MC_26_1_2, true, false, true);
-            MinecraftAdapter26 ad26 = new MinecraftAdapter26(rt26);
-            try {
-                rt26.init(0L);
-                ad26.install();
-                SymbolTable sym26 = buildRegModernSymbols(
-                        MC_26_1_2, FakeDefaultAttributesMutable.class, "SUPPLIERS", false, true);
-                Map<Integer, Object> rHi = ProxyEntityFactory.registerMobEffectsModern(
-                        MC_26_1_2, sym26, cl, Collections.singletonList(effHigh), resolved);
-                Map<Integer, Object> rLo = ProxyEntityFactory.registerMobEffectsModern(
-                        MC_26_1_2, sym26, cl, Collections.singletonList(effLow), resolved);
-                Field fMap26 = HostSuite.privateField(MinecraftAdapter26.class, "registeredEffectsByWireId");
-                Map<Integer, Object> map26 = (Map<Integer, Object>) fMap26.get(ad26);
-                check(map26.get(Integer.valueOf(1000)) == rLo.get(Integer.valueOf(1000)),
-                        "26.1.2 adapter receives lower-hash wire ID 1000 on commit");
-                check(map26.get(Integer.valueOf(1001)) == rHi.get(Integer.valueOf(1001)),
-                        "26.1.2 adapter receives higher-hash wire ID 1001 on commit");
-            } finally {
-                ad26.uninstall();
-                rt26.shutdown();
-            }
-        } finally {
-            ProxyEntityFactory.resetForTest();
-            FakeSelfInsertingPotion17.reset();
-            FakeBuiltInRegistries.reset();
-            HostSuite.tryDeleteTree(tmpRoot);
-        }
-    }
-
     private static void testConcurrentLegacy17PotionSlotReservation() throws Exception {
         final ClassLoader cl = ProxyEntityFactoryTest.class.getClassLoader();
         ProxyEntityFactory.resetForTest();

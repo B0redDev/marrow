@@ -3197,44 +3197,6 @@ public final class HostCoreLifecycleStressTest {
         return SymbolTable.parse(raw);
     }
 
-    private static byte[] buildSingleRedirectMcpt(String owner, String member, String desc) {
-        byte[] o = owner.getBytes(StandardCharsets.UTF_8);
-        byte[] m = member.getBytes(StandardCharsets.UTF_8);
-        byte[] d = desc.getBytes(StandardCharsets.UTF_8);
-        byte[] hc = "com/marrow/bridge/MarrowBridge".getBytes(StandardCharsets.UTF_8);
-        byte[] hm = "onHook".getBytes(StandardCharsets.UTF_8);
-        byte[] hd = "()V".getBytes(StandardCharsets.UTF_8);
-        int poolLen = o.length + m.length + d.length + hc.length + hm.length + hd.length;
-        int poolStart = McptPatchReader.HEADER_BYTES + McptPatchReader.ENTRY_BYTES;
-        byte[] raw = new byte[poolStart + poolLen];
-        Xxh64.putLe32(raw, 0, McptPatchReader.MAGIC);
-        Xxh64.putLe32(raw, 4, McptPatchReader.VERSION);
-        Xxh64.putLe32(raw, 8, 1);
-        Xxh64.putLe32(raw, 12, poolLen);
-        int p = 0;
-        int oOff = p; System.arraycopy(o, 0, raw, poolStart + p, o.length); p += o.length;
-        int mOff = p; System.arraycopy(m, 0, raw, poolStart + p, m.length); p += m.length;
-        int dOff = p; System.arraycopy(d, 0, raw, poolStart + p, d.length); p += d.length;
-        int hcOff = p; System.arraycopy(hc, 0, raw, poolStart + p, hc.length); p += hc.length;
-        int hmOff = p; System.arraycopy(hm, 0, raw, poolStart + p, hm.length); p += hm.length;
-        int hdOff = p; System.arraycopy(hd, 0, raw, poolStart + p, hd.length);
-        int e = McptPatchReader.HEADER_BYTES;
-        Xxh64.putLe32(raw, e + 0, oOff); Xxh64.putLe32(raw, e + 4, o.length);
-        Xxh64.putLe32(raw, e + 8, mOff); Xxh64.putLe32(raw, e + 12, m.length);
-        Xxh64.putLe32(raw, e + 16, dOff); Xxh64.putLe32(raw, e + 20, d.length);
-        Xxh64.putLe32(raw, e + 24, hcOff); Xxh64.putLe32(raw, e + 28, hc.length);
-        Xxh64.putLe32(raw, e + 32, hmOff); Xxh64.putLe32(raw, e + 36, hm.length);
-        Xxh64.putLe32(raw, e + 40, hdOff); Xxh64.putLe32(raw, e + 44, hd.length);
-        Xxh64.putLe32(raw, e + 48, 0);
-        Xxh64.putLe32(raw, e + 52, 0x7FFFFFFF);
-        raw[e + 60] = (byte) McptPatchReader.PatchKind.REDIRECT_INVOKE.tag;
-        CRC32 crc = new CRC32();
-        crc.update(raw, 0, 20);
-        crc.update(raw, 24, raw.length - 24);
-        Xxh64.putLe32(raw, 20, (int) crc.getValue());
-        return raw;
-    }
-
     private static void phase8AuditOrderingAndAgent(NativeBackend backend, Path tmpRoot) throws Exception {
         // 1. HostCoreAgent must allow GlStateManager on 1.21.1 and 26.1.2 while excluding JDK/Marrow internals.
         check(!HostCoreAgent.isExcludedClass("com/mojang/blaze3d/platform/GlStateManager"),
@@ -3247,16 +3209,11 @@ public final class HostCoreLifecycleStressTest {
         check(HostCoreAgent.isExcludedClass(null) && HostCoreAgent.isExcludedClass(""), "null/empty excluded");
 
         HostDiagRing diag = new HostDiagRing(64, 0L);
-        McptPatchReader.PatchTable redirects = McptPatchReader.read(
-                buildSingleRedirectMcpt("net/minecraft/foo/Bar", "baz", "()V"));
         HostCoreAgent.CoreClassTransformer tx = new HostCoreAgent.CoreClassTransformer(
-                HostAbi.MC_26_1_2, true, false, emptyMvmapForMc(HostAbi.MC_26_1_2), redirects, null, diag);
+                HostAbi.MC_26_4_1, true, false, emptyMvmapForMc(HostAbi.MC_26_4_1), diag);
         check(!tx.mayTransformClass("java/lang/Object"), "mayTransformClass honors java/ exclusion");
         check(!tx.mayTransformClass("com/marrow/hostcore/HostCoreAgent"), "mayTransformClass honors com/marrow/ exclusion");
-        check(tx.mayTransformClass("com/mojang/blaze3d/platform/GlStateManager"),
-                "mayTransformClass allows 1.21.1 GlStateManager");
-        check(tx.mayTransformClass("com/mojang/blaze3d/opengl/GlStateManager"),
-                "mayTransformClass allows 26.1.2 GlStateManager");
+        check(tx.mayTransformClass("org/lwjgl/glfw/GLFW"), "mayTransformClass targets GLFW in headless mode");
 
         // 2. Boot.install cleans up transformers if adding the second transformer throws.
         final List<ClassFileTransformer> addedTx = new ArrayList<ClassFileTransformer>();
@@ -3270,7 +3227,7 @@ public final class HostCoreLifecycleStressTest {
                         String name = method.getName();
                         if ("addTransformer".equals(name)) {
                             ClassFileTransformer t = (ClassFileTransformer) args[0];
-                            if (addedTx.size() == 1) {
+                            if (addedTx.size() == 0) {
                                 throw new IllegalStateException("injected addTransformer failure");
                             }
                             addedTx.add(t);
@@ -3293,7 +3250,7 @@ public final class HostCoreLifecycleStressTest {
             installThrew = true;
         }
         check(installThrew, "Boot.install propagated injected addTransformer failure");
-        checkEq(1, addedTx.size(), "first transformer registered before failure");
+        checkEq(0, addedTx.size(), "no transformer left registered after failure");
         check(removedTx.equals(addedTx), "failed Boot.install removed registered transformer");
         check(HostCoreAgent.Boot.activeRuntime() == null, "failed Boot.install left no activeRuntime");
         check(MarrowBridge.dispatcher == null, "failed Boot.install cleared MarrowBridge.dispatcher");
@@ -3301,7 +3258,6 @@ public final class HostCoreLifecycleStressTest {
         check(MarrowBridge.bridge26 == null, "failed Boot.install cleared MarrowBridge.bridge26");
         check(MarrowBridge.hooks17 == null, "failed Boot.install cleared MarrowBridge.hooks17");
         check(MarrowBridge.errorSink == null, "failed Boot.install cleared MarrowBridge.errorSink");
-        check(MinecraftAdapter26.active() == null, "failed Boot.install left no active MinecraftAdapter26");
         check(readStaticField(ProxyBlockFactory.class, "posResolver") == null,
                 "failed Boot.install cleared ProxyBlockFactory.posResolver");
         check(readStaticField(ProxyBlockFactory.class, "stackCodec") == null,
@@ -3309,7 +3265,7 @@ public final class HostCoreLifecycleStressTest {
 
         // 2b. Boot.install cleans up partial adapter installs when player inventory allocation throws
         // on both 1.21.1 and 26.1.2, without clearing unrelated callbacks when install fails earlier.
-        String[] partialVersions = new String[] { "26.1.2" };
+        String[] partialVersions = new String[0];
         for (int vi = 0; vi < partialVersions.length; vi++) {
             final String ver = partialVersions[vi];
             final List<ClassFileTransformer> pvAdded = new ArrayList<ClassFileTransformer>();

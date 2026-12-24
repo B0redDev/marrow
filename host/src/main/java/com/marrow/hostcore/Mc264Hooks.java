@@ -183,12 +183,75 @@ public final class Mc264Hooks {
             return null;
         }
         if (CLS_PACK_REPOSITORY.equals(internalName)) {
-            return Mc26PatchPlan.patchPackRepositoryInit(classBytes, DESC_PACK_REPO_INIT, HostAbi.MC_26_4_1);
+            return patchPackRepositoryInit(classBytes, DESC_PACK_REPO_INIT, HostAbi.MC_26_4_1, resolver);
         }
         List<Hook> hooks = hooksFor(internalName, dedicatedServer);
         if (hooks.isEmpty()) {
             return null;
         }
         return ClassFileHooker.apply(classBytes, hooks, List.of(), resolver);
+    }
+
+    /** Prepends {@code MarrowBridge.wrapPackSources} to {@code PackRepository.<init>}. */
+    static byte[] patchPackRepositoryInit(
+        byte[] classBytes,
+        String initDesc,
+        int versionTag,
+        ClassHierarchyResolver resolver
+    ) {
+        if (classBytes == null || classBytes.length < 24 || initDesc == null) {
+            return null;
+        }
+        if (!initDesc.startsWith("([") || !initDesc.endsWith(")V")) {
+            throw new IllegalArgumentException("Expected single array-parameter constructor descriptor: " + initDesc);
+        }
+        String arrayDesc = initDesc.substring(1, initDesc.length() - 2);
+        String bridgeOwner = "com/marrow/bridge/MarrowBridge";
+        String wrapDesc = "([Ljava/lang/Object;I)[Ljava/lang/Object;";
+        ClassHierarchyResolver eff = ClassFileHooker.offlineResolver(resolver);
+        java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of(
+            java.lang.classfile.ClassFile.ClassHierarchyResolverOption.of(eff));
+        java.lang.classfile.ClassModel model = cf.parse(classBytes);
+        boolean matched = false;
+        for (java.lang.classfile.MethodModel mm : model.methods()) {
+            if ("<init>".equals(mm.methodName().stringValue())
+                && initDesc.equals(mm.methodType().stringValue())
+                && mm.code().isPresent()) {
+                for (java.lang.classfile.CodeElement el : mm.code().get()) {
+                    if (el instanceof java.lang.classfile.instruction.InvokeInstruction inv
+                        && inv.owner().asInternalName().equals(bridgeOwner)
+                        && inv.name().stringValue().equals("wrapPackSources")
+                        && inv.type().stringValue().equals(wrapDesc)) {
+                        return null;
+                    }
+                }
+                matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            return null;
+        }
+        java.lang.constant.ClassDesc cdBridge = java.lang.constant.ClassDesc.ofInternalName(bridgeOwner);
+        java.lang.constant.MethodTypeDesc mtdWrap = java.lang.constant.MethodTypeDesc.ofDescriptor(wrapDesc);
+        java.lang.constant.ClassDesc cdArray = java.lang.constant.ClassDesc.ofDescriptor(arrayDesc);
+        java.lang.classfile.CodeTransform prepend = new java.lang.classfile.CodeTransform() {
+            @Override
+            public void atStart(java.lang.classfile.CodeBuilder cb) {
+                cb.aload(1);
+                cb.loadConstant(versionTag);
+                cb.invokestatic(cdBridge, "wrapPackSources", mtdWrap);
+                cb.checkcast(cdArray);
+                cb.astore(1);
+            }
+
+            @Override
+            public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement el) {
+                cb.with(el);
+            }
+        };
+        return cf.transformClass(model, java.lang.classfile.ClassTransform.transformingMethodBodies(
+            mm -> "<init>".equals(mm.methodName().stringValue()) && initDesc.equals(mm.methodType().stringValue()),
+            prepend));
     }
 }

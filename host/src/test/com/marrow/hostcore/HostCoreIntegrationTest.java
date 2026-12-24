@@ -1,9 +1,6 @@
 package com.marrow.hostcore;
 
 import com.marrow.bridge.MarrowBridge;
-import com.marrow.hostcore.ClassFilePatcherV2.Arg;
-import com.marrow.hostcore.ClassFilePatcherV2.MethodHook;
-import com.marrow.hostcore.ClassFilePatcherV2.Point;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -95,7 +92,6 @@ public final class HostCoreIntegrationTest {
             testSystemPropertyForwarding(tmpRoot);
             testMultiClotAndCorruptClot(tmpRoot);
             testForeignSymbolTablesAreRefused(tmpRoot);
-            testTransformerAndCache(tmpRoot);
             testDualDomainCommandsAndValidation(tmpRoot);
             testNativeDiagRing(tmpRoot);
             testDiagnosticsReachAgentState(tmpRoot);
@@ -104,8 +100,6 @@ public final class HostCoreIntegrationTest {
             testBridgeWiringAndShutdown(tmpRoot);
             testConcurrentDualDomainRings(tmpRoot);
             testAgentSelfTest();
-            testAgentBootDefaultAttributesTransformer(tmpRoot);
-            testCoreClassTransformerLoaderIsolation(tmpRoot);
             testClientTickPollControlGating(tmpRoot);
             testEnsureServerInitializedAndContentLoaded(tmpRoot);
             testHostFlagsAndCapsComposition(tmpRoot);
@@ -114,7 +108,6 @@ public final class HostCoreIntegrationTest {
             testCmdOpenScreenRoutingAndValidation(tmpRoot);
             testCreativeTabBridgeAbsentAndInsertion(tmpRoot);
             testSoundPlayerDefaultFallback(tmpRoot);
-            testAgentTransformerCacheKeyUniqueness(tmpRoot);
             testInventoryMirrorNoPreCommitOnReject(tmpRoot);
             testStreamMinecraftFontsAndResourcePackOverride(tmpRoot);
             testAgentPathTraversalAndTransformCacheAbi(tmpRoot);
@@ -242,25 +235,10 @@ public final class HostCoreIntegrationTest {
             new String[][] { { "net/minecraft/test/Sample", "obf/S" } },
             new String[][] { { "net/minecraft/test/Sample", "compute", "(I)I", "a", "(I)I" } }
         );
-        byte[] mcpt1 = buildMcpt(Collections.singletonList(
-            new McptSpec("net/minecraft/test/Sample", "compute", "(I)I",
-                "com/marrow/hostcore/HostCoreIntegrationTest$HookSink", "onHead", "(Ljava/lang/Object;I)V",
-                HostAbi.MC_1_21_1, HostAbi.MC_1_21_1, (short) 10,
-                McptPatchReader.FLAG_PASS_THIS | McptPatchReader.FLAG_PASS_ARGS,
-                McptPatchReader.PatchKind.HEAD_HOOK)
-        ));
-        byte[] mcpt2 = buildMcpt(Collections.singletonList(
-            new McptSpec("net/minecraft/test/Sample", "compute", "(I)I",
-                "com/marrow/hostcore/HostCoreIntegrationTest$HookSink", "onTail", "(Ljava/lang/Object;I)V",
-                HostAbi.MC_1_21_1, HostAbi.MC_1_21_1, (short) 20,
-                McptPatchReader.FLAG_PASS_THIS | McptPatchReader.FLAG_PASS_ARGS,
-                McptPatchReader.PatchKind.TAIL_HOOK)
-        ));
-
         Path clot0 = dir.resolve("a.clot");
         Path clot1 = dir.resolve("b.clot");
-        Files.write(clot0, buildClot(mvmap, mcpt1));
-        Files.write(clot1, buildClot(null, mcpt2));
+        Files.write(clot0, buildClot(mvmap, null));
+        Files.write(clot1, buildClot(null, null));
 
         MockBackend backend = new MockBackend();
         HostCoreRuntime rt = new HostCoreRuntime(backend, dir, HostAbi.MC_1_21_1, true, false, false);
@@ -272,10 +250,6 @@ public final class HostCoreIntegrationTest {
         checkEq("obf/S", sym.findClass("net/minecraft/test/Sample"), "mvmap from clot0");
         SymbolTable.Entry me = sym.findMethod("net/minecraft/test/Sample", "compute", "(I)I");
         check(me != null && "a".equals(me.name()), "mvmap method from clot0");
-
-        McptPatchReader.PatchTable merged = rt.loadMcptPatchesFromMountedClots();
-        checkEq(2, merged.size(), "merged 2 MCPT1 entries across 2 clots");
-        check((rt.hostFrame().getLong(HostAbi.HF_HOST_CAPS_MASK) & HostAbi.HCAP_AOT_PATCHES) != 0L, "HCAP_AOT_PATCHES set");
 
         // Cap at 16 slots and warn on overflow.
         StringBuilder sb = new StringBuilder();
@@ -292,15 +266,13 @@ public final class HostCoreIntegrationTest {
         check(hasDiagCode(rt.diagnostics(), "CLOT_SLOT_LIMIT"), "diag CLOT_SLOT_LIMIT");
 
         // Corrupt clot triggers BLAKE3-256 failure logged to diag ring.
-        byte[] badBytes = buildClot(mvmap, mcpt1);
+        byte[] badBytes = buildClot(mvmap, null);
         badBytes[badBytes.length - 1] ^= 0x01;
         Path badClot = dir.resolve("corrupt.clot");
         Files.write(badClot, badBytes);
         rt.mountClots(badClot.toString());
         rt.loadMappingsFromMountedClots();
-        rt.loadMcptPatchesFromMountedClots();
         check(hasDiagCode(rt.diagnostics(), "CLOT_MVMAP_READ_FAIL"), "diag CLOT_MVMAP_READ_FAIL");
-        check(hasDiagCode(rt.diagnostics(), "CLOT_MCPT_READ_FAIL"), "diag CLOT_MCPT_READ_FAIL");
         rt.shutdown();
     }
 
@@ -363,113 +335,6 @@ public final class HostCoreIntegrationTest {
         check(msg.contains("marrow fuse --compile <mod-dir> --mc " + running + " -o " + foreign),
             label + " names the fix: " + msg);
         checkEq(runningCode, rt.symbolTable().mcCode(), label + " keeps the foreign table out");
-        rt.shutdown();
-    }
-
-    private static void testTransformerAndCache(Path tmp) throws Exception {
-        Path dir = tmp.resolve("xform");
-        Files.createDirectories(dir);
-
-        byte[] mvmap = buildMvmap(HostAbi.MC_1_21_1,
-            new String[][] { { "net/minecraft/test/Sample", "obf/S" } },
-            new String[][] { { "net/minecraft/test/Sample", "compute", "(I)I", "a", "(I)I" } }
-        );
-        byte[] mcpt = buildMcpt(Arrays.asList(
-            new McptSpec("net/minecraft/test/Sample", "compute", "(I)I",
-                "com/marrow/hostcore/HostCoreIntegrationTest$HookSink", "onHead", "(Ljava/lang/Object;I)V",
-                HostAbi.MC_1_21_1, HostAbi.MC_1_21_1, (short) 5,
-                McptPatchReader.FLAG_PASS_THIS | McptPatchReader.FLAG_PASS_ARGS,
-                McptPatchReader.PatchKind.HEAD_HOOK),
-            new McptSpec("net/minecraft/test/Sample", "compute", "(I)I",
-                "com/marrow/hostcore/HostCoreIntegrationTest$HookSink", "onVeto", "(Ljava/lang/Object;I)Z",
-                HostAbi.MC_1_21_1, HostAbi.MC_1_21_1, (short) 10,
-                McptPatchReader.FLAG_PASS_THIS | McptPatchReader.FLAG_PASS_ARGS,
-                McptPatchReader.PatchKind.HEAD_VETO),
-            new McptSpec("net/minecraft/test/Sample", "compute", "(I)I",
-                "com/marrow/hostcore/HostCoreIntegrationTest$HookSink", "onTail", "(Ljava/lang/Object;I)V",
-                HostAbi.MC_1_21_1, HostAbi.MC_1_21_1, (short) 20,
-                McptPatchReader.FLAG_PASS_THIS | McptPatchReader.FLAG_PASS_ARGS,
-                McptPatchReader.PatchKind.TAIL_HOOK),
-            new McptSpec("net/minecraft/test/Sample", "marrow$cachedRenderer", "Ljava/lang/Object;",
-                "", "", "",
-                HostAbi.MC_1_21_1, HostAbi.MC_1_21_1, (short) 30,
-                McptPatchReader.FLAG_NONE,
-                McptPatchReader.PatchKind.INJECT_CACHED_FIELD),
-            new McptSpec("net/minecraft/test/Sample", "other", "()Ljava/lang/Object;",
-                "com/marrow/bridge/VesselRuntime", "internVoxelShape", "(Ljava/lang/Object;)Ljava/lang/Object;",
-                HostAbi.MC_1_21_1, HostAbi.MC_1_21_1, (short) 40,
-                McptPatchReader.FLAG_OPTIONAL,
-                McptPatchReader.PatchKind.DEDUPLICATE_RETURN)
-        ));
-
-        MockBackend backend = new MockBackend();
-        HostCoreRuntime rt = new HostCoreRuntime(backend, dir, HostAbi.MC_1_21_1, true, false, false);
-        rt.loadMappings(mvmap);
-        rt.loadMcptPatches(mcpt);
-        byte[] agentHash = Blake3.hash("agent-v1".getBytes(StandardCharsets.UTF_8));
-        TransformCache cache = rt.openTransformCache(dir.resolve("cache"), agentHash);
-
-        HostCoreAgent.CoreClassTransformer transformer = new HostCoreAgent.CoreClassTransformer(
-            HostAbi.MC_1_21_1, false, rt.symbolTable(), rt.patchTable(), cache, rt.diagnostics()
-        );
-        checkEq(1, transformer.targetClassCount(), "1 target class");
-        check(transformer.targetsClass("obf/S"), "targets obf/S");
-        check(transformer.transform(null, "java/lang/Object", null, null, new byte[4]) == null, "excluded java/");
-        check(transformer.transform(null, "obf/Other", null, null, new byte[4]) == null, "untouched class");
-
-        byte[] rawClass = buildSampleClassBytes("obf/S", "a");
-        byte[] patched1 = transformer.transform(HostCoreIntegrationTest.class.getClassLoader(), "obf/S", null, null, rawClass);
-        check(patched1 != null && !Arrays.equals(rawClass, patched1), "class transformed");
-        checkEq(1L, cache.missCount(), "cold miss");
-        checkEq(0L, cache.hitCount(), "cold hit");
-        check(!hasDiagCode(rt.diagnostics(), "PATCH_KIND_DEFERRED") && hasDiagCode(rt.diagnostics(), McptLowerer.DIAG_METHOD_OPTIONAL_MISS), "zero deferred patch kinds");
-
-        // Second call hits TransformCache.
-        byte[] patched2 = transformer.transform(HostCoreIntegrationTest.class.getClassLoader(), "obf/S", null, null, rawClass);
-        check(Arrays.equals(patched1, patched2), "cached bytes identical");
-        checkEq(1L, cache.hitCount(), "warm hit");
-
-        // Execute transformed bytecode in a child ClassLoader!
-        ByteArrayClassLoader loader = new ByteArrayClassLoader(HostCoreIntegrationTest.class.getClassLoader());
-        Class<?> cls = loader.define("obf.S", patched1);
-        Object instance = cls.getDeclaredConstructor().newInstance();
-        HookSink.reset();
-        Object res1 = cls.getMethod("a", int.class).invoke(instance, Integer.valueOf(5));
-        checkEq(Integer.valueOf(15), res1, "a(5) == 15");
-        checkEq(1, HookSink.headCalls.get(), "head hook called");
-        checkEq(5, HookSink.lastArg.get(), "head hook arg");
-        checkEq(1, HookSink.tailCalls.get(), "tail hook called");
-
-        // Veto path skips body and tail, returns 0.
-        HookSink.reset();
-        HookSink.vetoNext = true;
-        Object res2 = cls.getMethod("a", int.class).invoke(instance, Integer.valueOf(9));
-        checkEq(Integer.valueOf(0), res2, "vetoed a(9) == 0");
-        checkEq(1, HookSink.headCalls.get(), "head hook ran before veto");
-        checkEq(0, HookSink.tailCalls.get(), "tail hook skipped on veto");
-
-        // Injected field exists and stores values.
-        java.lang.reflect.Field f = cls.getField("marrow$cachedRenderer");
-        f.set(instance, "renderer-handle");
-        checkEq("renderer-handle", f.get(instance), "injected field readable");
-
-        // Changing agent hash invalidates cache for the real stage-scoped key.
-        byte[] agentHash2 = Blake3.hash("agent-v2".getBytes(StandardCharsets.UTF_8));
-        TransformCache cache2 = rt.openTransformCache(dir.resolve("cache"), agentHash2);
-        HostCoreAgent.CoreClassTransformer transformer2 = new HostCoreAgent.CoreClassTransformer(
-            HostAbi.MC_1_21_1, false, rt.symbolTable(), rt.patchTable(), cache2, rt.diagnostics()
-        );
-        byte[] patched3 = transformer2.transform(HostCoreIntegrationTest.class.getClassLoader(), "obf/S", null, null, rawClass);
-        check(Arrays.equals(patched1, patched3), "re-transformed bytes match after agent hash change");
-        checkEq(1L, cache2.missCount(), "agent hash change invalidates cache");
-        checkEq(0L, cache2.hitCount(), "no warm hit after agent hash change");
-
-        // Corrupt classfile logs TRANSFORM_ERROR instead of throwing.
-        byte[] badCls = new byte[32];
-        byte[] badOut = transformer.transform(null, "obf/S", null, null, badCls);
-        check(badOut == null, "corrupt classfile returns null");
-        checkEq(1L, transformer.errorCount(), "errorCount == 1");
-        check(hasDiagCode(rt.diagnostics(), "TRANSFORM_ERROR"), "diag TRANSFORM_ERROR");
         rt.shutdown();
     }
 
@@ -993,327 +858,6 @@ public final class HostCoreIntegrationTest {
         );
     }
 
-    private static void testAgentBootDefaultAttributesTransformer(Path tmp) throws Exception {
-        ClassLoader parent = HostCoreIntegrationTest.class.getClassLoader();
-        String fakeInternal = FakeEagerDefaultAttributes.class.getName().replace('.', '/');
-        String fakeBinary = FakeEagerDefaultAttributes.class.getName();
-        byte[] fakeRaw = readOwnClassBytes(FakeEagerDefaultAttributes.class);
-
-        Path empty21Map = tmp.resolve("da-empty-21.mvmap");
-        Files.write(empty21Map, buildMvmapWithFields(
-            HostAbi.MC_1_21_1, new String[0][], new String[0][], new String[0][]
-        ));
-        Path classOnly21Map = tmp.resolve("da-class-only-21.mvmap");
-        Files.write(classOnly21Map, buildMvmapWithFields(
-            HostAbi.MC_1_21_1,
-            new String[][] { { ProxyEntityFactory.MOJANG_DEFAULT_ATTRIBUTES, fakeInternal } },
-            new String[0][],
-            new String[0][]
-        ));
-        Path mapped21Map = tmp.resolve("da-mapped-21.mvmap");
-        Files.write(mapped21Map, buildMvmapWithFields(
-            HostAbi.MC_1_21_1,
-            new String[][] { { ProxyEntityFactory.MOJANG_DEFAULT_ATTRIBUTES, fakeInternal } },
-            new String[][] { { ProxyEntityFactory.MOJANG_DEFAULT_ATTRIBUTES, "SUPPLIERS", "SUPPLIERS", "Ljava/util/Map;" } },
-            new String[0][]
-        ));
-        Path mapped26Map = tmp.resolve("da-mapped-26.mvmap");
-        Files.write(mapped26Map, buildMvmapWithFields(
-            HostAbi.MC_26_1_2,
-            new String[][] { { ProxyEntityFactory.MOJANG_DEFAULT_ATTRIBUTES, fakeInternal } },
-            new String[][] { { ProxyEntityFactory.MOJANG_DEFAULT_ATTRIBUTES, "SUPPLIERS", "SUPPLIERS", "Ljava/util/Map;" } },
-            new String[0][]
-        ));
-        Path mapped17Map = tmp.resolve("da-mapped-17.mvmap");
-        Files.write(mapped17Map, buildMvmapWithFields(
-            HostAbi.MC_1_7_10,
-            new String[][] { { ProxyEntityFactory.MOJANG_DEFAULT_ATTRIBUTES, fakeInternal } },
-            new String[][] { { ProxyEntityFactory.MOJANG_DEFAULT_ATTRIBUTES, "SUPPLIERS", "SUPPLIERS", "Ljava/util/Map;" } },
-            new String[0][]
-        ));
-
-        String[] managedProps = {
-            "marrow.mc", "marrow.headless", "marrow.server", "marrow.agent",
-            "marrow.dll", "marrow.clot", "marrow.mvmap", "marrow.mcpt", "marrow.cache_dir"
-        };
-        Map<String, String> savedProps = new LinkedHashMap<String, String>();
-        for (int i = 0; i < managedProps.length; i++) {
-            String key = managedProps[i];
-            savedProps.put(key, System.getProperty(key));
-            System.clearProperty(key);
-        }
-        MarrowBridge.DefaultAttributesWrapper savedWrapper = MarrowBridge.defaultAttributesWrapper;
-        final MarrowBridge.DefaultAttributesWrapper sentinelWrapper = new MarrowBridge.DefaultAttributesWrapper() {
-            @Override
-            public Map<?, ?> wrap(Map<?, ?> vanillaSuppliers) {
-                return vanillaSuppliers;
-            }
-        };
-
-        try {
-            // 1. 1.21.1 without DefaultAttributes mapped skips transformer installation.
-            HostCoreAgent.Boot.shutdown();
-            ProxyEntityFactory.resetForTest();
-            MarrowBridge.setDefaultAttributesWrapper(null);
-            Path gameDir = tmp.resolve("da-game");
-            Files.createDirectories(gameDir);
-            List<ClassFileTransformer> added = new ArrayList<ClassFileTransformer>();
-            List<ClassFileTransformer> removed = new ArrayList<ClassFileTransformer>();
-            System.setProperty("marrow.mvmap", empty21Map.toAbsolutePath().toString());
-            HostCoreAgent.Boot.install(recordingInstrumentation(added, removed, -1), "mc=1.21.1,headless=true", null, gameDir);
-            check(HostCoreAgent.Boot.activeDefaultAttributesTransformer() == null,
-                "1.21.1 unmapped skips eager DefaultAttributes transformer");
-            check(MarrowBridge.defaultAttributesWrapper == null,
-                "1.21.1 unmapped leaves defaultAttributesWrapper null");
-            HostCoreAgent.Boot.shutdown();
-            check(removed.equals(added), "1.21.1 unmapped removes all transformers on shutdown");
-
-            // 2. 1.21.1 with class mapped but SUPPLIERS field absent skips transformer installation.
-            added.clear();
-            removed.clear();
-            System.setProperty("marrow.mvmap", classOnly21Map.toAbsolutePath().toString());
-            HostCoreAgent.Boot.install(recordingInstrumentation(added, removed, -1), "mc=1.21.1,headless=true", null, gameDir);
-            check(HostCoreAgent.Boot.activeDefaultAttributesTransformer() == null,
-                "1.21.1 missing SUPPLIERS field skips eager DefaultAttributes transformer");
-            HostCoreAgent.Boot.shutdown();
-            check(removed.equals(added), "1.21.1 class-only removes all transformers on shutdown");
-
-            // 4. 26.1.2 default identity SymbolTable installs eager transformer and removes it on shutdown.
-            added.clear();
-            removed.clear();
-            ProxyEntityFactory.resetForTest();
-            MarrowBridge.setDefaultAttributesWrapper(null);
-            System.clearProperty("marrow.mvmap");
-            HostCoreAgent.Boot.install(recordingInstrumentation(added, removed, -1), "mc=26.1.2,headless=true", null, gameDir);
-            ClassFileTransformer daTx26Id = HostCoreAgent.Boot.activeDefaultAttributesTransformer();
-            check(daTx26Id != null, "26.1.2 identity SymbolTable installs eager DefaultAttributes transformer");
-            checkEq(3, added.size(), "26.1.2 identity registers adapter, core, and DefaultAttributes transformers");
-            check(added.get(2) == daTx26Id, "26.1.2 registers DefaultAttributes transformer after core transformer");
-            HostCoreAgent.Boot.shutdown();
-            check(HostCoreAgent.Boot.activeDefaultAttributesTransformer() == null,
-                "26.1.2 identity clears activeDefaultAttributesTransformer on shutdown");
-            check(removed.equals(added), "26.1.2 identity removes every transformer on shutdown (zero leaks)");
-            check(MarrowBridge.defaultAttributesWrapper == null,
-                "26.1.2 identity restores defaultAttributesWrapper to null on shutdown");
-
-            // 5. 26.1.2 explicit MVMAP patches DefaultAttributes eagerly before registerEntitiesModern.
-            added.clear();
-            removed.clear();
-            ProxyEntityFactory.resetForTest();
-            MarrowBridge.setDefaultAttributesWrapper(null);
-            System.setProperty("marrow.mvmap", mapped26Map.toAbsolutePath().toString());
-            HostCoreAgent.Boot.install(recordingInstrumentation(added, removed, -1), "mc=26.1.2,headless=true", null, gameDir);
-            ClassFileTransformer daTx26 = HostCoreAgent.Boot.activeDefaultAttributesTransformer();
-            check(daTx26 != null, "26.1.2 mapped installs eager DefaultAttributes transformer");
-            byte[] patched26 = daTx26.transform(parent, fakeInternal, null, null, fakeRaw);
-            check(patched26 != null, "26.1.2 eager transformer patches DefaultAttributes before registerEntitiesModern");
-            ProxyEntityFactory.stageDefaultAttributes(
-                Collections.<Object, Object>singletonMap("mod:slime_26", "slime_26_attrs")
-            );
-            Class<?> loaded26 = new ByteArrayClassLoader(parent).define(fakeBinary, patched26);
-            Map<?, ?> suppliers26 = (Map<?, ?>) loaded26.getField("SUPPLIERS").get(null);
-            checkEq("pig_attrs", suppliers26.get("vanilla:pig"), "26.1.2 wrapped SUPPLIERS keeps vanilla entry");
-            checkEq("slime_26_attrs", suppliers26.get("mod:slime_26"), "26.1.2 wrapped SUPPLIERS exposes staged entry");
-            HostCoreAgent.Boot.shutdown();
-            check(removed.equals(added), "26.1.2 mapped removes every transformer on shutdown (zero leaks)");
-
-            // 7. 26.1.2 install failure when addTransformer rejects the DefaultAttributes transformer cleans up prior ones.
-            added.clear();
-            removed.clear();
-            MarrowBridge.setDefaultAttributesWrapper(sentinelWrapper);
-            System.clearProperty("marrow.mvmap");
-            boolean failed26 = false;
-            try {
-                HostCoreAgent.Boot.install(
-                    recordingInstrumentation(added, removed, 2),
-                    "mc=26.1.2,headless=true",
-                    null,
-                    gameDir
-                );
-            } catch (IllegalStateException expected) {
-                failed26 = true;
-            }
-            check(failed26, "26.1.2 propagates DefaultAttributes addTransformer failure");
-            checkEq(2, added.size(), "26.1.2 registered adapter and core transformers before 3rd add failure");
-            check(removed.equals(added), "26.1.2 addTransformer failure removes adapter and core transformers");
-            check(HostCoreAgent.Boot.activeDefaultAttributesTransformer() == null,
-                "26.1.2 addTransformer failure leaves activeDefaultAttributesTransformer null");
-            check(MarrowBridge.defaultAttributesWrapper == sentinelWrapper,
-                "26.1.2 addTransformer failure restores prior defaultAttributesWrapper");
-
-            // 8. 1.7.10 skips eager DefaultAttributes transformer even when explicitly mapped in MVMAP.
-            added.clear();
-            removed.clear();
-            ProxyEntityFactory.resetForTest();
-            MarrowBridge.setDefaultAttributesWrapper(null);
-            System.setProperty("marrow.mvmap", mapped17Map.toAbsolutePath().toString());
-            HostCoreAgent.Boot.install(recordingInstrumentation(added, removed, -1), "mc=1.7.10,headless=true", null, gameDir);
-            check(HostCoreAgent.Boot.activeDefaultAttributesTransformer() == null,
-                "1.7.10 never installs eager DefaultAttributes transformer");
-            check(MarrowBridge.defaultAttributesWrapper == null,
-                "1.7.10 leaves defaultAttributesWrapper null");
-            checkEq(1, added.size(), "1.7.10 registers only core transformer when no 1.7.10 hook classes are mapped");
-            HostCoreAgent.Boot.shutdown();
-            check(removed.equals(added), "1.7.10 removes all transformers on shutdown");
-        } finally {
-            HostCoreAgent.Boot.shutdown();
-            ProxyEntityFactory.resetForTest();
-            MarrowBridge.setDefaultAttributesWrapper(savedWrapper);
-            for (Map.Entry<String, String> entry : savedProps.entrySet()) {
-                if (entry.getValue() == null) {
-                    System.clearProperty(entry.getKey());
-                } else {
-                    System.setProperty(entry.getKey(), entry.getValue());
-                }
-            }
-        }
-    }
-
-    private static void testCoreClassTransformerLoaderIsolation(Path tmp) throws Exception {
-        String betInt = "fake/rc/BlockEntityType";
-        String beInt = "fake/rc/BlockEntity";
-        String berInt = "fake/rc/BlockEntityRenderer";
-        String berdInt = "fake/rc/BlockEntityRenderDispatcher";
-        byte[] betRaw = buildEmptyRcClass(betInt, false);
-        byte[] betStaticEpochRaw = buildEmptyRcClass(betInt, true);
-        byte[] berdRaw = buildRcDispatcherClass(berdInt, beInt, betInt, berInt);
-        String vesselRt = "com/marrow/bridge/VesselRuntime";
-
-        SymbolTable sym = SymbolTable.parse(buildMvmapWithFields(
-            HostAbi.MC_1_21_1,
-            new String[][] {
-                { "net/minecraft/world/level/block/entity/BlockEntity", beInt },
-                { "net/minecraft/world/level/block/entity/BlockEntityType", betInt },
-                { "net/minecraft/client/renderer/blockentity/BlockEntityRenderer", berInt },
-                { "net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher", berdInt }
-            },
-            new String[][] {
-                { "net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher", "renderers", "renderers", "Ljava/util/Map;" }
-            },
-            new String[][] {
-                { "net/minecraft/world/level/block/entity/BlockEntity", "getType",
-                  "()Lnet/minecraft/world/level/block/entity/BlockEntityType;", "getType", "()L" + betInt + ";" },
-                { "net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher", "getRenderer",
-                  "(Lnet/minecraft/world/level/block/entity/BlockEntity;)Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderer;",
-                  "getRenderer", "(L" + beInt + ";)L" + berInt + ";" }
-            }
-        ));
-        McptPatchReader.PatchTable patches = McptPatchReader.read(buildMcpt(Arrays.asList(
-            new McptSpec("net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher", "getRenderer",
-                "(Lnet/minecraft/world/level/block/entity/BlockEntity;)Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderer;",
-                vesselRt, "getBlockEntityRendererCached", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
-                HostAbi.MC_1_21_1, HostAbi.MC_26_1_2, (short) 100,
-                McptPatchReader.FLAG_CLIENT_ONLY | McptPatchReader.FLAG_PASS_THIS | McptPatchReader.FLAG_PASS_ARGS,
-                McptPatchReader.PatchKind.REPLACE_FIELD_TABLE),
-            new McptSpec("net/minecraft/world/level/block/entity/BlockEntityType", "marrow$cachedRenderer", "Ljava/lang/Object;",
-                vesselRt, "resolveBlockEntityRenderer", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
-                HostAbi.MC_1_21_1, HostAbi.MC_26_1_2, (short) 100,
-                McptPatchReader.FLAG_CLIENT_ONLY, McptPatchReader.PatchKind.INJECT_CACHED_FIELD)
-        )));
-
-        Path cacheDir = tmp.resolve("coretx-loader-scope");
-        byte[] agentHash = Blake3.hash("loader-scope".getBytes(StandardCharsets.UTF_8));
-        TransformCache cache = new TransformCache(cacheDir, agentHash, sym.imageHash(), new HostDiagRing());
-        HostCoreAgent.CoreClassTransformer tx = new HostCoreAgent.CoreClassTransformer(
-            HostAbi.MC_1_21_1, false, false, sym, patches, cache, new HostDiagRing()
-        );
-
-        ClassLoader parent = HostCoreIntegrationTest.class.getClassLoader();
-        ClassLoader clGood = new ClassLoader(parent) {};
-        ClassLoader clUnverified = new ClassLoader(parent) {};
-        ClassLoader clCachedGood = new ClassLoader(parent) {};
-
-        ClassLoader clConflict = new ClassLoader(parent) {};
-        check(tx.transform(clGood, betInt, null, null, betRaw) != null,
-            "clGood transforms renderer type on shared CoreClassTransformer");
-        check(tx.transform(clConflict, betInt, null, null, betStaticEpochRaw) == null,
-            "clConflict rejects conflicting static-epoch renderer type");
-        check(!tx.cacheKey(clGood, berdInt).equals(tx.cacheKey(clUnverified, berdInt)),
-            "CoreClassTransformer.cacheKey isolates verified and unverified ClassLoaders");
-        byte[] goodBerd = tx.transform(clGood, berdInt, null, null, berdRaw);
-        check(goodBerd != null, "clGood receives inline dispatcher transform despite clConflict");
-        check(tx.transform(clConflict, berdInt, null, null, berdRaw) == null,
-            "clConflict does not hit clGood cached inline dispatcher");
-        check(tx.transform(clUnverified, berdInt, null, null, berdRaw) == null,
-            "unverified ClassLoader does not hit clGood cached inline dispatcher");
-
-        // Warm-cache hit on a fresh ClassLoader records renderer verification for that loader only.
-        check(tx.transform(clCachedGood, betInt, null, null, betRaw) != null,
-            "clCachedGood hits cached renderer type");
-        checkEq(tx.cacheKey(clGood, berdInt), tx.cacheKey(clCachedGood, berdInt),
-            "cached renderer type hit unlocks verified cacheKey for clCachedGood");
-        check(tx.transform(clCachedGood, berdInt, null, null, berdRaw) != null,
-            "clCachedGood receives cached inline dispatcher after verified cache hit");
-        check(tx.transform(clUnverified, berdInt, null, null, berdRaw) == null,
-            "clUnverified remains isolated after clCachedGood cache hit");
-        check(!tx.lowerer().isRendererTypeVerified(null, betInt),
-            "loader-scoped verification never leaks into the null-loader scope");
-        check(tx.transform(null, berdInt, null, null, berdRaw) == null,
-            "null-loader scope stays isolated from verified non-null loaders");
-
-        // Concurrent renderer type verification between snapshot/cache-key and transform must
-        // neither emit inline bytecode under the unverified key nor poison another unverified loader.
-        final ClassLoader clRace = new ClassLoader(parent) {};
-        final ClassLoader clVictim = new ClassLoader(parent) {};
-        final String unverifiedKey = tx.cacheKey(clRace, berdInt);
-        final AtomicBoolean raceHookFired = new AtomicBoolean(false);
-        final AtomicBoolean raceBetPatched = new AtomicBoolean(false);
-        final AtomicReference<Throwable> raceErr = new AtomicReference<Throwable>();
-        final CountDownLatch raceDone = new CountDownLatch(1);
-        final HostCoreAgent.CoreClassTransformer raceTx = tx;
-        final String raceBetInt = betInt;
-        final byte[] raceBetRaw = betRaw;
-        tx.afterCacheKeyHookForTest = new Runnable() {
-            @Override
-            public void run() {
-                if (!raceHookFired.compareAndSet(false, true)) {
-                    return;
-                }
-                Thread worker = new Thread(new Runnable() {
-                    @Override
-                    public void run() {
-                        try {
-                            byte[] res = raceTx.transform(clRace, raceBetInt, null, null, raceBetRaw);
-                            raceBetPatched.set(res != null);
-                        } catch (Throwable t) {
-                            if (t instanceof VirtualMachineError) {
-                                raceErr.set(t);
-                                throw (VirtualMachineError) t;
-                            }
-                            raceErr.set(t);
-                        } finally {
-                            raceDone.countDown();
-                        }
-                    }
-                }, "coretx-snap-race");
-                worker.start();
-                try {
-                    if (!raceDone.await(5L, TimeUnit.SECONDS)) {
-                        raceErr.set(new AssertionError("timed out waiting for concurrent renderer type transform"));
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    raceErr.set(e);
-                }
-            }
-        };
-        try {
-            check(tx.transform(clRace, berdInt, null, null, berdRaw) == null,
-                "dispatcher transform stays bound to pre-race unverified RendererVerdictSnapshot");
-        } finally {
-            tx.afterCacheKeyHookForTest = null;
-        }
-        check(raceHookFired.get(), "snapshot race hook fired");
-        check(raceErr.get() == null, "no error during concurrent renderer type transform: " + raceErr.get());
-        check(raceBetPatched.get(), "concurrent renderer type transform succeeded on clRace");
-        check(cache.get(unverifiedKey, berdRaw) == null,
-            "unverified TransformCache key was not poisoned by concurrent renderer type load");
-        check(tx.transform(clVictim, berdInt, null, null, berdRaw) == null,
-            "fresh unverified loader remains isolated after snapshot race");
-        check(tx.transform(clRace, berdInt, null, null, berdRaw) != null,
-            "subsequent transform on clRace observes verified renderer type");
-    }
-
     private static void testClientTickPollControlGating(Path tmp) throws InterruptedException {
         // 1.7.10 client: polls pre-HUD, then skips permanently once onHud2d dispatches HOOK_HUD_2D.
         MockBackend b17 = new MockBackend();
@@ -1492,23 +1036,6 @@ public final class HostCoreIntegrationTest {
             | HostAbi.HCAP_JNI_8 | HostAbi.HCAP_PLAYER_INV | HostAbi.HCAP_SOUND_OPENAL;
         checkEq(expectedCaps, backend.initCapsObserved & expectedCaps, "adapter caps preserved on init");
 
-        // Loading and clearing MCPT1 preserves adapter caps while toggling HCAP_AOT_PATCHES.
-        byte[] mcpt = buildMcpt(Collections.singletonList(
-            new McptSpec("net/minecraft/test/Sample", "compute", "(I)I",
-                "com/marrow/hostcore/HostCoreIntegrationTest$HookSink", "onHead", "(Ljava/lang/Object;I)V",
-                HostAbi.MC_26_1_2, HostAbi.MC_26_1_2, (short) 1,
-                McptPatchReader.FLAG_PASS_THIS | McptPatchReader.FLAG_PASS_ARGS,
-                McptPatchReader.PatchKind.HEAD_HOOK)
-        ));
-        rt.loadMcptPatches(mcpt);
-        long capsWithMcpt = frame.getLong(HostAbi.HF_HOST_CAPS_MASK);
-        checkEq(expectedCaps | HostAbi.HCAP_AOT_PATCHES, capsWithMcpt & (expectedCaps | HostAbi.HCAP_AOT_PATCHES),
-            "loadMcptPatches keeps adapter caps and sets HCAP_AOT_PATCHES");
-
-        rt.loadMcptPatches(null);
-        long capsCleared = frame.getLong(HostAbi.HF_HOST_CAPS_MASK);
-        checkEq(expectedCaps, capsCleared & expectedCaps, "clearing MCPT1 preserves adapter caps");
-        checkEq(0L, capsCleared & HostAbi.HCAP_AOT_PATCHES, "clearing MCPT1 clears HCAP_AOT_PATCHES");
         rt.shutdown();
     }
 
@@ -2231,104 +1758,6 @@ public final class HostCoreIntegrationTest {
         }
     }
 
-    private static void testAgentTransformerCacheKeyUniqueness(Path tmp) throws IOException {
-        Path cacheDir = tmp.resolve("agent-cache-keys");
-        byte[] agentHash = Blake3.hash("agent-keys".getBytes(StandardCharsets.UTF_8));
-        byte[] mvmap = buildMvmap(HostAbi.MC_1_21_1,
-            new String[][] { { "net/minecraft/test/Sample", "obf/S" } },
-            new String[][] { { "net/minecraft/test/Sample", "compute", "(I)I", "a", "(I)I" } }
-        );
-        SymbolTable sym21 = SymbolTable.parse(mvmap);
-        SymbolTable sym26 = SymbolTable.identity(HostAbi.MC_26_1_2);
-        byte[] mcpt = buildMcpt(Collections.singletonList(
-            new McptSpec("net/minecraft/test/Sample", "compute", "(I)I",
-                "com/marrow/hostcore/HostCoreIntegrationTest$HookSink", "onHead", "(Ljava/lang/Object;I)V",
-                HostAbi.MC_1_21_1, HostAbi.MC_26_1_2, (short) 1,
-                McptPatchReader.FLAG_PASS_THIS | McptPatchReader.FLAG_PASS_ARGS,
-                McptPatchReader.PatchKind.HEAD_HOOK)
-        ));
-        McptPatchReader.PatchTable patches = McptPatchReader.read(mcpt);
-        HostDiagRing diag = new HostDiagRing();
-        TransformCache shared = new TransformCache(cacheDir, agentHash, sym21.imageHash(), diag);
-
-        // 1. CoreClassTransformer delegates to McptLowerer.cacheKey and separates (headless, server, mcVersion).
-        java.util.Set<String> allKeys = new java.util.HashSet<String>();
-        for (int mode = 0; mode < 4; mode++) {
-            boolean headless = (mode & 1) != 0;
-            boolean server = (mode & 2) != 0;
-            HostCoreAgent.CoreClassTransformer tx21 = new HostCoreAgent.CoreClassTransformer(
-                HostAbi.MC_1_21_1, headless, server, sym21, patches, shared, diag);
-            checkEq(headless, tx21.isHeadless(), "coreTx21 isHeadless mode=" + mode);
-            checkEq(server, tx21.isDedicatedServer(), "coreTx21 isDedicatedServer mode=" + mode);
-            String k21 = tx21.cacheKey("obf/S");
-            checkEq(tx21.lowerer().cacheKey("obf/S", headless), k21, "coreTx21 uses McptLowerer.cacheKey");
-            check(allKeys.add(k21), "unique mcpt 1.21.1 key mode=" + mode);
-
-            HostCoreAgent.CoreClassTransformer tx26 = new HostCoreAgent.CoreClassTransformer(
-                HostAbi.MC_26_1_2, headless, server, sym26, patches, shared, diag);
-            String k26 = tx26.cacheKey("obf/S");
-            checkEq(tx26.lowerer().cacheKey("obf/S", headless), k26, "coreTx26 uses McptLowerer.cacheKey");
-            check(allKeys.add(k26), "unique mcpt 26.1.2 key mode=" + mode);
-
-            HostCoreAgent.Mc26PlanTransformer p26 = new HostCoreAgent.Mc26PlanTransformer(
-                server, headless, shared, diag);
-            checkEq(headless, p26.isHeadless(), "mc26Tx isHeadless mode=" + mode);
-            checkEq(server, p26.isDedicatedServer(), "mc26Tx isDedicatedServer mode=" + mode);
-            String pk26 = p26.cacheKey("obf/S");
-            checkEq(Mc26PatchPlan.cacheKey("obf/S", server, headless), pk26, "mc26Tx uses Mc26PatchPlan.cacheKey");
-            check(allKeys.add(pk26), "unique mc26 key mode=" + mode);
-
-            String pk17 = HostCoreRuntime.cacheKey(HostCoreRuntime.CACHE_STAGE_MC17, headless, server, "obf/S");
-            check(allKeys.add(pk17), "unique mc17 key mode=" + mode);
-        }
-
-        // 2. Shared TransformCache separates windowed vs headless CoreClassTransformer entries.
-        HostCoreAgent.CoreClassTransformer winCore = new HostCoreAgent.CoreClassTransformer(
-            HostAbi.MC_1_21_1, false, false, sym21, patches, shared, diag);
-        HostCoreAgent.CoreClassTransformer hlCore = new HostCoreAgent.CoreClassTransformer(
-            HostAbi.MC_1_21_1, true, false, sym21, patches, shared, diag);
-        byte[] sample = buildSampleClassBytes("obf/S", "a");
-        byte[] wOut = winCore.transform(null, "obf/S", null, null, sample);
-        check(wOut != null, "windowed core transform produced bytes");
-        checkEq(1L, shared.missCount(), "windowed core cold miss");
-        byte[] hOut = hlCore.transform(null, "obf/S", null, null, sample);
-        check(hOut != null, "headless core transform produced bytes");
-        checkEq(2L, shared.missCount(), "headless core misses instead of reusing windowed entry");
-        checkEq(0L, shared.hitCount(), "no false cache hit across headless toggle");
-        check(Arrays.equals(wOut, winCore.transform(null, "obf/S", null, null, sample)), "windowed repeat hits");
-        check(Arrays.equals(hOut, hlCore.transform(null, "obf/S", null, null, sample)), "headless repeat hits");
-        checkEq(2L, shared.hitCount(), "two warm hits after separate puts");
-
-        // 3. Shared TransformCache separates windowed vs headless Mc26PlanTransformer Window bytecode.
-        TransformCache shared26 = new TransformCache(tmp.resolve("mc26-win-cache"), agentHash, sym26.imageHash(), diag);
-        HostCoreAgent.Mc26PlanTransformer win26 = new HostCoreAgent.Mc26PlanTransformer(false, false, shared26, diag);
-        HostCoreAgent.Mc26PlanTransformer hl26 = new HostCoreAgent.Mc26PlanTransformer(false, true, shared26, diag);
-        byte[] rawWin = buildMc26WindowClassBytes();
-        byte[] winPatched = win26.transform(null, Mc26PatchPlan.CLS_WINDOW, null, null, rawWin);
-        check(winPatched != null, "windowed mc26 Window patched");
-        byte[] hlPatched = hl26.transform(null, Mc26PatchPlan.CLS_WINDOW, null, null, rawWin);
-        check(hlPatched != null, "headless mc26 Window patched");
-        check(!Arrays.equals(winPatched, hlPatched), "headless mc26 Window differs from windowed (GLFW_VISIBLE=0)");
-        checkEq(2L, shared26.missCount(), "mc26 windowed and headless do not collide in shared cache");
-        check(Arrays.equals(hlPatched, hl26.transform(null, Mc26PatchPlan.CLS_WINDOW, null, null, rawWin)),
-            "mc26 headless hits its own cache entry");
-        check(Arrays.equals(winPatched, win26.transform(null, Mc26PatchPlan.CLS_WINDOW, null, null, rawWin)),
-            "mc26 windowed hits its own cache entry");
-        checkEq(2L, shared26.hitCount(), "mc26 two distinct warm hits");
-
-        // 4. Shared TransformCache separates direct vs bootstrap-bridge (useBootstrapBridge) Mc26PlanTransformer.
-        HostCoreAgent.Mc26PlanTransformer br26 = new HostCoreAgent.Mc26PlanTransformer(false, false, true, shared26, diag);
-        check(!win26.usesBootstrapBridge() && br26.usesBootstrapBridge(), "usesBootstrapBridge flag matches constructor");
-        check(!win26.cacheKey(Mc26PatchPlan.CLS_WINDOW).equals(br26.cacheKey(Mc26PatchPlan.CLS_WINDOW)),
-            "mc26 direct and bridge26 cache keys differ");
-        byte[] brPatched = br26.transform(null, Mc26PatchPlan.CLS_WINDOW, null, null, rawWin);
-        check(brPatched != null && !Arrays.equals(winPatched, brPatched),
-            "mc26 bridge26 Window bytecode differs from direct adapter bytecode");
-        checkEq(3L, shared26.missCount(), "mc26 bridge26 does not collide with direct cache entry");
-        check(Arrays.equals(brPatched, br26.transform(null, Mc26PatchPlan.CLS_WINDOW, null, null, rawWin)),
-            "mc26 bridge26 hits its own cache entry");
-    }
-
 
     public static final class FakeFontId {
         public final String full;
@@ -2524,79 +1953,6 @@ public final class HostCoreIntegrationTest {
         }
     }
 
-    private static byte[] buildMc26WindowClassBytes() throws IOException {
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        DataOutputStream d = new DataOutputStream(bos);
-        d.writeInt(0xCAFEBABE);
-        d.writeShort(0);
-        d.writeShort(52); // Java 8 classfile
-        d.writeShort(19); // 18 CP entries (1..18)
-        d.writeByte(1); d.writeUTF(Mc26PatchPlan.CLS_WINDOW);                         // 1
-        d.writeByte(7); d.writeShort(1);                                               // 2
-        d.writeByte(1); d.writeUTF("java/lang/Object");                                // 3
-        d.writeByte(7); d.writeShort(3);                                               // 4
-        d.writeByte(1); d.writeUTF("onFocus");                                         // 5
-        d.writeByte(1); d.writeUTF("(JZ)V");                                           // 6
-        d.writeByte(1); d.writeUTF("Code");                                            // 7
-        d.writeByte(1); d.writeUTF("createGlfwWindow");                                // 8
-        d.writeByte(1); d.writeUTF(Mc26PatchPlan.DESC_WINDOW_CREATE_GLFW);             // 9
-        d.writeByte(1); d.writeUTF(Mc26PatchPlan.GLFW_CLASS);                          // 10
-        d.writeByte(7); d.writeShort(10);                                              // 11
-        d.writeByte(1); d.writeUTF("glfwCreateWindow");                                // 12
-        d.writeByte(1); d.writeUTF("(IILjava/lang/CharSequence;JJ)J");                 // 13
-        d.writeByte(12); d.writeShort(12); d.writeShort(13);                           // 14
-        d.writeByte(10); d.writeShort(11); d.writeShort(14);                           // 15
-        d.writeByte(1); d.writeUTF("<init>");                                          // 16
-        d.writeByte(1); d.writeUTF("()V");                                             // 17
-        d.writeByte(12); d.writeShort(16); d.writeShort(17);                           // 18
-
-        d.writeShort(0x0021); // public super
-        d.writeShort(2);
-        d.writeShort(4);
-        d.writeShort(0); // interfaces
-        d.writeShort(0); // fields
-        d.writeShort(2); // methods
-
-        // public void onFocus(long handle, boolean focused) { return; }
-        d.writeShort(0x0001);
-        d.writeShort(5);
-        d.writeShort(6);
-        d.writeShort(1);
-        d.writeShort(7);
-        d.writeInt(13);
-        d.writeShort(0); // max_stack
-        d.writeShort(4); // max_locals (this + long + boolean)
-        d.writeInt(1);   // code_length
-        d.writeByte(0xB1); // return
-        d.writeShort(0); // exception_table
-        d.writeShort(0); // attrs
-
-        // public long createGlfwWindow(int w, int h, String title, long mon, GpuBackend b)
-        //   { return GLFW.glfwCreateWindow(w, h, title, mon, 0L); }
-        d.writeShort(0x0001);
-        d.writeShort(8);
-        d.writeShort(9);
-        d.writeShort(1);
-        d.writeShort(7);
-        d.writeInt(22);
-        d.writeShort(7); // max_stack (i, i, ref, long, long)
-        d.writeShort(7); // max_locals (this=0, w=1, h=2, title=3, mon=4..5, backend=6)
-        d.writeInt(10);  // code_length
-        d.writeByte(0x1B); // iload_1
-        d.writeByte(0x1C); // iload_2
-        d.writeByte(0x2D); // aload_3
-        d.writeByte(0x16); d.writeByte(4); // lload 4
-        d.writeByte(0x09); // lconst_0
-        d.writeByte(0xB8); d.writeShort(15); // invokestatic glfwCreateWindow
-        d.writeByte(0xAD); // lreturn
-        d.writeShort(0); // exception_table
-        d.writeShort(0); // attrs
-
-        d.writeShort(0); // class attrs
-        d.flush();
-        byte[] raw = bos.toByteArray();
-        return raw;
-    }
     // --- Binary fixture builders matching Blood pack/mappings/patch specs ---
 
     private static byte[] buildMvmap(int mcCode, String[][] classes, String[][] methods) {
@@ -2688,54 +2044,6 @@ public final class HostCoreIntegrationTest {
         System.arraycopy(poolBytes, 0, full, out.length, poolBytes.length);
         byte[] digest = Blake3.hash(full, 0, out.length + poolBytes.length);
         System.arraycopy(digest, 0, full, out.length + poolBytes.length, SymbolTable.CHECKSUM_BYTES);
-        return full;
-    }
-
-    private static final class McptSpec {
-        final String owner, member, desc, hc, hm, hd;
-        final int mcMin, mcMax, flags;
-        final short priority;
-        final McptPatchReader.PatchKind kind;
-        McptSpec(String owner, String member, String desc, String hc, String hm, String hd,
-                 int mcMin, int mcMax, short priority, int flags, McptPatchReader.PatchKind kind) {
-            this.owner = owner; this.member = member; this.desc = desc;
-            this.hc = hc; this.hm = hm; this.hd = hd;
-            this.mcMin = mcMin; this.mcMax = mcMax; this.priority = priority;
-            this.flags = flags; this.kind = kind;
-        }
-    }
-
-    private static byte[] buildMcpt(List<McptSpec> specs) {
-        ByteArrayOutputStream pool = new ByteArrayOutputStream();
-        int n = specs.size();
-        byte[] hdrAndEntries = new byte[McptPatchReader.HEADER_BYTES + n * McptPatchReader.ENTRY_BYTES];
-        Xxh64.putLe32(hdrAndEntries, 0, McptPatchReader.MAGIC);
-        Xxh64.putLe32(hdrAndEntries, 4, McptPatchReader.VERSION);
-        Xxh64.putLe32(hdrAndEntries, 8, n);
-        for (int i = 0; i < n; i++) {
-            McptSpec s = specs.get(i);
-            int off = McptPatchReader.HEADER_BYTES + i * McptPatchReader.ENTRY_BYTES;
-            putSpan(hdrAndEntries, off + 0, pool, s.owner);
-            putSpan(hdrAndEntries, off + 8, pool, s.member);
-            putSpan(hdrAndEntries, off + 16, pool, s.desc);
-            putSpan(hdrAndEntries, off + 24, pool, s.hc);
-            putSpan(hdrAndEntries, off + 32, pool, s.hm);
-            putSpan(hdrAndEntries, off + 40, pool, s.hd);
-            Xxh64.putLe32(hdrAndEntries, off + 48, s.mcMin);
-            Xxh64.putLe32(hdrAndEntries, off + 52, s.mcMax);
-            HostCoreRuntime.putU16Le(hdrAndEntries, off + 56, s.priority);
-            HostCoreRuntime.putU16Le(hdrAndEntries, off + 58, s.flags);
-            hdrAndEntries[off + 60] = (byte) s.kind.tag;
-        }
-        byte[] poolBytes = pool.toByteArray();
-        Xxh64.putLe32(hdrAndEntries, 12, poolBytes.length);
-        byte[] full = new byte[hdrAndEntries.length + poolBytes.length];
-        System.arraycopy(hdrAndEntries, 0, full, 0, hdrAndEntries.length);
-        System.arraycopy(poolBytes, 0, full, hdrAndEntries.length, poolBytes.length);
-        CRC32 crc = new CRC32();
-        crc.update(full, 0, 20);
-        crc.update(full, 24, full.length - 24);
-        Xxh64.putLe32(full, 20, (int) crc.getValue());
         return full;
     }
 

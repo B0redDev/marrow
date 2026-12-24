@@ -56,7 +56,7 @@ public final class HostCoreAgent {
     private static final int GLFW_AUTO_ICONIFY = 0x00020006;
     private static final int GLFW_FOCUS_ON_SHOW = 0x0002000C;
     private static final int GLFW_CURSOR_DISABLED = 0x00034003;
-    private static final List<ClassFilePatcherV2.MethodHook> HEADLESS_GLFW_HOOKS = buildHeadlessGlfwHooks();
+    private static final List<ClassFileHooker.Hook> HEADLESS_GLFW_HOOKS = buildHeadlessGlfwHooks();
     private static final AtomicLong PREMAIN_NS = new AtomicLong();
 
     /** Returns the monotonic {@code System.nanoTime()} captured at agent {@code premain}, or {@code 0L} if unset. */
@@ -73,60 +73,34 @@ public final class HostCoreAgent {
         "com/marrow/"
     };
 
-    private static List<ClassFilePatcherV2.MethodHook> buildHeadlessGlfwHooks() {
-        List<ClassFilePatcherV2.MethodHook> hooks = new ArrayList<ClassFilePatcherV2.MethodHook>(13);
+    private static List<ClassFileHooker.Hook> buildHeadlessGlfwHooks() {
+        List<ClassFileHooker.Hook> hooks = new ArrayList<>(13);
         int[] falseHints = { GLFW_VISIBLE, GLFW_FOCUSED, GLFW_FOCUS_ON_SHOW, GLFW_AUTO_ICONIFY };
         String[] createDescs = {
             "(IILjava/lang/CharSequence;JJ)J",
             "(IILjava/nio/ByteBuffer;JJ)J"
         };
-        ClassFilePatcherV2.Arg zero = ClassFilePatcherV2.Arg.intConst(0);
-        for (int d = 0; d < createDescs.length; d++) {
-            String desc = createDescs[d];
-            for (int i = 0; i < falseHints.length; i++) {
-                hooks.add(ClassFilePatcherV2.MethodHook.head(
-                    "glfwCreateWindow",
-                    desc,
-                    GLFW_INTERNAL_NAME,
-                    "glfwWindowHint",
-                    "(II)V",
-                    ClassFilePatcherV2.Arg.intConst(falseHints[i]),
-                    zero
-                ));
+        ClassFileHooker.Arg zero = ClassFileHooker.Arg.iconst(0);
+        for (String desc : createDescs) {
+            for (int hint : falseHints) {
+                hooks.add(ClassFileHooker.Hook.head(
+                    "glfwCreateWindow", desc, GLFW_INTERNAL_NAME, "glfwWindowHint", "(II)V",
+                    ClassFileHooker.Arg.iconst(hint), zero
+                ).asOptional());
             }
         }
-        // Call java.base helpers so HEAD_VETO works inside named JPMS modules without redefineModule.
-        ClassFilePatcherV2.Arg one = ClassFilePatcherV2.Arg.intConst(1);
-        String[] vetoVoidMethods = {
-            "glfwShowWindow",
-            "glfwFocusWindow",
-            "glfwRequestWindowAttention",
-            "glfwRestoreWindow"
-        };
-        for (int i = 0; i < vetoVoidMethods.length; i++) {
-            hooks.add(ClassFilePatcherV2.MethodHook.headVeto(
-                vetoVoidMethods[i],
-                "(J)V",
-                "java/lang/Boolean",
-                "logicalAnd",
-                "(ZZ)Z",
-                one,
-                one
-            ));
+        ClassFileHooker.Arg one = ClassFileHooker.Arg.iconst(1);
+        for (String m : new String[] { "glfwShowWindow", "glfwFocusWindow", "glfwRequestWindowAttention", "glfwRestoreWindow" }) {
+            hooks.add(ClassFileHooker.Hook.headVeto(
+                m, "(J)V", "java/lang/Boolean", "logicalAnd", "(ZZ)Z", one, one
+            ).asOptional());
         }
-        // Veto glfwSetInputMode(window, mode, GLFW_CURSOR_DISABLED) when value matches (compare == 0).
-        hooks.add(ClassFilePatcherV2.MethodHook.headVeto(
-            "glfwSetInputMode",
-            "(JII)V",
-            "java/lang/Integer",
-            "compare",
-            "(II)I",
-            false,
-            true,
-            ClassFilePatcherV2.Arg.ILOAD_3,
-            ClassFilePatcherV2.Arg.intConst(GLFW_CURSOR_DISABLED)
-        ));
-        return Collections.unmodifiableList(hooks);
+        // Veto glfwSetInputMode(window, mode, GLFW_CURSOR_DISABLED) when compare == 0 (invertVeto = true).
+        hooks.add(ClassFileHooker.Hook.headVeto(
+            "glfwSetInputMode", "(JII)V", "java/lang/Integer", "compare", "(II)I",
+            true, false, ClassFileHooker.Arg.iload(3), ClassFileHooker.Arg.iconst(GLFW_CURSOR_DISABLED)
+        ).asOptional());
+        return List.copyOf(hooks);
     }
 
     /**
@@ -140,7 +114,7 @@ public final class HostCoreAgent {
         if (classfileBuffer == null) {
             return null;
         }
-        return ClassFilePatcherV2.patch(classfileBuffer, HEADLESS_GLFW_HOOKS);
+        return ClassFileHooker.apply(classfileBuffer, HEADLESS_GLFW_HOOKS, List.of(), ClassFileHooker.offlineResolver(null));
     }
 
     /** Lightweight {@link ClassFileTransformer} applying {@link #patchHeadlessGlfw(byte[])} to {@code org/lwjgl/glfw/GLFW}. */
@@ -193,26 +167,19 @@ public final class HostCoreAgent {
         return (mapped != null && !mapped.isEmpty()) ? mapped : null;
     }
 
-    private static List<ClassFilePatcherV2.MethodHook> buildKeyMappingHooks(
+    private static List<ClassFileHooker.Hook> buildKeyMappingHooks(
         int mcVersion, SymbolTable symbols, String mappedClass
     ) {
         if (symbols == null || mappedClass == null || mappedClass.isEmpty()) {
-            return Collections.emptyList();
+            return List.of();
         }
-        List<ClassFilePatcherV2.MethodHook> hooks = new ArrayList<ClassFilePatcherV2.MethodHook>(2);
-        if (mcVersion == HostAbi.MC_1_7_10) {
-            SymbolTable.Entry reset = symbols.findMethod(MCP_KEY_BINDING_17, "resetKeyBindingArrayAndHash", "()V");
-            if (reset != null && !reset.name().isEmpty()) {
-                hooks.add(ClassFilePatcherV2.MethodHook.tail(
-                    reset.name(), "()V", BRIDGE_INTERNAL_NAME, "onKeybindResetMapping", "()V"
-                ));
-            }
-        } else if (mcVersion == HostAbi.MC_1_21_1 || mcVersion >= HostAbi.MC_26_1_2) {
+        List<ClassFileHooker.Hook> hooks = new ArrayList<>(2);
+        if (mcVersion >= HostAbi.MC_1_21_1) {
             SymbolTable.Entry reset = symbols.findMethod(MOJANG_KEY_MAPPING, "resetMapping", "()V");
             if (reset != null && !reset.name().isEmpty()) {
-                hooks.add(ClassFilePatcherV2.MethodHook.tail(
+                hooks.add(ClassFileHooker.Hook.tail(
                     reset.name(), "()V", BRIDGE_INTERNAL_NAME, "onKeybindResetMapping", "()V"
-                ));
+                ).asOptional());
             }
             SymbolTable.Entry same = symbols.findMethod(
                 MOJANG_KEY_MAPPING, "same", "(L" + MOJANG_KEY_MAPPING + ";)Z"
@@ -221,18 +188,14 @@ public final class HostCoreAgent {
                 String runtimeDesc = (same.desc() != null && !same.desc().isEmpty())
                     ? same.desc()
                     : ("(L" + mappedClass + ";)Z");
-                hooks.add(ClassFilePatcherV2.MethodHook.headVeto(
-                    same.name(),
-                    runtimeDesc,
-                    BRIDGE_INTERNAL_NAME,
-                    "shouldSuppressKeybindConflict",
+                hooks.add(ClassFileHooker.Hook.headVeto(
+                    same.name(), runtimeDesc, BRIDGE_INTERNAL_NAME, "shouldSuppressKeybindConflict",
                     "(Ljava/lang/Object;Ljava/lang/Object;)Z",
-                    ClassFilePatcherV2.Arg.ALOAD_0,
-                    ClassFilePatcherV2.Arg.ALOAD_1
-                ));
+                    ClassFileHooker.Arg.THIS, ClassFileHooker.Arg.aload(1)
+                ).asOptional());
             }
         }
-        return hooks.isEmpty() ? Collections.<ClassFilePatcherV2.MethodHook>emptyList() : Collections.unmodifiableList(hooks);
+        return List.copyOf(hooks);
     }
 
     /**
@@ -251,11 +214,11 @@ public final class HostCoreAgent {
         if (mapped == null) {
             return null;
         }
-        List<ClassFilePatcherV2.MethodHook> hooks = buildKeyMappingHooks(mcVersion, symbols, mapped);
+        List<ClassFileHooker.Hook> hooks = buildKeyMappingHooks(mcVersion, symbols, mapped);
         if (hooks.isEmpty()) {
             return null;
         }
-        return ClassFilePatcherV2.patch(classfileBuffer, hooks);
+        return ClassFileHooker.apply(classfileBuffer, hooks, List.of(), ClassFileHooker.offlineResolver(null));
     }
 
     private HostCoreAgent() {}
@@ -644,129 +607,48 @@ public final class HostCoreAgent {
     }
 
     /**
-     * Single-pass {@link ClassFileTransformer} backed by {@link McptLowerer}
-     * (covering all eight {@link McptPatchReader.PatchKind} variants with zero
-     * deferred patch kinds), {@link SymbolTable}, and {@link TransformCache}.
-     *
-     * <p>Never swallows exceptions silently: every unresolved target, skipped patch, or
-     * bytecode transform failure is recorded to {@link HostDiagRing}.
+     * Lightweight {@link ClassFileTransformer} applying headless GLFW and {@code KeyMapping} hooks
+     * via JDK 25 {@link ClassFileHooker}.
      */
     public static final class CoreClassTransformer implements ClassFileTransformer {
         private final boolean headless;
         private final boolean dedicatedServer;
         private final String keyMappingInternalName;
-        private final List<ClassFilePatcherV2.MethodHook> keyMappingHooks;
-        private final McptLowerer lowerer;
-        private final TransformCache cache;
+        private final List<ClassFileHooker.Hook> keyMappingHooks;
         private final HostDiagRing diag;
         private final AtomicLong transformedCount = new AtomicLong();
         private final AtomicLong skippedCount = new AtomicLong();
         private final AtomicLong errorCount = new AtomicLong();
-        volatile Runnable afterCacheKeyHookForTest;
 
-        /** Builds a transformer for the supplied mapping table, patch table, and optional disk cache ({@code headless = false}). */
-        public CoreClassTransformer(
-            int mcVersion,
-            boolean dedicatedServer,
-            SymbolTable symbols,
-            McptPatchReader.PatchTable patches,
-            TransformCache cache,
-            HostDiagRing diag
-        ) {
-            this(mcVersion, false, dedicatedServer, symbols, patches, cache, diag);
-        }
-
-        /** Builds a transformer for the supplied mode, mapping table, patch table, and optional disk cache. */
         public CoreClassTransformer(
             int mcVersion,
             boolean headless,
             boolean dedicatedServer,
             SymbolTable symbols,
-            McptPatchReader.PatchTable patches,
-            TransformCache cache,
             HostDiagRing diag
         ) {
             Objects.requireNonNull(symbols, "symbols");
             this.headless = headless;
             this.dedicatedServer = dedicatedServer;
             String kmInternal = dedicatedServer ? null : resolveKeyMappingInternalName(mcVersion, symbols);
-            List<ClassFilePatcherV2.MethodHook> kmHooks = kmInternal != null
+            List<ClassFileHooker.Hook> kmHooks = kmInternal != null
                 ? buildKeyMappingHooks(mcVersion, symbols, kmInternal)
-                : Collections.<ClassFilePatcherV2.MethodHook>emptyList();
-            if (kmHooks.isEmpty()) {
-                this.keyMappingInternalName = null;
-                this.keyMappingHooks = Collections.emptyList();
-            } else {
-                this.keyMappingInternalName = kmInternal;
-                this.keyMappingHooks = kmHooks;
-            }
-            this.cache = cache;
+                : List.of();
+            this.keyMappingInternalName = kmHooks.isEmpty() ? null : kmInternal;
+            this.keyMappingHooks = kmHooks;
             this.diag = Objects.requireNonNull(diag, "diag");
-            this.lowerer = McptLowerer.compile(
-                mcVersion,
-                dedicatedServer,
-                symbols,
-                patches != null ? patches : McptPatchReader.PatchTable.EMPTY,
-                this.diag
-            );
         }
 
-        /** Returns {@code true} when this transformer runs in headless mode. */
-        public boolean isHeadless() {
-            return headless;
-        }
+        public boolean isHeadless() { return headless; }
+        public boolean isDedicatedServer() { return dedicatedServer; }
+        public long transformedCount() { return transformedCount.get(); }
+        public long skippedCount() { return skippedCount.get(); }
+        public long errorCount() { return errorCount.get(); }
 
-        /** Returns {@code true} when this transformer targets a dedicated server. */
-        public boolean isDedicatedServer() {
-            return dedicatedServer;
-        }
-
-        /** Returns the stage-, version-, and mode-scoped {@link TransformCache} key for {@code internalName}. */
-        public String cacheKey(String internalName) {
-            return lowerer.cacheKey(internalName, headless);
-        }
-
-        /** Returns the stage-, version-, mode-, and loader-scoped {@link TransformCache} key for {@code internalName}. */
-        public String cacheKey(ClassLoader loader, String internalName) {
-            return lowerer.cacheKey(loader, internalName, headless);
-        }
-
-        /** Returns the compiled {@link McptLowerer} backing this transformer. */
-        public McptLowerer lowerer() {
-            return lowerer;
-        }
-
-        /** Returns the number of distinct runtime class names with owner-scoped transforms. */
-        public int targetClassCount() {
-            return lowerer.targetClassCount();
-        }
-
-        /** Returns {@code true} if {@code internalName} has at least one owner-scoped patch entry. */
-        public boolean targetsClass(String internalName) {
-            return lowerer.targetsClass(internalName);
-        }
-
-        /** Returns {@code true} if {@code internalName} is not excluded and has owner-scoped patches or global redirects. */
         public boolean mayTransformClass(String internalName) {
             return !isExcludedClass(internalName)
                 && ((headless && GLFW_INTERNAL_NAME.equals(internalName))
-                    || (keyMappingInternalName != null && keyMappingInternalName.equals(internalName))
-                    || lowerer.mayTransformClass(internalName));
-        }
-
-        /** Returns the total number of classes returned as transformed (including cache hits). */
-        public long transformedCount() {
-            return transformedCount.get();
-        }
-
-        /** Returns the total number of targeted classes where no bytecode change was emitted. */
-        public long skippedCount() {
-            return skippedCount.get();
-        }
-
-        /** Returns the total number of non-fatal transform errors recorded to {@link HostDiagRing}. */
-        public long errorCount() {
-            return errorCount.get();
+                    || (keyMappingInternalName != null && keyMappingInternalName.equals(internalName)));
         }
 
         @Override
@@ -792,233 +674,38 @@ public final class HostCoreAgent {
                 } catch (Throwable t) {
                     errorCount.incrementAndGet();
                     diag.error("TRANSFORM_ERROR", "Failed transforming " + className + ": " + t);
-                    if (t instanceof VirtualMachineError) {
-                        throw (VirtualMachineError) t;
+                    if (t instanceof VirtualMachineError vme) {
+                        throw vme;
                     }
                     return null;
                 }
             }
-            byte[] inputBytes = classfileBuffer;
-            boolean keyMappingPatched = false;
-            boolean preTargeted = false;
             if (keyMappingInternalName != null && keyMappingInternalName.equals(className)) {
-                preTargeted = true;
                 try {
-                    byte[] kmPatched = ClassFilePatcherV2.patch(inputBytes, keyMappingHooks);
-                    if (kmPatched != null) {
-                        inputBytes = kmPatched;
-                        keyMappingPatched = true;
+                    byte[] kmPatched = ClassFileHooker.apply(
+                        classfileBuffer,
+                        keyMappingHooks,
+                        List.of(),
+                        ClassFileHooker.offlineResolver(ClassFileHooker.resolverFor(loader))
+                    );
+                    if (kmPatched == null) {
+                        skippedCount.incrementAndGet();
+                        return null;
                     }
+                    transformedCount.incrementAndGet();
+                    return kmPatched;
                 } catch (Throwable t) {
                     errorCount.incrementAndGet();
                     diag.error("TRANSFORM_ERROR", "Failed transforming " + className + ": " + t);
-                    if (t instanceof VirtualMachineError) {
-                        throw (VirtualMachineError) t;
+                    if (t instanceof VirtualMachineError vme) {
+                        throw vme;
                     }
-                }
-            }
-            if (!lowerer.mayTransformClass(className)) {
-                if (!preTargeted) {
                     return null;
                 }
-                if (!keyMappingPatched) {
-                    skippedCount.incrementAndGet();
-                    return null;
-                }
-                transformedCount.incrementAndGet();
-                return inputBytes;
             }
-            boolean targeted = lowerer.targetsClass(className);
-            McptLowerer.RendererVerdictSnapshot snap =
-                lowerer.snapshotRendererVerdicts(loader, className);
-            String cacheKey = lowerer.cacheKeyForSnapshot(snap, className, headless);
-            Runnable afterCacheKeyHook = this.afterCacheKeyHookForTest;
-            if (afterCacheKeyHook != null) {
-                afterCacheKeyHook.run();
-            }
-            try {
-                byte[] patched;
-                if (targeted) {
-                    if (cache != null) {
-                        byte[] cached = cache.get(cacheKey, inputBytes);
-                        if (cached != null) {
-                            lowerer.recordVerifiedRendererType(loader, className, cached);
-                            transformedCount.incrementAndGet();
-                            return cached;
-                        }
-                    }
-                    patched = lowerer.transform(loader, snap, className, inputBytes);
-                } else {
-                    McptLowerer.ClassPlan plan = lowerer.lower(loader, snap, className, inputBytes);
-                    if (plan.isEmpty()) {
-                        if (keyMappingPatched) {
-                            transformedCount.incrementAndGet();
-                            return inputBytes;
-                        }
-                        return null;
-                    }
-                    if (cache != null) {
-                        byte[] cached = cache.get(cacheKey, inputBytes);
-                        if (cached != null) {
-                            transformedCount.incrementAndGet();
-                            return cached;
-                        }
-                    }
-                    patched = plan.apply(inputBytes);
-                }
-                if (patched == null) {
-                    if (keyMappingPatched) {
-                        transformedCount.incrementAndGet();
-                        return inputBytes;
-                    }
-                    skippedCount.incrementAndGet();
-                    return null;
-                }
-                if (cache != null) {
-                    cache.put(cacheKey, inputBytes, patched);
-                }
-                transformedCount.incrementAndGet();
-                return patched;
-            } catch (Throwable t) {
-                errorCount.incrementAndGet();
-                diag.error("TRANSFORM_ERROR", "Failed transforming " + className + ": " + t);
-                if (t instanceof VirtualMachineError) {
-                    throw (VirtualMachineError) t;
-                }
-                return null;
-            }
+            return null;
         }
     }
-
-    /**
-     * {@link ClassFileTransformer} applying {@link Mc26PatchPlan} hooks for Minecraft 26.1.2
-     * with optional persistent {@link TransformCache} reuse and {@link HostDiagRing} error reporting.
-     */
-    public static final class Mc26PlanTransformer implements ClassFileTransformer {
-        private final boolean dedicatedServer;
-        private final boolean headless;
-        private final boolean useBootstrapBridge;
-        private final TransformCache cache;
-        private final HostDiagRing diag;
-        private final AtomicLong transformedCount = new AtomicLong();
-        private final AtomicLong skippedCount = new AtomicLong();
-        private final AtomicLong errorCount = new AtomicLong();
-
-        /** Creates a transformer for the supplied process mode, optional cache, and diagnostic ring ({@code headless = false}). */
-        public Mc26PlanTransformer(boolean dedicatedServer, TransformCache cache, HostDiagRing diag) {
-            this(dedicatedServer, false, false, cache, diag);
-        }
-
-        /** Creates a transformer for the supplied server/headless mode, optional cache, and diagnostic ring ({@code useBootstrapBridge = false}). */
-        public Mc26PlanTransformer(boolean dedicatedServer, boolean headless, TransformCache cache, HostDiagRing diag) {
-            this(dedicatedServer, headless, false, cache, diag);
-        }
-
-        /** Creates a transformer for the supplied server/headless/bridge mode, optional cache, and diagnostic ring. */
-        public Mc26PlanTransformer(
-            boolean dedicatedServer,
-            boolean headless,
-            boolean useBootstrapBridge,
-            TransformCache cache,
-            HostDiagRing diag
-        ) {
-            this.dedicatedServer = dedicatedServer;
-            this.headless = headless;
-            this.useBootstrapBridge = useBootstrapBridge;
-            this.cache = cache;
-            this.diag = Objects.requireNonNull(diag, "diag");
-        }
-
-        /** Returns {@code true} when this transformer runs in headless mode. */
-        public boolean isHeadless() {
-            return headless;
-        }
-
-        /** Returns {@code true} when this transformer targets a dedicated server. */
-        public boolean isDedicatedServer() {
-            return dedicatedServer;
-        }
-
-        /** Returns {@code true} when this transformer routes trampolines through {@code MarrowBridge.Bridge26}. */
-        public boolean usesBootstrapBridge() {
-            return useBootstrapBridge;
-        }
-
-        /** Returns the stage-, mode-, and bridge-scoped {@link TransformCache} key for {@code internalName}. */
-        public String cacheKey(String internalName) {
-            return Mc26PatchPlan.cacheKey(internalName, dedicatedServer, headless, useBootstrapBridge);
-        }
-
-        /** Returns the number of distinct 26.1.2 runtime classes targeted by this transformer. */
-        public int targetClassCount() {
-            return Mc26PatchPlan.targetClasses(dedicatedServer).size();
-        }
-
-        /** Returns {@code true} if {@code internalName} is targeted by {@link Mc26PatchPlan}. */
-        public boolean targetsClass(String internalName) {
-            return Mc26PatchPlan.isTargetClass(internalName, dedicatedServer);
-        }
-
-        /** Returns the total number of classes returned as transformed (including cache hits). */
-        public long transformedCount() {
-            return transformedCount.get();
-        }
-
-        /** Returns the total number of targeted classes where no bytecode change was emitted. */
-        public long skippedCount() {
-            return skippedCount.get();
-        }
-
-        /** Returns the total number of non-fatal transform errors recorded to {@link HostDiagRing}. */
-        public long errorCount() {
-            return errorCount.get();
-        }
-
-        @Override
-        public byte[] transform(
-            ClassLoader loader,
-            String className,
-            Class<?> classBeingRedefined,
-            ProtectionDomain protectionDomain,
-            byte[] classfileBuffer
-        ) {
-            if (className == null || classfileBuffer == null || isExcludedClass(className)) {
-                return null;
-            }
-            if (!Mc26PatchPlan.isTargetClass(className, dedicatedServer)) {
-                return null;
-            }
-            String cacheKey = cacheKey(className);
-            try {
-                if (cache != null) {
-                    byte[] cached = cache.get(cacheKey, classfileBuffer);
-                    if (cached != null) {
-                        transformedCount.incrementAndGet();
-                        return cached;
-                    }
-                }
-                byte[] patched = Mc26PatchPlan.patchClass(
-                    className, classfileBuffer, dedicatedServer, headless, useBootstrapBridge);
-                if (patched == null) {
-                    skippedCount.incrementAndGet();
-                    return null;
-                }
-                if (cache != null) {
-                    cache.put(cacheKey, classfileBuffer, patched);
-                }
-                transformedCount.incrementAndGet();
-                return patched;
-            } catch (Throwable t) {
-                errorCount.incrementAndGet();
-                diag.error("MC26_TRANSFORM_ERROR", "Failed patching " + className + ": " + t);
-                if (t instanceof VirtualMachineError) {
-                    throw (VirtualMachineError) t;
-                }
-                return null;
-            }
-        }
-    }
-
     /**
      * Post-bootstrap agent installer. Only loaded via reflection after {@code marrow-bridge-core.jar}
      * has been appended to the bootstrap classloader search path.
@@ -1131,26 +818,16 @@ public final class HostCoreAgent {
                 runtime.loadMappingsFromMountedClots();
             }
 
-            String mcptProp = option("marrow.mcpt", parsedArgs, "mcpt");
-            if (mcptProp != null) {
-                runtime.loadMcptPatchesFromFile(resolveSafePath(mcptProp, "marrow.mcpt"));
-            } else {
-                runtime.loadMcptPatchesFromMountedClots();
-            }
-
             runtime.ensureContentLoaded();
 
             byte[] agentDigest = hashAgentJar(agentJar, runtime.diagnostics());
             String cacheDirProp = option("marrow.cache_dir", parsedArgs, "cache_dir");
             Path cacheDir = cacheDirProp != null ? resolveSafePath(cacheDirProp, "marrow.cache_dir") : null;
             runtime.openTransformCache(cacheDir, agentDigest);
-            TransformCache mcptCache = runtime.openTransformCache(
-                cacheDir, agentDigest, HostCoreRuntime.CACHE_STAGE_MCPT
-            );
 
             final HostCoreRuntime rtRef = runtime;
             CoreClassTransformer transformer = new CoreClassTransformer(
-                mcVersion, headless, server, runtime.symbolTable(), runtime.patchTable(), mcptCache, runtime.diagnostics()
+                mcVersion, headless, server, runtime.symbolTable(), runtime.diagnostics()
             );
             if (!server) {
                 previousKeybindHook = com.marrow.bridge.MarrowBridge.keybindHook;
@@ -1161,100 +838,7 @@ public final class HostCoreAgent {
             ClassFileTransformer adapterTransformer = null;
             Object adapter = null;
 
-            if (mcVersion == HostAbi.MC_26_1_2) {
-                final MinecraftAdapter26 adapter26 = new MinecraftAdapter26(runtime);
-                adapter26.setComponentPatchSerializer(new MinecraftAdapter26.ComponentPatchSerializer() {
-                    @Override
-                    public byte[] encode(Object dataComponentPatch) {
-                        return rtRef.encodeHostComponentPatch(dataComponentPatch);
-                    }
-                });
-                adapter26.setContentRegistrationListener(new MinecraftAdapter26.ContentRegistrationListener() {
-                    @Override
-                    public void onRegisterContent(HostCoreRuntime rt, ClassLoader loader) {
-                        rt.ensureContentLoaded();
-                        if (rt.isDedicatedServer()) {
-                            rt.ensureServerInitialized();
-                        }
-                    }
-                });
-                final com.marrow.bridge.VesselRuntime.TerrainDrawHandler terrain26 =
-                    new com.marrow.bridge.VesselRuntime.TerrainDrawHandler() {
-                        @Override
-                        public boolean onTerrainDraw(
-                            Object sectionsToRender,
-                            Object layerGroup,
-                            Object sampler,
-                            int versionTag
-                        ) {
-                            return MinecraftAdapter26.onTerrainDraw(sectionsToRender, layerGroup, sampler);
-                        }
-                    };
-                final AtomicBoolean cleaned26 = new AtomicBoolean();
-                adapterCleanup = new Runnable() {
-                    @Override
-                    public void run() {
-                        if (!cleaned26.compareAndSet(false, true)) {
-                            return;
-                        }
-                        if (com.marrow.bridge.VesselRuntime.terrainDrawHandler == terrain26) {
-                            com.marrow.bridge.VesselRuntime.terrainDrawHandler = null;
-                        }
-                        boolean vmError = false;
-                        try {
-                            adapter26.uninstall();
-                        } catch (VirtualMachineError e) {
-                            vmError = true;
-                            throw e;
-                        } finally {
-                            if (!vmError) {
-                                detachOwnedCallbacks(adapter26);
-                            }
-                        }
-                    }
-                };
-                // Install adapter26 before registering Mc26PlanTransformer so MarrowBridge.bridge26 is already
-                // populated when supported; stay on direct adapter mode if no Bridge26 listener is installed (N7).
-                previousCodecMapWrapper = com.marrow.bridge.MarrowBridge.customPayloadCodecMapWrapper;
-                installedCodecMapWrapper = createCustomPayloadCodecMapWrapper(
-                    rtRef,
-                    new CodecMapBridgeProvider() {
-                        @Override
-                        public HostNetPayloadBridge resolve(ClassLoader cl) {
-                            return adapter26.ensureNetPayloadBridge(cl);
-                        }
-                    }
-                );
-                com.marrow.bridge.MarrowBridge.setCustomPayloadCodecMapWrapper(installedCodecMapWrapper);
-                adapter26.install();
-                boolean useBridge26 = (com.marrow.bridge.MarrowBridge.bridge26 != null);
-                TransformCache mc26Cache = runtime.openTransformCache(
-                    cacheDir, agentDigest, HostCoreRuntime.CACHE_STAGE_MC26
-                );
-                Mc26PlanTransformer planTx = new Mc26PlanTransformer(
-                    server, headless, useBridge26, mc26Cache, runtime.diagnostics()
-                );
-                adapterTransformer = planTx;
-                runtime.diagnostics().info(
-                    "MC26_PLAN_READY",
-                    "Registered 26.1.2 patch plan: classes=" + planTx.targetClassCount()
-                        + " server=" + server
-                        + " bridge26=" + useBridge26
-                );
-                inst.addTransformer(adapterTransformer, false);
-                registeredAdapterTx = adapterTransformer;
-                inst.addTransformer(transformer, false);
-                registeredCoreTx = transformer;
-                if (hasDefaultAttributesMapping(runtime.symbolTable())) {
-                    previousDefaultAttrsWrapper = com.marrow.bridge.MarrowBridge.defaultAttributesWrapper;
-                    registeredDefaultAttrsTx = ProxyEntityFactory.installDefaultAttributesTransformer(
-                        inst, runtime.symbolTable()
-                    );
-                    installedDefaultAttrsWrapper = com.marrow.bridge.MarrowBridge.defaultAttributesWrapper;
-                }
-                com.marrow.bridge.VesselRuntime.terrainDrawHandler = terrain26;
-                adapter = adapter26;
-            } else if (mcVersion == HostAbi.MC_26_4_1) {
+            if (mcVersion == HostAbi.MC_26_4_1) {
                 final boolean ded = server;
                 final HostDiagRing diag264 = runtime.diagnostics();
                 final ClassFileTransformer tx264 = new ClassFileTransformer() {

@@ -1537,34 +1537,8 @@ public final class McComponentSerializers {
             }
         }
 
-        private static volatile AdapterFieldPair adapter26Fields;
-        private static volatile boolean adapter26Probed;
-
         private static AdapterFieldPair resolveAdapterFields(boolean isModern26) {
-            if (!isModern26) {
-                return null;
-            }
-            if (adapter26Probed) {
-                return adapter26Fields;
-            }
-            AdapterFieldPair pair = null;
-            try {
-                Class<?> cls = MinecraftAdapter26.class;
-                Field fActive = cls.getDeclaredField("active");
-                Field fServer = cls.getDeclaredField("serverInstance");
-                Field fMc = cls.getDeclaredField("minecraftInstance");
-                fActive.setAccessible(true);
-                fServer.setAccessible(true);
-                fMc.setAccessible(true);
-                pair = new AdapterFieldPair(fActive, fServer, fMc);
-            } catch (Throwable t) {
-                if (t instanceof VirtualMachineError) {
-                    throw (VirtualMachineError) t;
-                }
-            }
-            adapter26Fields = pair;
-            adapter26Probed = true;
-            return pair;
+            return null;
         }
 
         private static final class RegistryOpsResolver {

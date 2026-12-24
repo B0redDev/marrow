@@ -37,7 +37,7 @@ Use the move to Minecraft `26.4.1` to remove five full problem classes before ex
   - Update `.github/workflows/ci.yml` `host-java` job to JDK 25 only (keep `host/probe` compatible with JDK 25).
   - Fix remaining references in `HostCoreAgent`, `HostCoreRuntime`, `NativeBackend`, `Mc26PatchPlan`, and host tests, plus any JDK 25 `-Xlint:all -Werror` findings.
   - Exit check: `host/src/build-core.ps1` builds and passes all remaining host suites and `--self-test` on JDK 25.
-- [ ] **M1.2 Add JDK 25 `java.lang.classfile` hooker.** *(in progress: `ClassFileHooker` + `ClassFileHookerTest` landed; `ClassFilePatcherV2` and `McptLowerer` remain until `26.1.2` / `MCPT` are retired)*
+- [x] **M1.2 Add JDK 25 `java.lang.classfile` hooker.**
   - Implement `ClassFileHooker.java` using the standard `java.lang.classfile.ClassFile` API (automatic `StackMapTable` generation, zero manual constant-pool or offset rewriting) with unit tests verifying `ClassFile.verify`.
   - Migrate active `26.x` hooks onto `ClassFileHooker`, then delete `ClassFilePatcherV2` and `McptLowerer` once no callers remain.
   - Exit check: `ClassFileHookerTest` passes and all active hook plans produce verified classfiles.

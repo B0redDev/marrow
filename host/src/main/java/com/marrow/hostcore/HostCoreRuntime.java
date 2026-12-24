@@ -600,8 +600,6 @@ public final class HostCoreRuntime {
     private volatile int mountedClotCount;
     private volatile int discoveredClotCount;
     private volatile SymbolTable symbolTable;
-    private volatile McptPatchReader.PatchTable patchTable;
-    private volatile byte[] mcptDigest;
     private volatile TransformCache transformCache;
     private volatile Msh2ShapeReader shapeReader;
     private volatile ItemDef88[] itemDefs = new ItemDef88[0];
@@ -955,7 +953,6 @@ public final class HostCoreRuntime {
         }
 
         this.symbolTable = defaultSymbolTable(mcVersion);
-        this.patchTable = McptPatchReader.PatchTable.EMPTY;
 
         initializeHostFrameHeader();
     }
@@ -978,16 +975,6 @@ public final class HostCoreRuntime {
         hostFrame.putLong(HostAbi.HF_HOST_CAPS_MASK, existingCaps | computeHostCaps());
     }
 
-    private void syncAotPatchesCap() {
-        McptPatchReader.PatchTable pt = this.patchTable;
-        long existingCaps = hostFrame.getLong(HostAbi.HF_HOST_CAPS_MASK);
-        long updated = (existingCaps & ~HostAbi.HCAP_AOT_PATCHES) | computeHostCaps();
-        if (pt == null || pt.isEmpty()) {
-            updated &= ~HostAbi.HCAP_AOT_PATCHES;
-        }
-        hostFrame.putLong(HostAbi.HF_HOST_CAPS_MASK, updated);
-    }
-
     private int computeHostFlags() {
         int flags = 0;
         if (headless) {
@@ -1007,12 +994,7 @@ public final class HostCoreRuntime {
     }
 
     private long computeHostCaps() {
-        long caps = backend.hostCapBit() | HostAbi.HCAP_PLAYER_INV | HostAbi.HCAP_SOUND_OPENAL;
-        McptPatchReader.PatchTable pt = patchTable;
-        if (pt != null && !pt.isEmpty()) {
-            caps |= HostAbi.HCAP_AOT_PATCHES;
-        }
-        return caps;
+        return backend.hostCapBit() | HostAbi.HCAP_PLAYER_INV | HostAbi.HCAP_SOUND_OPENAL;
     }
 
     private static SymbolTable defaultSymbolTable(int mcCode) {
@@ -3183,99 +3165,6 @@ public final class HostCoreRuntime {
         return symbolTable;
     }
 
-    /** Parses and installs a declarative {@code MCPT1} patch table (or resets to empty if null/empty). */
-    public McptPatchReader.PatchTable loadMcptPatches(byte[] mcptRaw) {
-        if (mcptRaw == null || mcptRaw.length == 0) {
-            this.patchTable = McptPatchReader.PatchTable.EMPTY;
-            this.mcptDigest = null;
-            syncAotPatchesCap();
-            return this.patchTable;
-        }
-        try {
-            McptPatchReader.PatchTable parsed = McptPatchReader.read(mcptRaw);
-            this.patchTable = parsed;
-            this.mcptDigest = Blake3.hash(mcptRaw);
-            syncAotPatchesCap();
-            return parsed;
-        } catch (IllegalArgumentException e) {
-            diagRing.error("MCPT_INVALID", "Failed to parse MCPT1 patch table: " + e.getMessage());
-            throw e;
-        }
-    }
-
-    /** Loads a declarative {@code MCPT1} patch table from disk. */
-    public McptPatchReader.PatchTable loadMcptPatchesFromFile(Path filePath) throws IOException {
-        Objects.requireNonNull(filePath, "filePath");
-        return loadMcptPatches(Files.readAllBytes(filePath));
-    }
-
-    /**
-     * Loads and merges {@code MCPT1} patch tables ({@link #MCPT1_PATCH_ENTRY_NAME}) from mounted
-     * {@code .clot} {@link #SECT_CLASS_PATCHES} sections in slot order {@code 0..15}.
-     */
-    public McptPatchReader.PatchTable loadMcptPatchesFromMountedClots() {
-        List<Path> clots = activeClotPaths();
-        if (clots.size() <= 1 && backend.isBound()) {
-            long keyHash = Xxh64.hash(MCPT1_PATCH_ENTRY_NAME, 0L);
-            byte[] queried = queryBytes(HostAbi.QUERY_CLASS_PATCH, keyHash);
-            if (queried != null && queried.length > 0) {
-                return loadMcptPatches(queried);
-            }
-        }
-        if (clots.isEmpty()) {
-            return loadMcptPatches(null);
-        }
-        List<McptPatchReader.PatchEntry> merged = new ArrayList<McptPatchReader.PatchEntry>();
-        Blake3.Hasher combined = new Blake3.Hasher();
-        int totalPoolBytes = 0;
-        int loadedTables = 0;
-        for (int i = 0; i < clots.size(); i++) {
-            Path clot = clots.get(i);
-            try {
-                byte[] blob = ClotReader.readClassPatch(clot, MCPT1_PATCH_ENTRY_NAME);
-                if (blob == null || blob.length == 0) {
-                    continue;
-                }
-                McptPatchReader.PatchTable table = McptPatchReader.read(blob);
-                merged.addAll(table.entries());
-                totalPoolBytes += table.poolBytes();
-                combined.updateIntLe(blob.length);
-                combined.update(blob);
-                loadedTables++;
-            } catch (IOException | IllegalArgumentException e) {
-                diagRing.warn("CLOT_MCPT_READ_FAIL", "Failed reading MCPT1 from " + clot + ": " + e.getMessage());
-            }
-        }
-        if (loadedTables == 0) {
-            return loadMcptPatches(null);
-        }
-        if (loadedTables > 1) {
-            Collections.sort(merged, new Comparator<McptPatchReader.PatchEntry>() {
-                @Override
-                public int compare(McptPatchReader.PatchEntry a, McptPatchReader.PatchEntry b) {
-                    int cmp = a.owner.compareTo(b.owner);
-                    if (cmp != 0) {
-                        return cmp;
-                    }
-                    cmp = a.member.compareTo(b.member);
-                    if (cmp != 0) {
-                        return cmp;
-                    }
-                    cmp = a.desc.compareTo(b.desc);
-                    if (cmp != 0) {
-                        return cmp;
-                    }
-                    return Short.compare(a.priority, b.priority);
-                }
-            });
-        }
-        McptPatchReader.PatchTable table = new McptPatchReader.PatchTable(merged, totalPoolBytes);
-        this.patchTable = table;
-        this.mcptDigest = combined.digest();
-        syncAotPatchesCap();
-        return table;
-    }
-
     /** Loads {@link ItemDef88} records and optional {@link Msh2ShapeReader} shapes from an {@code MCNT} section at base index {@code 0}. */
     public void loadContentDefs(byte[] mcntRaw) {
         loadContentDefs(mcntRaw, 0);
@@ -3584,14 +3473,10 @@ public final class HostCoreRuntime {
         String effectiveStage = stage != null ? stage : "";
         byte[] stageBytes = effectiveStage.getBytes(StandardCharsets.UTF_8);
         byte[] symHash = symbolTable.imageHash();
-        byte[] patchHash = this.mcptDigest;
         Blake3.Hasher h = new Blake3.Hasher();
         h.update(CACHE_DIGEST_DOMAIN);
         h.update(symHash);
-        h.updateIntLe(patchHash != null ? patchHash.length : 0);
-        if (patchHash != null) {
-            h.update(patchHash);
-        }
+        h.updateIntLe(0);
         h.updateIntLe(mcVersion);
         h.updateIntLe((headless ? 1 : 0) | (dedicatedServer ? 2 : 0));
         h.updateIntLe(stageBytes.length);
@@ -7129,7 +7014,7 @@ public final class HostCoreRuntime {
             .append(",\"discoveredClots\":").append(discoveredClotCount)
             .append(",\"mappingEntries\":").append(symbolTable.entryCount())
             .append(",\"identityMappings\":").append(symbolTable.isIdentityMode())
-            .append(",\"mcptEntries\":").append(patchTable.size())
+            .append(",\"mcptEntries\":0")
             .append(",\"itemDefs\":").append(itemDefs.length)
             .append(",\"shapeEntries\":").append(shapeReader.entryCount())
             .append(",\"diagSize\":").append(diagRing.size())
@@ -7470,7 +7355,6 @@ public final class HostCoreRuntime {
     public DualSpscRing.DualDomainRings rings() { return rings; }
     public HostDiagRing diagnostics() { return diagRing; }
     public SymbolTable symbolTable() { return symbolTable; }
-    public McptPatchReader.PatchTable patchTable() { return patchTable; }
     public TransformCache transformCache() { return transformCache; }
     public WorldEventGate worldEventGate() { return worldEventGate; }
     public ComponentInternBridge componentBridge() { return componentBridge; }
