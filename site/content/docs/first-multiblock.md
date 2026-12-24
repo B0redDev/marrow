@@ -4,7 +4,7 @@ description: Turn hollow framed Ember Bricks into a 3x3x3 to 18x18x18 Ember Kiln
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Turn a hollow framed shell of **Ember Bricks** into an **Ember Kiln** sized anywhere from `3x3x3` to `18x18x18`. Then place it headlessly on vanilla Minecraft (`1.7.10` standalone live capture `10/10` cold-start `200 OK` with `fboEnable:true` and zero Forge, plus `1.21.1` and `26.1.2`), break one corner to highlight the exact `(x, y, z)` error, and put it back to watch it form.
 

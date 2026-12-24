@@ -4,7 +4,7 @@ description: Build the Cinder Wisp, a floating companion using EntityDef, Entity
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Build the **Cinder Wisp** (`ember:cinder_wisp`), a floating companion. It plans flight paths with `ai.AStar3D`, switches idle and follow goals with `ai.GoalRunner`, and bobs using `anim.AnimClip`. Spawn it headlessly, walk away, and watch it follow.
 

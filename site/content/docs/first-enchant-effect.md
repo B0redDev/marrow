@@ -4,7 +4,7 @@ description: Add the Scorching enchantment and ticking Ashen Burn status effect 
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Add the **Scorching** enchantment (`ember:scorching`, levels I to III) and the ticking **Ashen Burn** status effect (`ember:ashen_burn`). Attack a zombie with an enchanted Ember Blade at `--seed 0x6D6172726F77`, record a fixed-step video, bump `BURN_AMPLIFIER` from `0` (level I) to `2` (level III) on save with `marrow dev`, and compare both clips side by side.
 

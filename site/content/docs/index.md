@@ -16,7 +16,7 @@ description: Build Minecraft mods in Blood. Start with the quickstart, follow a 
 
 :::cards
 - ![](/media/docs/first-mod-coords-hud.webp) [Your first mod](first-mod.md)
-  Scaffold an SDK v2 HUD mod with marrow new, test it in memory with SimHost and @budget, fuse and compile it into pack.clot, and inspect every section.
+  Scaffold an SDK v3 HUD mod with marrow new, test it in memory with SimHost and @budget, fuse and compile it into pack.clot, and inspect every section.
 - ![](/media/docs/first-block-compare-after.webp) [Your first block](first-block.md)
   Add a glowing Ember Pedestal with its texture, model, blockstate, and localization, fuse it into pack.clot, and compare day vs. night glow headlessly.
 - ![](/media/docs/first-weapon-crimson-poster.webp) [Your first weapon](first-weapon.md)
@@ -41,13 +41,13 @@ description: Build Minecraft mods in Blood. Start with the quickstart, follow a 
 - [Coming from NeoForge](coming-from-neoforge.md)
   Map NeoForge DeferredRegister, event buses, capabilities, data components, payloads, screens, and Gradle reloads directly to their Marrow equivalents in Blood.
 - [Coming from Fabric](coming-from-fabric.md)
-  Translate Fabric entrypoints, fabric.mod.json, Registry.register, HUD and tick callbacks, 81,000-droplet Transfer API math, and networking into Marrow's 11-service capability-split SDK v2.
+  Translate Fabric entrypoints, fabric.mod.json, Registry.register, HUD and tick callbacks, 81,000-droplet Transfer API math, and networking into Marrow's 11-service capability-split SDK v3.
 - [Coming from Forge 1.7.10](coming-from-forge-1710.md)
   Leave behind Forge 1.7.10, TileEntity HashMaps, OreDictionary, GuiContainer, and RetroFuturaGradle.
 - [Coming from Mixin](coming-from-mixin.md)
   Replace fragile @Inject, @Redirect, @ModifyVariable, and @Accessor patches with 45 typed engine hooks, explicit capabilities, proxy classes, and per-mod trap isolation.
 - [Coming from Architectury](coming-from-architectury.md)
-  Collapse common/, fabric/, and neoforge/ 3-subproject Gradle splits and @ExpectPlatform stubs into one Blood package targeting 1.7.10, 1.21.1, and 26.1.2.
+  Collapse common/, fabric/, and neoforge/ 3-subproject Gradle splits and @ExpectPlatform stubs into one Blood package targeting Minecraft 26.4.1.
 - [Coming from KubeJS & datapacks](coming-from-kubejs-datapacks.md)
   Move from KubeJS scripts, JSON datapacks, and slow /reload stalls to typed Blood recipes, tags, loot tables, fast native reload via marrow dev, and in-memory marrow test checks.
 - [Coming from ModularUI2](coming-from-modularui.md)
@@ -63,7 +63,7 @@ description: Build Minecraft mods in Blood. Start with the quickstart, follow a 
 - [Coming from Registrate & datagen](coming-from-registrate-datagen.md)
   Replace Registrate fluent chains and slow Gradle runData runs with content.ContentPackBuilder (MCNT + MSHP), pack.ClotBuilder, marrow import-assets, and sub-millisecond marrow fuse.
 - [Coming from Curios & Trinkets](coming-from-curios-trinkets.md)
-  Replace Curios, Trinkets, and datapack slot JSON with storage.PlayerInvMirror extra slot groups, SlotGroupRule routing, content.ItemDef, combat modifiers, and save.WorldSaveEnvelope across 1.7.10, 1.21.1, and 26.1.2.
+  Replace Curios, Trinkets, and datapack slot JSON with storage.PlayerInvMirror extra slot groups, SlotGroupRule routing, content.ItemDef, combat modifiers, and save.WorldSaveEnvelope on Minecraft 26.4.1.
 - [Coming from Patchouli](coming-from-patchouli.md)
   Move from Patchouli book.json, entry JSON, and formatting macros to ui.draw_rich_text, layout.PagedState, layout.ScrollState, kit_vanilla.mc_tooltip, marrow.WorldRead multiblock checks, MLOC localization, and fast native reload via marrow dev.
 - [Coming from tech mod APIs](coming-from-mekanism-enderio-apis.md)
@@ -84,7 +84,7 @@ description: Build Minecraft mods in Blood. Start with the quickstart, follow a 
 - [Recipes & loot](first-recipe-loot.md)
   Add crafting, smelting, and #c:ingots tag recipes with marrow/craft plus a weighted LootTable with Fortune and Silk Touch, test 1,000 deterministic rolls, inspect in JEI with R and U, add a bonus drop on save, and compare.
 - [Components & NBT](data-components-and-nbt.md)
-  Preserve item durability, enchantments, lore, and custom NBT losslessly across 1.7.10, 1.21.1, and 26.1.2 using MCP1 component patches, MCD1 intern deltas, Java Modified UTF-8 in nbt, and meta_id checks in storage.
+  Preserve item durability, enchantments, lore, and custom NBT losslessly on Minecraft 26.4.1 using MCP1 component patches, MCD1 intern deltas, Java Modified UTF-8 in nbt, and meta_id checks in storage.
 :::
 
 ## World
@@ -120,7 +120,7 @@ description: Build Minecraft mods in Blood. Start with the quickstart, follow a 
 - [Vessel & AOT patching](vessel-and-aot-patching.md)
   Why JVM-heap optimizations stay on the JVM via declarative AOT MCPT1 patches and MVMAP tables instead of per-call FFM bridges, while terrain meshing runs natively off-heap.
 - [Multi-tier packages](multi-tier-packages.md)
-  How Marrow's 67-package strict DAG (264 edges, Tier 0 prim through Tier 7 runtime), marrow check --strict-wiring, manifest v2 capability-scoped provide, and the MVT1 abi_vtable boundary keep builds acyclic and sandboxed.
+  How Marrow's 66-package strict DAG (259 edges, Tier 0 prim through Tier 7 runtime), marrow check --strict-wiring, manifest v2 capability-scoped provide, and the MVT1 abi_vtable boundary keep builds acyclic and sandboxed.
 :::
 
 ## Test & ship
@@ -133,5 +133,5 @@ description: Build Minecraft mods in Blood. Start with the quickstart, follow a 
 - [Bundling & kits](sharing-and-kits.md)
   Author mods, reusable libraries, UI kits, and modpacks with SemVer ranges, a non-transitive capability firewall, and the source-only .marrow verification format.
 - [Architecture](architecture.md)
-  How Marrow keeps startup and frame overhead tiny using a unified multi-release host agent, the 136-opcode SDK v2, 16-slot .clot images, a 4,096-byte HostFrame with 5 SPSC rings, and flat zero-allocation arrays.
+  How Marrow keeps startup and frame overhead tiny using a thin JDK 25 FFM host agent, the 153-opcode SDK v3, 16-slot .clot images, a 4,096-byte HostFrame with 5 SPSC rings, and flat zero-allocation arrays.
 :::

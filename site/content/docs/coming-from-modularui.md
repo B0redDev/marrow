@@ -8,7 +8,7 @@ description: Map ModularUI2 panels, constraints, flows, drawables, synced values
 ModularUI2 builds screens from deep Java widget hierarchies (`Widget<W extends Widget<W>>`), mutable lifecycles, string-keyed sync maps, and per-quad GL flushes. Marrow keeps the same ergonomic ideas inside flat, integer-snapped Blood value structs (`@derive(Copy, Eq)`), rendered in **one instanced draw call** with **zero Mixins or ASM**.
 
 > [!IMPORTANT] Status
-> Live in Marrow SDK v2.
+> Live in Marrow SDK v3.
 
 ## 1. Concept and API map {#mui-map}
 

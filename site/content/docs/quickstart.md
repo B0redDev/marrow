@@ -3,7 +3,7 @@ title: Quickstart
 description: Install the Marrow CLI onto PATH, verify your setup, attach to vanilla Minecraft, and scaffold a tested mod in a minute.
 ---
 
-Marrow attaches straight to unmodified vanilla Minecraft `1.7.10`, `1.21.1`, and `26.1.2` with no other mod loader, Gradle wrapper, or mapping cache. You need Git, a JDK (Java 25 or 21, plus Java 8 for `1.7.10`), and Blood `0.0.19`.
+Marrow targets the latest stable Minecraft Java Edition release: unmodified vanilla **Minecraft `26.4.1`** (JDK 25, FFM only), with no other mod loader, Gradle wrapper, or mapping cache. You need Git, **JDK 25**, and Blood `0.0.19`. (Older versions `1.7.10`, `1.21.1`, and `26.1.2` are archived on the `archive/legacy-multi-version` branch.)
 
 ## 1. Install the CLI {#install-cli}
 
@@ -29,7 +29,7 @@ blood build cli.main -o ~/.local/bin/marrow --opt=2
 
 ## 2. Verify your environment {#doctor}
 
-Run `marrow doctor` to confirm that `blood`, Java 25 (and Java 8 when targeting `1.7.10`), compiled host artifacts, and any running `--agent` instance are healthy. Add `--json` when scripting checks in CI.
+Run `marrow doctor` to confirm that `blood`, JDK 25, compiled host artifacts, and any running `--agent` instance are healthy. Add `--json` when scripting checks in CI.
 
 ```sh title=Terminal
 marrow doctor
@@ -37,24 +37,12 @@ marrow doctor
 
 ## 3. Attach to standalone vanilla Minecraft {#attach}
 
-Point `marrow install --prism` at a vanilla PrismLauncher instance directory for `1.7.10`, `1.21.1`, or `26.1.2`. It wires a single `-javaagent:` pointing at `marrow-agent-core.jar` with `-Xss8m`, leaving your game JARs and saves untouched. Pass `--build-pack`, `--assets-from`, and `--shaderpacks` to fuse mods, import upstream assets, and stage shaderpacks in one step (add `--dry-run` to preview first).
+Point `marrow install --prism` at a vanilla Minecraft `26.4.1` PrismLauncher instance directory (or pass `--prism 26.4.1 --create` to create one with LWJGL `3.4.3-mojang`). It wires a single `-javaagent:` pointing at `marrow-agent-core.jar` with `-Xss8m`, leaving your game JARs and saves untouched. Pass `--build-pack`, `--assets-from`, and `--shaderpacks` to fuse mods, import upstream assets, and stage shaderpacks in one step (add `--dry-run` to preview first).
 
-:::tabs
-```sh label="MC 1.7.10"
-marrow install --prism /path/to/instance --mc 1.7.10 --dry-run
-marrow install --prism /path/to/instance --mc 1.7.10 --build-pack ./mods --assets-from ./jars --shaderpacks ./shaderpacks
+```sh title="MC 26.4.1"
+marrow install --prism /path/to/instance --mc 26.4.1 --dry-run
+marrow install --prism /path/to/instance --mc 26.4.1 --build-pack ./mods --assets-from ./jars --shaderpacks ./shaderpacks
 ```
-
-```sh label="MC 1.21.1"
-marrow install --prism /path/to/instance --mc 1.21.1 --dry-run
-marrow install --prism /path/to/instance --mc 1.21.1 --build-pack ./mods --assets-from ./jars --shaderpacks ./shaderpacks
-```
-
-```sh label="MC 26.1.2"
-marrow install --prism /path/to/instance --mc 26.1.2 --dry-run
-marrow install --prism /path/to/instance --mc 26.1.2 --build-pack ./mods --assets-from ./jars --shaderpacks ./shaderpacks
-```
-:::
 
 ## 4. Scaffold, test, and fuse a mod {#scaffold}
 
@@ -63,7 +51,7 @@ Create a starter mod with `marrow new`, test it directly in memory with `SimHost
 ```sh title=Terminal
 marrow new compass-hud --ui
 marrow test compass-hud --sdk /path/to/marrow
-marrow fuse --compile compass-hud -o pack.clot --sdk /path/to/marrow
+marrow fuse --compile compass-hud -o pack.clot --mc 26.4.1 --sdk /path/to/marrow
 marrow inspect pack.clot --json
 ```
 
@@ -71,7 +59,7 @@ marrow inspect pack.clot --json
 - `compass-hud/`
   - `marrow.blood` Mod manifest (id, side, Minecraft versions, caps, hooks)
   - `package.blood` Blood package descriptor (`caps: []`, `unloaded: ["marrow.blood"]`)
-  - `lib.blood` SDK v2 0-arg `needs { marrow.Core, ... }` entry hooks
+  - `lib.blood` SDK v3 0-arg `needs { marrow.Core, ... }` entry hooks
   - `tests.blood` In-memory `SimHost` test with `@budget(max_heap_allocs: 0)`
 :::
 
@@ -96,7 +84,7 @@ Everything ships in one native binary. Pass `-h` or `--help` to view flags, or `
 | marrow abi-gen | Emits or `--check`s Blood, Java, and SDK v3 opcode ABI files from `wire` schema (`--out-blood`, `--out-java`, `--out-manifest`, `--out-sdk-opcodes`). |
 | marrow build-host | Builds the JDK 25 FFM-only `host-core` Java host JARs (`marrow-agent-core.jar` and `marrow-bridge-core.jar`; `--out-dir`, `--root`). |
 | marrow build \<dir> | Compiles one mod, or a folder of mods, into the same `.bmod` library that `fuse --compile` packs (`--dev\|--release`, `-o`, `--sdk`, `--json`). |
-| marrow fuse \<dir> | Packs or `--compile`s a single mod or parent mods folder into `.clot` plus `marrow.lock` v2 and `generated_dispatch.blood`. A pack is for one Minecraft version: `--mc`, or the newest one every mod lists in `mc:` when you leave it out (printed as `mc:`, and `mc` in `--json`). Defaults to `--release`, auto-harvests `MCNT` (`--no-export-content` to skip), supports `--no-vessel-patches` (emit an empty 24-byte `MCPT1` table with `0` Vessel patches; reports `vessel_patches_embedded` in `--json`), and accepts `--assets-from`, `--merge-clot`, `--mc`, `--sdk`, `--dev\|--release`, `--opt=0\|2`, `--allow-host-caps`, `--include-c-tags`, `--json`. |
+| marrow fuse \<dir> | Packs or `--compile`s a single mod or parent mods folder into `.clot` plus `marrow.lock` v2 and `generated_dispatch.blood`. A pack is for one Minecraft version: `--mc`, or the newest one every mod lists in `mc:` when you leave it out (printed as `mc:`, and `mc` in `--json`). Defaults to `--release`, auto-harvests `MCNT` (`--no-export-content` to skip), and accepts `--assets-from`, `--merge-clot`, `--mc`, `--sdk`, `--dev\|--release`, `--opt=0\|2`, `--allow-host-caps`, `--include-c-tags`, `--json`. |
 | marrow inspect \<file> | Maps a `.clot` file, verifies BLAKE3-256, and prints the Minecraft version it was fused for, sections, `bin_tables`, `class_patches`, and mods (`--json`). |
 | marrow import-assets \<mod-dir> \<zip> | Imports what the mod's `import.bcfg` allows into `.clot` (`-o`, `--policy <import.bcfg>` instead of the folder, repeatable `--extra-jar`, `--compile-sections` / `--no-compile-sections` for `MTAG`/`MRC2`/`MMDL`/`MLOC2`, `--mc`, `--inspect`, `--json`). |
 | marrow dev \<dir> | Watches files, rebuilds on save, and reloads the mod in the running game (`--game-dir`, `--sdk`, `--once`, `--poll-ms`, `--slot`). |
@@ -115,7 +103,7 @@ Everything ships in one native binary. Pass `-h` or `--help` to view flags, or `
 | marrow snapshot | Compares or updates a golden PNG snapshot directory (`--actual`, `--golden`, `--diff-dir`, `--update`, `--max-mae`, `--json`). |
 | marrow sdk \<install\|path> | Installs transitive Marrow SDK packages (plus `sdk_manifest.json`) or prints the resolved SDK path (`--dest`, `--from`, `--json`). |
 | marrow docs | Extracts `///` API docs (`--root`, `--symbol`, `--pkg`, `--out`, `--json`, `--site-schema`) or verifies snippets with `--verify`. |
-| marrow arena-init | Creates a deterministic superflat arena world for `1.7.10`, `1.21.1`, or `26.1.2` (default seed `0x6D6172726F77`). |
+| marrow arena-init | Creates a deterministic superflat arena world for `26.4.1` (default seed `0x6D6172726F77`). |
 | marrow launch-plan | Resolves the PrismLauncher, LWJGL, `options.txt`, and silent audio launch plan for a version. |
 | marrow capture-docs | Captures docs demo frames and clips and encodes them for the web (`--slug`, `--out`, `--list`). |
 | marrow capture-site | Captures and encodes site media plan assets (`--all`, `--only`, `--list`, `--verify-plan`, `--dry-run`, `--agent-core`, `--record-audio`, `--out-dir`, `--plan`, `--self-test`, `--json`). |
@@ -136,4 +124,4 @@ Everything ships in one native binary. Pass `-h` or `--help` to view flags, or `
 | marrow gc | Lists unused layers in the shared store, or removes them with `--apply` (`--instance`, `--json`). |
 | marrow tree \[dir\] | Prints the resolved mod dependency tree (`--json`). |
 
-Continue with [Your first mod](first-mod.md) for the full SDK v2 walkthrough, [Live reload on save](hot-reload.md) for `marrow dev`, [Architecture](architecture.md) for runtime internals, or browse the [API reference](/api).
+Continue with [Your first mod](first-mod.md) for the full SDK v3 walkthrough, [Live reload on save](hot-reload.md) for `marrow dev`, [Architecture](architecture.md) for runtime internals, or browse the [API reference](/api).

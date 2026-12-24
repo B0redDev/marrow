@@ -17,7 +17,7 @@ Cloth Config splits settings across Java annotations (`@Config`), reflection (`A
 | ModConfig.Type (CLIENT / COMMON / SERVER) | `content.CfgScope` (`.Client`, `.Common`, `.Server`) | Same three scopes, enforced directly by the sync codec. |
 | Custom server sync packet | `content.encode_sync_packet` / `content.decode_sync_packet` (`BCFS`) | Magic `0x42434653` (`BCFS`). Serializes only `.Server` fields; the decoder refuses to overwrite `.Client`, `.Common`, or unknown keys. |
 | ConfigBuilder / Mod Menu | `kit_studio` (`drawer`, `checkbox`, `bevel_button`, `search_field`) or `kit_vanilla` + `marrow.Ui` | Pixel-native settings panels in the same UI stack as the rest of your mod. No extra Mod Menu shim. |
-| Host runtime lookup | `marrow.Save.cfg_get`, `marrow.Save.cfg_set` (SDK v2) | Read and store string config values directly through `marrow.Save` without requesting `.Fs` (parse typed values via `content.CfgStore` or `bcfg`). |
+| Host runtime lookup | `marrow.Save.cfg_get`, `marrow.Save.cfg_set` (SDK v3) | Read and store string config values directly through `marrow.Save` without requesting `.Fs` (parse typed values via `content.CfgStore` or `bcfg`). |
 | Live edit / reload | `POST /config` + `marrow dev` | `POST /config` queues up to `256` validated `{"key":"...","value":"..."}` updates live (auth-protected). `marrow dev` watches `*.blood`, rebuilds, and hot-reloads via `/act`. |
 
 ## 2. Declaring a typed schema and scopes {#cfg-schema}

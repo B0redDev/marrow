@@ -3,10 +3,13 @@ title: Vessel and AOT bytecode patching
 description: Why JVM-heap optimizations stay on the JVM via declarative AOT MCPT1 patches and MVMAP tables instead of per-call FFM bridges, while terrain meshing runs natively off-heap.
 ---
 
+> [!NOTE] Archived on 26.4.1
+> `MVMAP` and `MCPT1` were retired on `main` when Marrow moved to unobfuscated Minecraft `26.4.1` and JDK 25 `java.lang.classfile` (`ClassFileHooker` + `Mc264Hooks`). This page documents the historical design preserved on `archive/legacy-multi-version`.
+
 When optimizing Minecraft, the fastest path depends on **where the data lives**. Objects on the managed Java heap move under the garbage collector and are read millions of times per second by JIT-compiled vanilla bytecode. Crossing an FFM or JNI boundary on every call would copy or pin objects and block JIT inlining. Marrow splits the work along that exact memory boundary.
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 ## 1. Where each optimization runs: JVM AOT vs. native off-heap {#vessel-boundary}
 

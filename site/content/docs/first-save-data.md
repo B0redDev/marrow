@@ -4,7 +4,7 @@ description: Persist per-world and per-player binary data with marrow/save: MTLV
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Save per-world kiln counters and per-player spark totals with `marrow/save`. Every snapshot carries a 72-byte `BlobFrame` header (CRC-32 + BLAKE3-256), incremental edits go through a crash-safe `WalLog`, and `SchemaPlan` upgrades older versions cleanly with zero NBT chunk limits. Send `save_world` and `reload_world` via `marrow drive act` to confirm every bit survives.
 
@@ -22,7 +22,7 @@ description: Persist per-world and per-player binary data with marrow/save: MTLV
 
 ## 2. Encode snapshots, WAL entries, and migrations {#code}
 
-`save.encode_blob` writes a 72-byte header with a CRC-32 header checksum and a 32-byte BLAKE3 digest. When `compress` is `true`, it stores raw DEFLATE only when strictly smaller. For forward- and backward-compatible structured fields without brittle positional offsets, wrap records inside an `MTLV` v1 envelope (`packages/core/save/tlv.blood`: `8 B` header `"MTLV"` + `version: 1` + caller `schema_ver`, tagged `(tag: u16, wire_type: u8, payload)` fields up to `TLV_MAX_DEPTH = 32`, optional `End` sentinel, and a trailing `4 B` IEEE CRC-32 footer via `save.SaveWriter` / `save.SaveReader`). On reload, `save.wal_replay` reads every valid entry and stops at `valid_bytes` if a power loss truncated the tail. In SDK v2, `marrow.Save` (`save_blob`, `load_blob`, `mark_dirty`, `cfg_get`, `cfg_set`) persists opaque bytes with zero `.Fs` capability.
+`save.encode_blob` writes a 72-byte header with a CRC-32 header checksum and a 32-byte BLAKE3 digest. When `compress` is `true`, it stores raw DEFLATE only when strictly smaller. For forward- and backward-compatible structured fields without brittle positional offsets, wrap records inside an `MTLV` v1 envelope (`packages/core/save/tlv.blood`: `8 B` header `"MTLV"` + `version: 1` + caller `schema_ver`, tagged `(tag: u16, wire_type: u8, payload)` fields up to `TLV_MAX_DEPTH = 32`, optional `End` sentinel, and a trailing `4 B` IEEE CRC-32 footer via `save.SaveWriter` / `save.SaveReader`). On reload, `save.wal_replay` reads every valid entry and stops at `valid_bytes` if a power loss truncated the tail. In SDK v3, `marrow.Save` (`save_blob`, `load_blob`, `mark_dirty`, `cfg_get`, `cfg_set`) persists opaque bytes with zero `.Fs` capability.
 
 ```blood title=ember/storage.blood
 namespace ember

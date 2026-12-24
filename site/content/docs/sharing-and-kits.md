@@ -67,7 +67,7 @@ Use `marrow tree` to review the resolved dependency graph, `marrow fuse --compil
 
 ```sh title=Terminal
 marrow tree ./mods
-marrow fuse --compile ./mods -o pack.clot --mc 26.1.2 --assets-from ./jars --merge-clot ./extra.clot
+marrow fuse --compile ./mods -o pack.clot --mc 26.4.1 --assets-from ./jars --merge-clot ./extra.clot
 marrow inspect pack.clot --json
 ```
 

@@ -6,7 +6,7 @@ description: Compile an OptiFine or Iris style shaderpack archive into a verifie
 Marrow's clean-room shaderpack compiler lives in `packages/core/glsl` (Tier 2, `caps: []`, depending only on `zip` and `text`). It reads a shaderpack `.zip` or in-memory `SourceMap`, resolves `#include` trees, parses `shaders.properties` and `block.properties`, extracts configurable options and `const` directives, and emits a topologically ordered `CompiledPassGraph` with exact draw buffers and ping-pong flip masks.
 
 > [!IMPORTANT] Status
-> Live on 1.21.1 and 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 | Component | Input format | Execution model | Current status |
 |---|---|---|---|

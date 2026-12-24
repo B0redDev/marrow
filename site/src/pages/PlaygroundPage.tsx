@@ -7,7 +7,7 @@ const INITIAL_MANIFEST = `Mod {
     name: "Compass & Waypoints"
     version: "0.2.0"
     side: .Client
-    mc: ["1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Hud, .Input, .Render]
     deps: []
 }`;

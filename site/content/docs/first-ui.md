@@ -4,7 +4,7 @@ description: Compose a pixel-native Minecraft screen with marrow/layout, marrow/
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Build the **Ember Forge** control screen using `marrow/layout` (integer-snapped flex boxes), `marrow/theme` (declarative tokens), and `marrow/text` (compact unit badges). Open it headlessly with a keybind, inspect `/tree`, and switch `Light` ↔ `Dark` to compare both frames side by side.
 
@@ -22,7 +22,7 @@ Shareable UI kits build directly on `marrow/theme`'s `KitStyle` and `ThemeMode` 
 
 ## 2. Lay out the panel and resolve the theme {#code}
 
-Call `tree.set_snap_pixels(true)` so every rectangle lands on an exact integer pixel at any `gui_scale`. Every widget emitted via `marrow.Ui` (or the legacy `marrow.Ui` wrapper below) is automatically exposed in `GET /tree`. For the minimal SDK v2 `marrow.Ui` HUD scaffold, see [Your first mod](first-mod.md) or browse the [ui package API](/api?pkg=ui).
+Call `tree.set_snap_pixels(true)` so every rectangle lands on an exact integer pixel at any `gui_scale`. Every widget emitted via `marrow.Ui` (or the legacy `marrow.Ui` wrapper below) is automatically exposed in `GET /tree`. For the minimal SDK v3 `marrow.Ui` HUD scaffold, see [Your first mod](first-mod.md) or browse the [ui package API](/api?pkg=ui).
 
 ```blood title=ember/ui.blood
 namespace ember

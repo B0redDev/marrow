@@ -1,6 +1,6 @@
 ---
 title: Coming from Curios & Trinkets
-description: Replace Curios, Trinkets, and datapack slot JSON with storage.PlayerInvMirror extra slot groups, SlotGroupRule routing, content.ItemDef, combat modifiers, and save.WorldSaveEnvelope across 1.7.10, 1.21.1, and 26.1.2.
+description: Replace Curios, Trinkets, and datapack slot JSON with storage.PlayerInvMirror extra slot groups, SlotGroupRule routing, content.ItemDef, combat modifiers, and save.WorldSaveEnvelope on Minecraft 26.4.1.
 ---
 
 ← **Coming from hub:** [compare all 16 ecosystems and search concepts](coming-from.md).
@@ -9,8 +9,8 @@ In the Java ecosystem, one ring mod often ships two or three loader bridges: Bau
 
 In Marrow, you write **one** Blood implementation targeting `1.7.10`, `1.21.1`, and `26.1.2` (`1.7.10` is wired into unified `host-core` with standalone live capture verified at `10/10` cold-start `200 OK`, `fboEnable:true`, zero Forge; full mod parity continues expanding). Extra accessory slots live in a flat `storage.MirrorSlot` slice indexed right after the 41 vanilla player slots in `storage.PlayerInvMirror`. Shift-click routing is a plain `storage.SlotGroupRule` slice, passive stats live in `combat.AttributeMap` and `combat.EffectMap`, and saves serialize into a single authenticated `save.WorldSaveEnvelope`.
 
-> [!NOTE] One API across 1.7.10, 1.21.1, and 26.1.2
-> Marrow attaches straight to unmodified vanilla Minecraft on `1.7.10`, `1.21.1`, and `26.1.2` with no Baubles, Curios, or Trinkets wrapper layer (`1.7.10` standalone live capture verified `10/10` cold-start `200 OK`, `fboEnable:true`, zero Forge; full mod parity continues expanding). Declare target versions in `marrow.blood` (`mc: ["1.7.10", "1.21.1", "26.1.2"]`) and branch on `marrow.Core.mc_code()` (`10710`, `12101`, or `260102`) in the 11-service capability-split mod SDK v2 (**136 opcodes**). `marrow fuse --compile` defaults to `--release`, auto-harvests `MCNT`, and embeds compiled `.bmod` payloads today (use `marrow sdk install` or `--sdk` / `MARROW_SDK` out-of-tree); full live `marrow.World` host mirroring continues expanding.
+> [!NOTE] One API on Minecraft 26.4.1
+> Marrow attaches straight to unmodified vanilla Minecraft on `26.4.1` with no Baubles, Curios, or Trinkets wrapper layer (`1.7.10` standalone live capture verified `10/10` cold-start `200 OK`, `fboEnable:true`, zero Forge; full mod parity continues expanding). Declare target versions in `marrow.blood` (`mc: ["26.4.1"]`) and branch on `marrow.Core.mc_code()` (`10710`, `12101`, or `260102`) in the 11-service capability-split mod SDK v3 (**153 opcodes**). `marrow fuse --compile` defaults to `--release`, auto-harvests `MCNT`, and embeds compiled `.bmod` payloads today (use `marrow sdk install` or `--sdk` / `MARROW_SDK` out-of-tree); full live `marrow.World` host mirroring continues expanding.
 
 ## At a glance {#curios-map}
 
@@ -242,7 +242,7 @@ Mod {
     name: "Charms"
     version: "0.1.0"
     side: .Both
-    mc: ["1.7.10", "1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Assets, .WorldRead, .WorldWrite, .Net, .Hud]
     hooks: [.Init, .ServerTick, .PlayerJoin, .PlayerLeave, .WorldSave, .Hud2d]
     // Kit manifest id from kits/vanilla/marrow.blood; in package.blood use Dep { name: "kit_vanilla", caps: [] }.

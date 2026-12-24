@@ -4,7 +4,7 @@ description: Build the Ember Blade with custom damage and a crimson slash burst,
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Build the **Ember Blade** (`ember:blade`) with a crimson slash burst (`0xDC1F3AFF`). Test it headlessly against a zombie and watch the clip inline. Then change **one line** to ice blue (`0x38BDF8FF`), re-run with `--seed 0x6D6172726F77`, and compare both videos side by side with the exact same zombie pose and frame count.
 
@@ -101,7 +101,7 @@ Mod {
     name: "Ember"
     version: "0.1.0"
     side: .Both
-    mc: ["1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Assets, .Render]
     hooks: []
     deps: []

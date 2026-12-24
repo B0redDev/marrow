@@ -4,7 +4,7 @@ description: Emit and read cycle-safe 16-channel signals with graph.RedstoneNet,
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Build an **Ember Relay** (`ember:ember_relay`) backed by `graph.RedstoneNet`. It carries 16 isolated channels (`0..15`), reduces signals per connected component with OR-max (clamped to `15`), and never recurses. A closed wire loop cannot overflow the stack.
 

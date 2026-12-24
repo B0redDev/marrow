@@ -1,6 +1,6 @@
 ---
 title: Coming from Architectury
-description: Collapse common/, fabric/, and neoforge/ 3-subproject Gradle splits and @ExpectPlatform stubs into one Blood package targeting 1.7.10, 1.21.1, and 26.1.2.
+description: Collapse common/, fabric/, and neoforge/ 3-subproject Gradle splits and @ExpectPlatform stubs into one Blood package targeting Minecraft 26.4.1.
 ---
 
 ← **Coming from hub:** [compare all 16 ecosystems and search concepts](coming-from.md).
@@ -39,7 +39,7 @@ Compare a minimal Architectury repository with the exact same mod in Marrow:
 
 :::files
 - `In Marrow (1 Blood package)`
-  - `marrow.blood` One manifest targeting 1.7.10, 1.21.1, and 26.1.2
+  - `marrow.blood` One manifest targeting Minecraft 26.4.1
   - `package.blood` Blood package name and dependencies
   - `lib.blood` All mod logic and content definitions
   - `tests.blood` Deterministic in-memory SimHost tests
@@ -168,7 +168,7 @@ Mod {
     name: "Ember"
     version: "0.1.0"
     side: .Both
-    mc: ["1.7.10", "1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Assets, .Hud]
     hooks: [.Init, .Hud2d]
     deps: []
@@ -178,5 +178,5 @@ Mod {
 ```sh title=Terminal
 marrow test ember
 # Pass a single mod or parent mods folder (defaults to --release, auto-harvests MCNT)
-marrow fuse --compile ./mods -o pack.clot --mc 26.1.2
+marrow fuse --compile ./mods -o pack.clot --mc 26.4.1
 ```

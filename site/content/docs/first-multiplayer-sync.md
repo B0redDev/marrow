@@ -4,7 +4,7 @@ description: Sync a kiln counter and container clicks between server and client 
 ---
 
 > [!IMPORTANT] Status
-> Live in Marrow SDK v2.
+> Live in Marrow SDK v3.
 
 **Goal:** Pack an Ember Kiln counter with `net.BitWriter` and `net.BitReader`, broadcast updates only when players watch that chunk via `net.ChunkTracker`, and guard container clicks with `net.ScreenTable` anti-dupe validation. Then verify a spoofed out-of-range click is rejected cleanly.
 

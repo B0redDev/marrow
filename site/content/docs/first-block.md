@@ -4,7 +4,7 @@ description: Add a glowing Ember Pedestal with its texture, model, blockstate, a
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Add the **Ember Pedestal** (`ember:pedestal`). It emits warm light (`light_level: 12`), needs a pickaxe, and creates zero ticking Java `BlockEntity` objects. Then place it headlessly and check its glow at midnight.
 
@@ -69,7 +69,7 @@ Mod {
     name: "Ember"
     version: "0.1.0"
     side: .Both
-    mc: ["1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Assets]
     hooks: []
     deps: []

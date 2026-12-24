@@ -4,7 +4,7 @@ description: Add Molten Ember fluid and Ash Steam chemical gas using 81,000 unit
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Add **Molten Ember** (`ember:molten_ember`) as a fluid and **Ash Steam** (`ember:ash_steam`) as a chemical gas. Store both inside a 16-bucket `resource.Inventory` tank using `81,000` units per Bucket (`1 mB = 81`). Fill and drain headlessly, capture a tank-fill shot, tweak the fluid tint on save, and compare.
 

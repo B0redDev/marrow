@@ -1,7 +1,7 @@
 namespace cli
 
 // Subcommand:
-//   marrow arena-init --version <1.7.10|1.21.1|26.1.2> --game-dir <dir> [--seed <N|0xHEX>] [--name <world>] [--day-time <T>] [--write-options] [--overwrite|--force] [--json]
+//   marrow arena-init --version <26.4.1> --game-dir <dir> [--seed <N|0xHEX>] [--name <world>] [--day-time <T>] [--write-options] [--overwrite|--force] [--json]
 
 /// Default world folder name and `Data.LevelName` for `marrow arena-init`.
 pub const DEFAULT_ARENA_WORLD_NAME: str = "marrow_arena"
@@ -183,7 +183,7 @@ pub fn parse_arena_init_args(args: Vec<str>) -> Result<ArenaInitOptions, str> {
             as_json = true
         } else if a == "--version" {
             if i + 1u64 >= args.len() {
-                return .Err("missing value for --version (expected 1.7.10, 1.21.1, or 26.1.2)")
+                return .Err("missing value for --version (expected 26.4.1)")
             }
             i += 1u64
             version = args[i].clone()
@@ -231,10 +231,10 @@ pub fn parse_arena_init_args(args: Vec<str>) -> Result<ArenaInitOptions, str> {
     }
 
     if version.len() == 0u64 {
-        return .Err("missing required option --version <1.7.10|1.21.1|26.1.2>")
+        return .Err("missing required option --version <26.4.1>")
     }
-    if !launcher.is_mc_1_7_10(version) && version != "1.21.1" && version != "26.1.2" {
-        return .Err("unsupported --version '${version}' (expected 1.7.10, 1.21.1, or 26.1.2)")
+    if !launcher.is_mc_1_7_10(version) && version != "1.21.1" && version != "26.1.2" && version != "26.4.1" {
+        return .Err("unsupported --version '${version}' (expected 26.4.1)")
     }
     if game_dir.len() == 0u64 {
         return .Err("missing required option --game-dir <dir>")
@@ -269,8 +269,10 @@ pub fn build_arena_config(opts: ArenaInitOptions) -> launcher.ArenaConfig {
         launcher.ArenaConfig.default_1_7_10()
     } else if opts.version == "1.21.1" {
         launcher.ArenaConfig.default_1_21_1()
-    } else {
+    } else if opts.version == "26.1.2" {
         launcher.ArenaConfig.default_26_1_2()
+    } else {
+        launcher.ArenaConfig.default_26_4_1()
     }
     cfg.name = opts.name.clone()
     cfg.seed = opts.seed
@@ -328,8 +330,8 @@ priv fn arena_options_txt(version: str) -> str {
 }
 
 priv fn arena_print_usage() needs { std.sys.Stdio } {
-    out_line("usage: marrow arena-init --version <1.7.10|1.21.1|26.1.2> --game-dir <dir> [options]")
-    out_line("  --version <1.7.10|1.21.1|26.1.2>  target vanilla Minecraft version (required)")
+    out_line("usage: marrow arena-init --version <26.4.1> --game-dir <dir> [options]")
+    out_line("  --version <26.4.1>  target vanilla Minecraft version (required)")
     out_line("  --game-dir <dir>           target Minecraft game directory (required)")
     out_line("  --seed <N|0xHEX>           64-bit world seed (default: 0x6D6172726F77)")
     out_line("  --name <world>             world folder name and LevelName (default: marrow_arena)")
@@ -482,6 +484,12 @@ test "cmd_arena_path_device_and_seed_hardening" {
     assert parse_arena_init_args(["arena-init", "--version", "26.1.2", "--game-dir", "tmp/a\tb"]) is .Err
     assert parse_arena_init_args(["arena-init", "--version", "26.1.2", "--game-dir", "tmp/gd", "--name", "AUX"]) is .Err
     assert parse_arena_init_args(["arena-init", "--version", "26.1.2", "--game-dir", "."]) is .Ok
+    if parse_arena_init_args(["arena-init", "--version", "26.4.1", "--game-dir", "."]) is .Ok(o264) {
+        let c264: launcher.ArenaConfig = build_arena_config(o264)
+        assert c264.mc_version == "26.4.1" && c264.data_version == 5141i32
+    } else {
+        assert false
+    }
     assert parse_arena_init_args(["arena-init", "-h"]) is .Ok
 }
 

@@ -1,6 +1,6 @@
 ---
 title: Coming from Forge 1.7.10
-description: Leave behind Forge 1.7.10, TileEntity HashMaps, OreDictionary, GuiContainer, and RetroFuturaGradle. Write one Blood mod targeting 1.7.10, 1.21.1, and 26.1.2.
+description: Leave behind Forge 1.7.10, TileEntity HashMaps, OreDictionary, GuiContainer, and RetroFuturaGradle. Write one Blood mod targeting Minecraft 26.4.1.
 ---
 
 ← **Coming from hub:** [compare all 16 ecosystems and search concepts](coming-from.md).
@@ -18,12 +18,12 @@ Marrow attaches directly to unmodified vanilla `1.7.10` on Java 8 through `marro
 | GameRegistry.registerBlock | `content.ContentPackBuilder.add_block` | `ContentBridge17` assigns safe numeric IDs and skips `TileEntity` objects. |
 | TileEntity.updateEntity() | Flat SoA structs + `graph.GridManager` | Contiguous arrays instead of a `HashMap` of heap-allocated ticking objects. |
 | IInventory | `resource.Inventory` | No 12-method boilerplate contract; handles items, fluids, and energy. |
-| OreDictionary | `craft.TagStore` (`#c:` hashes) | Same conventional tag IDs on `1.7.10`, `1.21.1`, and `26.1.2`. |
+| OreDictionary | `craft.TagStore` (`#c:` hashes) | Same conventional tag IDs on `26.4.1`. |
 | SimpleNetworkWrapper | `net.BitWriter` / `BitReader` + `marrow.Host` | No separate `IMessage` and `IMessageHandler` class pairs. |
 | GuiContainer + Container | `kit_vanilla` + `marrow.Ui` | Immediate-mode 9-slice stone or dark-slate screens; no UV sheet math. |
 | LWJGL 2 / RetroFuturaGradle | `host-core` (`marrow-agent-core.jar`, `--release 8`) | Java 8 JNI bridge translates LWJGL 2 DIK keys and flips mouse Y automatically. |
 
-## 1. One codebase for 1.7.10, 1.21.1, and 26.1.2 {#one-codebase}
+## 1. One codebase for Minecraft 26.4.1 {#one-codebase}
 
 Instead of `@Mod` annotations and a separate `1.7.10` fork, list all three versions in `marrow.blood`. `marrow-agent-core.jar` resolves obfuscated `1.7.10` names via `MVMAP` and bridges the same 10-function native C ABI over JNI.
 
@@ -45,7 +45,7 @@ Mod {
     name: "Ember"
     version: "0.1.0"
     side: .Both
-    mc: ["1.7.10", "1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Assets, .Machine, .Hud, .Net]
     hooks: [.Init, .ServerTick, .Hud2d]
     deps: []
@@ -73,7 +73,7 @@ public class BlockKiln extends Block {
 ```blood label=Marrow
 namespace ember
 
-/// Defines ember:kiln once for 1.7.10, 1.21.1, and 26.1.2.
+/// Defines ember:kiln once for Minecraft 26.4.1.
 pub fn kiln_def() -> content.BlockDef {
     content.BlockDef {
         id_hash: 0u64
@@ -201,9 +201,9 @@ You never call `org.lwjgl.input.Keyboard` or maintain a RetroFuturaGradle script
 pwsh -NoProfile -File host/src/build-core.ps1
 
 # Resolve Java 8 + LWJGL 2.9.4 launch plan and create a deterministic arena
-marrow launch-plan --version 1.7.10 --game-dir ./run17 --json
-marrow arena-init --version 1.7.10 --game-dir ./run17 --write-options
+marrow launch-plan --version 26.4.1 --game-dir ./run --json
+marrow arena-init --version 26.4.1 --game-dir ./run --write-options
 
 # Preview single -javaagent: (-Xss8m) PrismLauncher patch for 1.7.10:
-marrow install --prism /path/to/instance --mc 1.7.10 --dry-run
+marrow install --prism /path/to/instance --mc 26.4.1 --dry-run
 ```

@@ -8,7 +8,7 @@ description: Map NeoForge DeferredRegister, event buses, capabilities, data comp
 Your NeoForge instincts carry straight over to Marrow. You still separate content registration from runtime hooks, simulate transfers before mutating storage, and use typed payloads between client and server. What disappears is the ceremony: no `IEventBus` wiring, no reflection-scanned annotations, no Gradle restarts, and no per-block ticking Java objects.
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 ## At a glance
 
@@ -22,7 +22,7 @@ Your NeoForge instincts carry straight over to Marrow. You still separate conten
 | DataComponentType | `StackHandle.aux_val` + `component.ComponentInternTable` | 64-bit inline scalar for hot fields; interned canonical `MCP1` `ComponentPatch` bytes for structured data. |
 | PayloadRegistrar | `net.PacketRouter` + `net.BitWriter` / `BitReader` | Explicit direction masks, per-player rate limits, and `DirtyFields` deltas. |
 | Gradle runClient restart | `marrow dev` (fast native reload) | Rebuilds one shadow-copied mod library on save and restores state. |
-| GameTest / JUnit | `marrow.SimHost` (`marrow test`) | Runs all 11 SDK v2 services (136 opcodes) in memory in under 10 ms with no JVM. |
+| GameTest / JUnit | `marrow.SimHost` (`marrow test`) | Runs all 11 SDK v3 services (153 opcodes) in memory in under 10 ms with no JVM. |
 
 ## 1. Manifest: neoforge.mods.toml to marrow.blood {#manifest}
 
@@ -51,7 +51,7 @@ Mod {
     name: "Ember"
     version: "0.1.0"
     side: .Both
-    mc: ["1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Assets, .Machine, .Hud, .Net]
     hooks: [.Init, .ServerTick, .Hud2d, .NetC2s]
     deps: []

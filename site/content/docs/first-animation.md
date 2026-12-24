@@ -4,7 +4,7 @@ description: Build a spinning rune ring and bobbing wing rig with marrow/anim Be
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Animate an **Ember Relic** crest with a spinning `rune_ring` loaded from Bedrock `*.animation.json` and two wings driven by a live `marrow/expr` Molang curve (`math.sin(query.anim_time * 360) * 15`). Record a fixed-step 2-second loop, double the speed on save, and compare both loops.
 

@@ -668,7 +668,7 @@ Mod {
     name: "Ember"
     version: "0.1.0"
     side: .Both
-    mc: ["1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Assets, .Machine, .Hud]
     hooks: [.Init, .ServerTick, .Hud2d]
 }
@@ -714,7 +714,7 @@ Mod {
     name: "Compass HUD"
     version: "0.1.0"
     side: .Client
-    mc: ["1.7.10", "1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Hud]
     hooks: [.Hud2d]
 }`,
@@ -751,7 +751,7 @@ Mod {
     name: "Ember"
     version: "0.1.0"
     side: .Both
-    mc: ["1.7.10", "1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Assets, .Machine]
     hooks: []
 }
@@ -899,18 +899,18 @@ export const TIER_DAG_LAYERS: readonly TierDagLayer[] = [
   {
     tier: 2,
     name: "Compilers & Domain",
-    role: "GLSL PassGraph compiler, MVMAP mappings, AOT bytecode patches, MCP1 components, datapacks, meshes, combat, net, and chunks.",
+    role: "GLSL PassGraph compiler, ABI vtable, MCP1 components, datapacks, meshes, combat, net, and chunks.",
     ceiling: "Depends on Tiers 0..1",
     packages: [
       "manifest", "save", "craft", "layout", "mesh", "content", "combat", "ai", "net",
       "noise", "anim", "schematic", "particle", "diag", "portal", "chunk", "video", "launcher",
-      "mappings", "abi_vtable", "patch", "glsl", "component", "datapack",
+      "abi_vtable", "glsl", "component", "datapack",
     ],
   },
   {
     tier: 3,
     name: "SDK & Engine Pools",
-    role: "11-service capability-split mod SDK v2, GPU backend (HudFbo, IconBaker, MDI), world mirrors/pools, storage, worldgen, bot, and asset importer.",
+    role: "11-service capability-split mod SDK v3, GPU backend (HudFbo, IconBaker, MDI), world mirrors/pools, storage, worldgen, bot, and asset importer.",
     ceiling: "Depends on Tiers 0..2",
     packages: [
       "marrow", "storage", "progress", "worldgen", "bot", "importer", "gpu",

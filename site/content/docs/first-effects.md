@@ -4,7 +4,7 @@ description: Emit a glowing marrow/particle burst and synthesize a metallic clan
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Emit a glowing additive spark burst with `marrow/particle`, plus a synthesized metallic anvil clang and a seamless looping forge hum with `marrow/audio`. You need **zero** external `.ogg` or `.wav` files. Tweak spark color and pitch on save, and compare both clips at `--seed 0x6D6172726F77`.
 

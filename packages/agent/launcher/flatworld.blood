@@ -29,6 +29,9 @@ pub const DATA_VERSION_1_21_1: i32 = 3955i32
 /// Exact `world_version` (`DataVersion`) for vanilla Minecraft 26.1.2.
 pub const DATA_VERSION_26_1_2: i32 = 4790i32
 
+/// Exact `world_version` (`DataVersion`) for vanilla Minecraft 26.4.1.
+pub const DATA_VERSION_26_4_1: i32 = 5141i32
+
 /// First `DataVersion` where Minecraft stores worldgen, game rules, weather,
 /// and world clocks in split `data/minecraft/*.dat` saved-data files.
 pub const FILE_FIXER_DATA_VERSION: i32 = 4772i32
@@ -151,6 +154,11 @@ pub fn ArenaConfig.default_1_21_1() -> ArenaConfig {
 /// Returns the default deterministic arena configuration for vanilla Minecraft 26.1.2.
 pub fn ArenaConfig.default_26_1_2() -> ArenaConfig {
     make_default_config("26.1.2", DATA_VERSION_26_1_2)
+}
+
+/// Returns the default deterministic arena configuration for vanilla Minecraft 26.4.1.
+pub fn ArenaConfig.default_26_4_1() -> ArenaConfig {
+    make_default_config("26.4.1", DATA_VERSION_26_4_1)
 }
 
 /// Returns `true` when `data_version` uses Minecraft's split `data/minecraft/*.dat` save layout.

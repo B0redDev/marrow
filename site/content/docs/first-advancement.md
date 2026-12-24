@@ -4,7 +4,7 @@ description: Unlock First Spark when a player crafts an Ember Blade using marrow
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Unlock **First Spark** when a player crafts an **Ember Blade** (`ember:blade`), reveal a follow-up quest (**Kiln Master**), show a native toast plate, and claim the XP reward at most once. Then trigger the craft headlessly with `marrow drive act` (`click_slot`).
 

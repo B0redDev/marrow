@@ -4,9 +4,9 @@ description: Generate an Emberite ore vein and biome height curve using Xoroshir
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
-> [!WARNING] Worldgen hooks are SimHost-only on 1.21.1 and 26.1.2
+> [!WARNING] Worldgen hooks are SimHost-only on 26.4.1
 > The `marrow/noise` generators run today in `blood test` and `SimHost`. However, `.ChunkGen` (along with `.ChunkNoise`, `.ChunkSurface`, `.ChunkCarve`, and `.ChunkDecorate`) is not dispatched by the live `1.21.1` or `26.1.2` hosts yet and is planned for `VLatest`. `marrow fuse` and `marrow check` emit a non-fatal warning when a mod declares those hooks for `1.21.1` or `26.1.2`.
 
 **Goal:** Add the **Emberite** ore vein and a rolling **Cinder Flats** biome height curve using `marrow/noise`. Every generator in `marrow/noise` is strictly deterministic and iterative (zero recursion), so the same seed produces the exact same blocks bit-for-bit on Windows, macOS, and Linux.
@@ -22,7 +22,7 @@ description: Generate an Emberite ore vein and biome height curve using Xoroshir
 
 ## 2. Write the height curve and ore check {#code}
 
-Seed `noise.Xoroshiro128pp` from `marrow.Core.rng_seed()` (or a fixed `u64` seed in offline tests) for terrain. Evaluate a flat `DensityGraph` with a caller-owned scratch array for 3D ore pockets, with zero heap allocations per chunk. Do not rely on live `.ChunkGen` dispatch or legacy SDK v1 `marrow.World.emit_ore` in fused SDK v2 mods targeting `1.21.1` or `26.1.2`.
+Seed `noise.Xoroshiro128pp` from `marrow.Core.rng_seed()` (or a fixed `u64` seed in offline tests) for terrain. Evaluate a flat `DensityGraph` with a caller-owned scratch array for 3D ore pockets, with zero heap allocations per chunk. Do not rely on live `.ChunkGen` dispatch or legacy SDK v1 `marrow.World.emit_ore` in fused SDK v3 mods targeting `1.21.1` or `26.1.2`.
 
 ```blood title=ember/worldgen.blood
 namespace ember

@@ -14,7 +14,7 @@ Mixin lets any mod rewrite any Minecraft method at launch. That power comes with
 | @Mixin + @Inject | 45 typed engine hooks (`hooks: [...]`) | Shared contract across all mods; `0.3 ns` skip when unused. |
 | @Inject(..., cancellable = true) | `OUT_CANCEL_EVENT` on vetoable hooks | Supported on `BlockPlace`, `BlockBreak`, and `BlockInteract`. |
 | @Redirect / @ModifyVariable | Typed overrides & runtime config | Use `Gpu.set_fov`, `Gpu.set_camera`, `World.player_set_move`, or `fog.rgba`. |
-| @Accessor / @Invoker | `needs { ... }` + `caps: [...]` | Explicit, audited access through the 11 SDK v2 services (136 opcodes). |
+| @Accessor / @Invoker | `needs { ... }` + `caps: [...]` | Explicit, audited access through the 11 SDK v3 services (153 opcodes). |
 | refmap.json | None | Mods never name an obfuscated or Mojang-mapped JVM class. |
 | Custom Block/Item subclass | `MarrowProxyBlock` / `MarrowProxyItem` | Generated once at boot from your `MCNT` content table. |
 | PackRepository injection | `VirtualPack` (`SECT_ASSET_VFS`) | Serves `assets/<ns>/...` and `data/<ns>/...` straight from `.clot`. |
@@ -34,7 +34,7 @@ Marrow reserves a 64-bit `active_hooks_mask` in the shared 4,096-byte `HostFrame
 | Gameplay & I/O | `.EntityTick`, `.CombatDamage`, `.ItemAction`, `.EffectTick`, `.LootModify`, `.NetC2s`, `.NetS2c`, `.ConfigReload`, `.CommandExec` | `.CombatDamage`, `.ItemAction`, `.NetC2s`, `.NetS2c`, `.ConfigReload`, `.CommandExec` dispatched; `.EntityTick`, `.EffectTick`, `.LootModify` are `SimHost`-only today |
 | Performance | `.VesselTerrainRebuild`, `.VesselTerrainDraw`, `.VesselEntityCull`, `.VesselHudCache`, `.VesselStateDedup` | `.VesselTerrainDraw`, `.VesselHudCache` dispatched; `.VesselTerrainRebuild`, `.VesselEntityCull`, `.VesselStateDedup` are `SimHost`-only on `1.21.1` / `26.1.2` (`.VesselTerrainRebuild` is mapped on `1.7.10`) |
 
-> [!WARNING] SimHost-only hooks on 1.21.1 and 26.1.2
+> [!WARNING] SimHost-only hooks on 26.4.1
 > When a manifest declares a hook that its target host does not dispatch yet, `marrow fuse` and `marrow check` emit a non-fatal warning naming the mod, hook list, and Minecraft version. Offline `SimHost` tests keep working, and new live host-hook wiring is directed to `VLatest` rather than `1.21.1` or `26.1.2`.
 
 ## 2. @Inject and cancellation {#inject-and-cancel}
@@ -125,4 +125,4 @@ When a Mixin throws inside a tick or render loop, the whole JVM crashes and stac
 ## 7. What if the hook you need does not exist yet? {#missing-hook}
 
 > [!WARNING] Add one canonical hook instead of monkey-patching
-> If your mod genuinely needs a Minecraft touchpoint outside the 45 existing hooks, do not bolt on an ad-hoc bytecode patch or third-party Mixin loader. Add **one** canonical hook to unified `host-core` under `host/src/` (`marrow-agent-core.jar`), assign the next free bit (`45..63`) in `packages/core/wire` and `packages/core/manifest`, and expose any payload through the 11-service capability-split SDK v2 (136 opcodes). Every mod gets the same conflict-free contract, and `host/` absorbs future Minecraft update churn once for everyone.
+> If your mod genuinely needs a Minecraft touchpoint outside the 45 existing hooks, do not bolt on an ad-hoc bytecode patch or third-party Mixin loader. Add **one** canonical hook to unified `host-core` under `host/src/` (`marrow-agent-core.jar`), assign the next free bit (`45..63`) in `packages/core/wire` and `packages/core/manifest`, and expose any payload through the 11-service capability-split SDK v3 (153 opcodes). Every mod gets the same conflict-free contract, and `host/` absorbs future Minecraft update churn once for everyone.

@@ -48,7 +48,7 @@ Mod {
     name: "Waystones"
     version: "0.1.0"
     side: .Server
-    mc: ["1.7.10", "1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.WorldRead, .WorldWrite, .Net]
     hooks: [.Init, .Shutdown, .ServerTick, .BlockInteract, .CommandExec, .WorldSave]
     deps: []

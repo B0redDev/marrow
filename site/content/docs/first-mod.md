@@ -1,10 +1,10 @@
 ---
 title: Your first mod
-description: Scaffold an SDK v2 HUD mod with marrow new, test it in memory with SimHost and @budget, fuse and compile it into pack.clot, and inspect every section.
+description: Scaffold an SDK v3 HUD mod with marrow new, test it in memory with SimHost and @budget, fuse and compile it into pack.clot, and inspect every section.
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Scaffold a sharp pixel-native HUD mod, verify its zero-allocation tick path in memory, compile it into `pack.clot` (including out-of-tree via `--sdk` or `MARROW_SDK`), and inspect the packed sections.
 
@@ -16,13 +16,13 @@ A Marrow mod needs four files. Run `marrow new coords --ui` anywhere on disk (ad
 - `coords/`
   - `marrow.blood` Declares id, Minecraft versions, caps, and hooks
   - `package.blood` Lists dependencies (`caps: []`, `unloaded: ["marrow.blood"]`)
-  - `lib.blood` SDK v2 0-arg `needs { marrow.Core, ... }` hooks
+  - `lib.blood` SDK v3 0-arg `needs { marrow.Core, ... }` hooks
   - `tests.blood` In-memory `SimHost` test with `@budget(max_heap_allocs: 0)`
 :::
 
-## 2. Inspect lib.blood (SDK v2 hooks) {#code}
+## 2. Inspect lib.blood (SDK v3 hooks) {#code}
 
-SDK v2 hooks take **zero arguments** and declare only the split services they touch inside `needs { ... }`. The compiler provides those services inside a strict lexical `provide { ... }` sandbox derived from `marrow.blood`. Here `on_client_tick` needs only `marrow.Core`, and `on_hud_2d` draws a crisp `radius_px: 0` HUD plate with `marrow.Ui`.
+SDK v3 hooks take **zero arguments** and declare only the split services they touch inside `needs { ... }`. The compiler provides those services inside a strict lexical `provide { ... }` sandbox derived from `marrow.blood`. Here `on_client_tick` needs only `marrow.Core`, and `on_hud_2d` draws a crisp `radius_px: 0` HUD plate with `marrow.Ui`.
 
 ```blood title=coords/lib.blood
 namespace coords
@@ -63,7 +63,7 @@ Mod {
     name: "coords"
     version: "0.1.0"
     side: .Client
-    mc: ["1.7.10", "1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Hud]
     hooks: [.ClientTick, .Hud2d]
     deps: []
@@ -87,11 +87,11 @@ Package {
 > [!WARNING] Compile-time capability rejection
 > Capabilities are checked before a single byte ships. `marrow test`, `marrow check`, and `marrow build` all verify every subscribed hook's `needs` clause against `marrow.blood` before running tests or generating dispatch code, pointing straight at your hook's file and line with the exact capability to add (and a migration hint if a hook still names a legacy SDK v1 service such as `marrow.Host`). If a call still slips past, the generated `provide` sandbox fails compilation with `rejected service_wiring`. See [Multi-tier packages](multi-tier-packages.md) for how `emit_fused_dispatch_v2` isolates each mod.
 
-### Capability to SDK v2 service {#cap-service-map}
+### Capability to SDK v3 service {#cap-service-map}
 
-Every mod receives `marrow.Core` automatically. Each of the other 10 SDK v2 services requires the matching capability in `marrow.blood` (`.Host` unlocks `marrow.Admin`, `.WorldWrite` unlocks both `marrow.WorldWrite` and `marrow.Save`, and any one of four capabilities unlocks `marrow.Data`):
+Every mod receives `marrow.Core` automatically. Each of the other 10 SDK v3 services requires the matching capability in `marrow.blood` (`.Host` unlocks `marrow.Admin`, `.WorldWrite` unlocks both `marrow.WorldWrite` and `marrow.Save`, and any one of four capabilities unlocks `marrow.Data`):
 
-| SDK v2 service | marrow.blood capability | What it unlocks |
+| SDK v3 service | marrow.blood capability | What it unlocks |
 |---|---|---|
 | `marrow.Core` | Always granted | Tick/dt, version, logging, config reads, event context |
 | `marrow.Input` | `.Input` | Keys (`key_down`, `key_just_pressed`), pointer position, buttons, scroll, typed chars |
@@ -107,7 +107,7 @@ Every mod receives `marrow.Core` automatically. Each of the other 10 SDK v2 serv
 
 ## 3. Test in memory with SimHost {#test}
 
-`marrow.SimHost` implements all 136 opcodes across the 11 capability-split SDK v2 services in memory (`Core`, `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`, `Save`, `Data`, including `PortBus`) with no JVM or window needed. Wrapping the idle tick check in `@budget(max_heap_allocs: 0)` proves it allocates zero heap bytes.
+`marrow.SimHost` implements all 153 opcodes across the 11 capability-split SDK v3 services in memory (`Core`, `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`, `Save`, `Data`, including `PortBus`) with no JVM or window needed. Wrapping the idle tick check in `@budget(max_heap_allocs: 0)` proves it allocates zero heap bytes.
 
 ```blood title=coords/tests.blood
 namespace coords
@@ -144,7 +144,7 @@ Run the unit test, compile and fuse `coords` (or a parent `mods/` folder contain
 ```sh title=Terminal
 export MARROW_SDK=/path/to/marrow
 marrow test coords
-marrow fuse --compile coords -o pack.clot --mc 26.1.2
+marrow fuse --compile coords -o pack.clot --mc 26.4.1
 marrow inspect pack.clot --json
 ```
 

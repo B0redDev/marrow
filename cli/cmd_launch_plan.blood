@@ -1,7 +1,7 @@
 namespace cli
 
 // Subcommand:
-//   marrow launch-plan --version <1.7.10|1.21.1|26.1.2|26.4.1> --game-dir <dir> [--prism-root <dir>] [--audio null|wave] [--out-wav <path>] [--write-options] [--json]
+//   marrow launch-plan --version <26.4.1> --game-dir <dir> [--prism-root <dir>] [--audio null|wave] [--out-wav <path>] [--write-options] [--json]
 
 /// Target Java feature release for modern Marrow standalone launches (Java 25 LTS).
 pub const LAUNCH_PLAN_JAVA_MAJOR: u32 = 25u32
@@ -236,7 +236,7 @@ pub fn parse_launch_plan_args(args: Vec<str>) -> Result<LaunchPlanOptions, str> 
             as_json = true
         } else if a == "--version" {
             if i + 1u64 >= args.len() {
-                return .Err("missing value for --version (expected 1.7.10, 1.21.1, 26.1.2, or 26.4.1)")
+                return .Err("missing value for --version (expected 26.4.1)")
             }
             i += 1u64
             version = args[i].clone()
@@ -273,10 +273,10 @@ pub fn parse_launch_plan_args(args: Vec<str>) -> Result<LaunchPlanOptions, str> 
     }
 
     if version.len() == 0u64 {
-        return .Err("missing required option --version <1.7.10|1.21.1|26.1.2|26.4.1>")
+        return .Err("missing required option --version <26.4.1>")
     }
     if !launcher.is_mc_1_7_10(version) && version != "1.21.1" && version != "26.1.2" && version != "26.4.1" {
-        return .Err("unsupported --version '${version}' (expected 1.7.10, 1.21.1, 26.1.2, or 26.4.1)")
+        return .Err("unsupported --version '${version}' (expected 26.4.1)")
     }
     if game_dir.len() == 0u64 {
         return .Err("missing required option --game-dir <dir>")
@@ -486,8 +486,8 @@ pub fn format_launch_plan_text(report: LaunchPlanReport) -> str {
 }
 
 priv fn lp_print_usage() needs { std.sys.Stdio } {
-    out_line("usage: marrow launch-plan --version <1.7.10|1.21.1|26.1.2|26.4.1> --game-dir <dir> [options]")
-    out_line("  --version <1.7.10|1.21.1|26.1.2|26.4.1>  target vanilla Minecraft version (required)")
+    out_line("usage: marrow launch-plan --version <26.4.1> --game-dir <dir> [options]")
+    out_line("  --version <26.4.1>  target vanilla Minecraft version (required)")
     out_line("  --game-dir <dir>           target Minecraft game directory (required)")
     out_line("  --prism-root <dir>         override default PrismLauncher data root")
     out_line("  --audio <null|wave>        OpenAL Soft routing mode (default: null)")

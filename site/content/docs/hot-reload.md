@@ -10,7 +10,7 @@ Neither Fabric nor NeoForge ships a built-in save-to-reload mod loader workflow:
 Launch Minecraft with `--agent` and a pack that contains your mod, then point `marrow dev` at your mod folder and game folder. It asks the game which slot the mod runs in. If the pack fuses several mods into one library, point it at the folder you fused, because they reload together. Live E2E reload timing benchmarks are pending.
 
 ```sh title=Terminal
-marrow fuse --compile coords --mc 26.1.2 -o pack.clot
+marrow fuse --compile coords --mc 26.4.1 -o pack.clot
 marrow dev coords --game-dir ./run
 ```
 

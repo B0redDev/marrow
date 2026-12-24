@@ -4,7 +4,7 @@ description: Build the Ember Forge using marrow/resource, marrow/craft, and marr
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Build the **Ember Forge**, a block that smelts raw iron into ember ingots using power, and link two blocks into a chunk-safe network. Marrow **never** hardcodes machine names or enums. Compose your own blocks from `marrow/resource`, `marrow/craft`, and `marrow/graph`.
 

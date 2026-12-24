@@ -4,7 +4,7 @@ description: Register a conflict-checked hotkey with marrow/input and a typed .C
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Register two hotkeys (`G` to toggle the Ember HUD, `Shift+G` to ping the nearest kiln) with conflict detection, plus a typed `.Client` and `.Server` config schema backed by `.bcfg` text. Edit a value live and verify the change with `marrow drive` without restarting Minecraft.
 

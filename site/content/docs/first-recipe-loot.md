@@ -4,7 +4,7 @@ description: Add crafting, smelting, and #c:ingots tag recipes with marrow/craft
 ---
 
 > [!IMPORTANT] Status
-> Live on 1.7.10, 1.21.1, 26.1.2.
+> Targets Minecraft 26.4.1 (JDK 25, SDK v3).
 
 **Goal:** Register three recipes (shaped crafting, furnace smelting, and a `#c:ingots` tag recipe) in `craft.RecipeIndex`, plus a weighted `content.LootTable` for `ember:emberite_ore` with Fortune and Silk Touch. Run `1,000` deterministic rolls in `marrow test`, inspect in-game with JEI `R` and `U`, add a bonus drop on save, and compare.
 

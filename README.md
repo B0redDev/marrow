@@ -83,7 +83,7 @@ SDK v3 splits host access across **11** capability-scoped services under `marrow
 
 ## Honest status
 
-Marrow is in **active development**. All `3/3` unmodified vanilla versions (`1.7.10`, `1.21.1`, `26.1.2`) entered a real world live with `17` mods ([Bloodstream](https://github.com/MarrowMC/bloodstream) and `5` ports, which now live in their own repositories, and `11` performance mods that now live in [Vessel](https://github.com/MarrowMC/vessel)) and `7` raw upstream JARs (`0` traps). Here is what works today and what is still pending:
+Marrow is in **active development** and targets the latest stable Minecraft release (**`26.4.1`**, JDK 25, SDK v3, tagged `v0.3.0`). All 8 external `MarrowMC/*` mod repositories target `26.4.1` and SDK v3. The table below also retains historical pre-v3 live proofs from `archive/legacy-multi-version`, where all `3/3` earlier vanilla versions (`1.7.10`, `1.21.1`, `26.1.2`) entered a real world live with `17` mods ([Bloodstream](https://github.com/MarrowMC/bloodstream) and `5` ports, which now live in their own repositories, and `11` performance mods that now live in [Vessel](https://github.com/MarrowMC/vessel)) and `7` raw upstream JARs (`0` traps). Here is what works today and what is still pending:
 
 | Area | Works today | Pending / in progress |
 |---|---|---|
@@ -120,7 +120,7 @@ All figures below come directly from recorded receipts in [`tests/bench/receipts
 
 Marrow packs manifests, `MCPT1` patch tables, hook metadata, compiled mod code, and assets into a single `.clot` image verified with BLAKE3-256 and mapped directly with `mmap`. The unified multi-release Java host (`host/src/`) bridges vanilla Minecraft over a 10-function `marrow_*` C ABI (FFM on Java 25, plus 15 JNI entrypoints on Java 8/21) with zero ASM or Mixin, 45 typed hooks (bits `0..44`), `2,996` JAR-verified `MVMAP` mapping entries (`650` `1.7.10` [`128/188/334`, `70,626 B`] + `1,129` `1.21.1` [`273/223/633`, `139,593 B`] + `1,217` `26.1.2` [`326/241/650`, `203,054 B`], `413,273 B` total, `0` JAR errors, `412b72bb`), and `34` `MCPT1` AOT patch targets (`7,670 B`, `25` client / `11` server active on `1.21.1` and `26.1.2`, `0` on `1.7.10`, `20/20` owner classes verified with `0` `VerifyError`s via JDK 25 `ClassFile.of().verify`, `c4f3765`). Mods declare `caps: []` by default and are quarantined automatically after 3 traps in 60 seconds.
 
-All **67** active Blood packages live in [`workspace.blood`](workspace.blood) under a strict dependency DAG (`Tier 0..7`, `264` edges, `0` cycles, `0` upward deps, `0` strict-wiring violations; `Tier(dep) < Tier(pkg)` across Tiers `0..5` and `7`, with acyclic intra-Tier-6 mod dependencies allowed):
+All **66** active Blood packages live in [`workspace.blood`](workspace.blood) under a strict dependency DAG (`Tier 0..7`, `259` edges, `0` cycles, `0` upward deps, `0` strict-wiring violations; `Tier(dep) < Tier(pkg)` across Tiers `0..5` and `7`, with acyclic intra-Tier-6 mod dependencies allowed):
 
 | Tier | Count | Packages | Responsibility |
 |---:|---:|---|---|
@@ -172,7 +172,7 @@ marrow snapshot --actual tests/e2e/snapshots --golden tests/e2e/snapshots
 marrow diff-png a.png b.png --crop 0,0,128,128
 
 # 5. Create a deterministic arena world, drive --agent, or connect MCP
-marrow arena-init --version 26.1.2 --game-dir ./run
+marrow arena-init --version 26.4.1 --game-dir ./run
 marrow drive state --game-dir ./run
 marrow mcp --game-dir ./run
 

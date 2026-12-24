@@ -1,6 +1,6 @@
 ---
 title: Data components and legacy NBT
-description: Preserve item durability, enchantments, lore, and custom NBT losslessly across 1.7.10, 1.21.1, and 26.1.2 using MCP1 component patches, MCD1 intern deltas, Java Modified UTF-8 in nbt, and meta_id checks in storage.
+description: Preserve item durability, enchantments, lore, and custom NBT losslessly on Minecraft 26.4.1 using MCP1 component patches, MCD1 intern deltas, Java Modified UTF-8 in nbt, and meta_id checks in storage.
 ---
 
 Minecraft `1.7.10` stores item metadata as a numeric `(damage, NBTTagCompound)` pair, while `1.21.1` and `26.1.2` use typed `DataComponentPatch` maps with explicit `!minecraft:...` removals. Marrow bridges both models through one canonical representation in `packages/game/component` (Tier 2, depending on `wire` and `nbt`), keeping hot inventory structs fixed-size and allocation-free.

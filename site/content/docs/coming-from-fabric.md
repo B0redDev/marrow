@@ -1,11 +1,11 @@
 ---
 title: Coming from Fabric
-description: Translate Fabric entrypoints, fabric.mod.json, Registry.register, HUD and tick callbacks, 81,000-droplet Transfer API math, and networking into Marrow's 11-service capability-split SDK v2.
+description: Translate Fabric entrypoints, fabric.mod.json, Registry.register, HUD and tick callbacks, 81,000-droplet Transfer API math, and networking into Marrow's 11-service capability-split SDK v3.
 ---
 
 ← **Coming from hub:** [compare all 16 ecosystems and search concepts](coming-from.md).
 
-If you like Fabric because it stays small and explicit, Marrow will feel familiar right away. Marrow even shares Fabric Transfer API's exact **81,000** fluid units per bucket. Instead of separate Fabric API modules and Loom/Mixin glue, you write against Marrow's 11-service capability-split SDK v2 (`Core`, `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`, `Save`, `Data`) and get built-in live reload without restarting Minecraft.
+If you like Fabric because it stays small and explicit, Marrow will feel familiar right away. Marrow even shares Fabric Transfer API's exact **81,000** fluid units per bucket. Instead of separate Fabric API modules and Loom/Mixin glue, you write against Marrow's 11-service capability-split SDK v3 (`Core`, `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`, `Save`, `Data`) and get built-in live reload without restarting Minecraft.
 
 ## At a glance
 
@@ -20,9 +20,9 @@ If you like Fabric because it stays small and explicit, Marrow will feel familia
 | ServerPlayNetworking | `marrow.Host.send_server` / `recv` | Framed binary channels keyed by `marrow.channel_hash("ns:id")`. |
 | Loom + IDE hotswap | `marrow dev` (fast native reload) | Rebuilds one shadow-copied mod library on save and restores serialized state. |
 
-## 1. The 11-service capability-split SDK v2 {#sdk-v2-services}
+## 1. The 11-service capability-split SDK v3 {#sdk-v2-services}
 
-Instead of hunting across dozens of Fabric API callback interfaces, every runtime capability lives in Marrow's 11-service capability-split SDK v2 (**136 opcodes** total) imported from `marrow`. Declare only the services a function calls inside `needs { ... }` so read-only queries never gain write or admin access (legacy `Host`, `Ui`, `World`, `Data`, and `Gpu` aliases remain in `marrow` for older examples; new mods should use these 11 split services):
+Instead of hunting across dozens of Fabric API callback interfaces, every runtime capability lives in Marrow's 11-service capability-split SDK v3 (**153 opcodes** total) imported from `marrow`. Declare only the services a function calls inside `needs { ... }` so read-only queries never gain write or admin access (legacy `Host`, `Ui`, `World`, `Data`, and `Gpu` aliases remain in `marrow` for older examples; new mods should use these 11 split services):
 
 - `marrow.Core` (17 ops): timing, Minecraft version, host capabilities, logging, mod metadata, RNG seed, `cfg_get_str`, `state_handle_get`/`set`, and `event_context`.
 - `marrow.Input` (8 ops): keyboard, pointer, scroll, typed characters, and active modifier key queries.
@@ -63,7 +63,7 @@ Mod {
     name: "Compass HUD"
     version: "0.1.0"
     side: .Client
-    mc: ["1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Hud, .Input, .Render]
     hooks: [.Init, .ClientTick, .Hud2d]
     deps: []
