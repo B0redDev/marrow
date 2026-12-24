@@ -1258,6 +1258,18 @@ test "partial recipe transfer fills as many slots as possible and marks the rest
     cst_assert_slots_from(short, 0u64, [named, two_named, two_named, none, cst_n(CST_WOOD_OAK, 4i32)])
 }
 
+test "a refused recipe transfer names only what no arrangement could supply" {
+    let none: SlotStack = SlotStack.empty()
+    let s: ContainerSession = cst_wood_session([none, none, none], [cst_n(CST_WOOD_OAK, 1i32), cst_n(CST_WOOD_BIRCH, 1i32)])
+    let before: Vec<SlotStack> = cst_snapshot_slots(s)
+    // Birch in slot 0 and oak in slot 1 leave only the coal missing.
+    let required: [(u64, i32, bool); 3] = [(CST_TAG_OB, 1i32, true), (CST_TAG_O, 1i32, true), (CST_ITEM_COAL, 1i32, false)]
+    let r: TransferResultExt = cst_transfer(mut s, required, .CraftOne, false)
+    assert r.status == .MissingIngredients && !r.changed
+    assert r.missing_count == 1u8 && r.missing_mask == 4u64 && r.missing_index == 2i32
+    cst_assert_slots_eq(s, before.view_of())
+}
+
 test "a nine slot craft that needs deep search is found even when partial transfer is allowed" {
     let none: SlotStack = SlotStack.empty()
     let a: u64 = 0x8301u64
@@ -1396,11 +1408,8 @@ test "recipe transfer matches an exhaustive search and conserves every item" {
         } else {
             assert r.status == (if allow_partial { .PartialGhost } else { .MissingIngredients })
             statuses[if allow_partial { 2u64 } else { 3u64 }] += 1u32
-            if allow_partial {
-                assert r.missing_count.to_u64() == fewest
-            } else {
-                // A refused transfer reports what a first pass could not place, which may be more than `fewest`.
-                assert r.missing_count.to_u64() >= fewest
+            assert r.missing_count.to_u64() == fewest
+            if !allow_partial {
                 cst_assert_slots_eq(s, before.view_of())
             }
         }
@@ -1461,6 +1470,33 @@ test "craft stack stops at 64 batches while craft all fills the item's own stack
         assert r.status == .Ok && r.craft_count == want
         assert ContainerSession.get_slot(s, 0u16).count.to_u32() == want
     }
+}
+
+test "a slot limit caps what a transfer places and never becomes the item's own stack size" {
+    let pearl_max: [(u64, i32); 1] = [(CST_ITEM_PEARL, 16i32)]
+    let required: [(u64, i32, bool); 1] = [(CST_ITEM_PEARL, 1i32, false)]
+    let no_ghosts: [u16; 0] = []
+    let pearls16: SlotStack = SlotStack.new(CST_ITEM_PEARL, 16i32, 16i32, 0u32)
+    let s: ContainerSession = cst_grid_session([SlotStack.empty()], [pearls16])
+    s.defs[0u64].max_stack_override = 4i32
+    ContainerSession.add_rule(mut s, CST_GRP_INPUT, CST_GRP_MAIN, 0u8, false)
+    let r: TransferResultExt = apply_jei_recipe_transfer_ext(
+        mut s, 0u32, required, [0u16], no_ghosts, pearl_max, TransferOptions.default(.CraftAll, true),
+    )
+    assert r.status == .Ok && r.craft_count == 4u32
+    // Shift clicking the four pearls back rejoins the stack they came from.
+    assert apply_click(mut s, 1u32, 0i32, .QuickMove, 0i32, false, true).status == .Applied
+    cst_assert_slots_from(s, 0u64, [SlotStack.empty(), pearls16])
+
+    // A ghost template in a limited slot: a creative clone of it is a full stack of the item.
+    let g: ContainerSession = cst_pattern_session()
+    g.defs[0u64].max_stack_override = 4i32
+    let rg: TransferResultExt = apply_jei_recipe_transfer_ext(
+        mut g, 0u32, required, [0u16], no_ghosts, pearl_max, TransferOptions.default(.FillGhostPattern, true),
+    )
+    assert rg.status == .Ok
+    assert apply_click(mut g, 1u32, 0i32, .CloneCreative, 0i32, true, true).status == .Applied
+    assert g.carried == pearls16
 }
 
 test "recipe transfer prefers plain items from the main inventory and returns leftovers there" {
