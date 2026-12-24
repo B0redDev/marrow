@@ -72,6 +72,7 @@ public final class VirtualPackV2Test {
             testMc26BlockBaseSynthesis();
             testUnloadedServerDataReasonsAndReport();
             testMc264AdvancementNormalizationAndDeferral();
+            testMc264CookingTimeDefaults();
             testMc264BlockstateAdaptation();
             testMc264EmptyAnimationFrames();
 
@@ -6402,6 +6403,41 @@ public final class VirtualPackV2Test {
             mcnt[rec + 31] = (byte) ((bits >>> 8) & 0xFF);
         }
         return mcnt;
+    }
+
+    private static void testMc264CookingTimeDefaults() {
+        String head = "{\"type\":\"minecraft:";
+        String body = "\",\"ingredient\":\"minecraft:stone\",\"result\":{\"id\":\"minecraft:glass\"}";
+        String timed = head + "smelting" + body + ",\"cookingtime\":40}";
+        String crafting = "{\"type\":\"minecraft:crafting_shapeless\",\"ingredients\":[\"minecraft:stone\"],\"result\":{\"id\":\"minecraft:glass\"}}";
+        VfsSection vfs = buildVfs(
+            entry("data/demo/recipe/smelting.json", head + "smelting" + body + "}"),
+            entry("data/demo/recipe/blasting.json", head + "blasting" + body + "}"),
+            entry("data/demo/recipe/smoking.json", head + "smoking" + body + "}"),
+            entry("data/demo/recipe/campfire.json", head + "campfire_cooking" + body + "}"),
+            entry("data/demo/recipe/timed.json", timed),
+            entry("data/demo/recipe/crafting.json", crafting)
+        );
+        byte[] clot = buildClotImageWithMcnt(vfs.vfs, vfs.count, vfs.arena, buildMinimalMcnt("demo:item"));
+
+        VirtualPackV2 vp264 = new VirtualPackV2(HostAbi.MC_26_4_1);
+        vp264.mountClotImage(0, clot, true);
+        checkStr(head + "smelting" + body + ",\"cookingtime\":200}",
+            vp264.getResource(true, "demo", "recipe/smelting.json"), "26.4.1 smelting defaults to 200 ticks");
+        checkStr(head + "blasting" + body + ",\"cookingtime\":100}",
+            vp264.getResource(true, "demo", "recipe/blasting.json"), "26.4.1 blasting defaults to 100 ticks");
+        checkStr(head + "smoking" + body + ",\"cookingtime\":100}",
+            vp264.getResource(true, "demo", "recipe/smoking.json"), "26.4.1 smoking defaults to 100 ticks");
+        checkStr(head + "campfire_cooking" + body + ",\"cookingtime\":100}",
+            vp264.getResource(true, "demo", "recipe/campfire.json"), "26.4.1 campfire defaults to 100 ticks");
+        checkStr(timed, vp264.getResource(true, "demo", "recipe/timed.json"), "26.4.1 explicit cookingtime kept");
+        checkStr(crafting, vp264.getResource(true, "demo", "recipe/crafting.json"), "26.4.1 crafting recipe untouched");
+        checkStr(head + "smelting" + body + "}", vp264.getRaw("data/demo/recipe/smelting.json"), "getRaw keeps the original recipe");
+        checkEq(0, vp264.deferredServerDataCount(), "26.4.1 keeps every recipe");
+
+        VirtualPackV2 vp26 = new VirtualPackV2(HostAbi.MC_26_1_2);
+        vp26.mountClotImage(0, clot, true);
+        checkStr(head + "smelting" + body + "}", vp26.getResource(true, "demo", "recipe/smelting.json"), "26.1.2 recipe untouched");
     }
 
     private static void testMc264AdvancementNormalizationAndDeferral() {

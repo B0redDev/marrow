@@ -1945,11 +1945,17 @@ public final class VirtualPackV2 {
                                 keptRecipeIds.add(recId);
                             }
                         }
-                        if (outAdvRewritten != null && outAdvRewritten[0] != null) {
+                        byte[] rewritten = null;
+                        if (outAdvRewritten != null) {
+                            rewritten = outAdvRewritten[0];
+                        } else if (kind == SD_KIND_RECIPE && mcVersion >= HostAbi.MC_26_4_1) {
+                            rewritten = addCookingTimeFor264(payload);
+                        }
+                        if (rewritten != null) {
                             if (synthesizedServerData == null) {
                                 synthesizedServerData = new HashMap<String, byte[]>();
                             }
-                            synthesizedServerData.put(fullKey, outAdvRewritten[0]);
+                            synthesizedServerData.put(fullKey, rewritten);
                         }
                         if (outAdvRecipes != null && !outAdvRecipes.isEmpty()) {
                             String advId = extractAdvancementId(ns, rel);
@@ -5742,6 +5748,27 @@ public final class VirtualPackV2 {
             this.id = id;
             this.recipeIds = recipeIds;
         }
+    }
+
+    /** Fills in the 1.21 default {@code cookingtime}, which 26.4+ requires. Returns {@code null} if unchanged. */
+    private static byte[] addCookingTimeFor264(byte[] raw) {
+        if (raw == null || containsAscii(raw, "\"cookingtime\"")) {
+            return null;
+        }
+        JsonObj root = parseJsonObj(raw);
+        String type = root != null ? normalizeResourceId(root.getString("type")) : null;
+        String defaultTicks;
+        if ("minecraft:smelting".equals(type)) {
+            defaultTicks = "200";
+        } else if ("minecraft:blasting".equals(type)
+            || "minecraft:smoking".equals(type)
+            || "minecraft:campfire_cooking".equals(type)) {
+            defaultTicks = "100";
+        } else {
+            return null;
+        }
+        root.put("cookingtime", new JsonNum(defaultTicks));
+        return serializeJson(root);
     }
 
     /**
