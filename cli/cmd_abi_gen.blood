@@ -98,13 +98,14 @@ priv fn abi_apply_target(
 }
 
 priv fn print_abi_gen_usage() needs { std.sys.Stdio } {
-    out_line("usage: marrow abi-gen [--out-blood <path>] [--out-java <path>] [--out-manifest <path>] [--check] [--json]")
+    out_line("usage: marrow abi-gen [--out-blood <path>] [--out-java <path>] [--out-manifest <path>] [--out-sdk-opcodes <path>] [--check] [--json]")
 }
 
 priv fn cmd_abi_gen(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs } {
     let out_blood: str = ""
     let out_java: str = ""
     let out_manifest: str = ""
+    let out_sdk_opcodes: str = ""
     let check_only: bool = false
     let as_json: bool = false
 
@@ -123,6 +124,9 @@ priv fn cmd_abi_gen(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs } {
         } else if a == "--out-manifest" && i + 1u64 < args.len() {
             i += 1u64
             out_manifest = args[i].clone()
+        } else if a == "--out-sdk-opcodes" && i + 1u64 < args.len() {
+            i += 1u64
+            out_sdk_opcodes = args[i].clone()
         } else if a == "--check" {
             check_only = true
         } else if a == "--json" {
@@ -138,6 +142,7 @@ priv fn cmd_abi_gen(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs } {
     if (out_blood.len() > 0u64 && !is_safe_cli_file_path(out_blood))
         || (out_java.len() > 0u64 && !is_safe_cli_file_path(out_java))
         || (out_manifest.len() > 0u64 && !is_safe_cli_file_path(out_manifest))
+        || (out_sdk_opcodes.len() > 0u64 && !is_safe_cli_file_path(out_sdk_opcodes))
     {
         err_line("error: unsafe output path passed to abi-gen")
         return 2u8
@@ -152,13 +157,20 @@ priv fn cmd_abi_gen(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs } {
     }
 
     let hash_hex: str = wire.format_abi_hash_hex(gen.schema_hash)
-    let has_any_out: bool = out_blood.len() > 0u64 || out_java.len() > 0u64 || out_manifest.len() > 0u64
+    let sdk_schema: wire.SdkSchema = wire.canonical_sdk_schema()
+    if wire.validate_sdk_schema(sdk_schema) is .Err(sdk_err) {
+        err_line("error: canonical SDK schema validation failed: ${sdk_err}")
+        return 1u8
+    }
+    let sdk_opcodes_src: str = wire.emit_sdk_opcodes(sdk_schema)
+    let has_any_out: bool = out_blood.len() > 0u64 || out_java.len() > 0u64 || out_manifest.len() > 0u64 || out_sdk_opcodes.len() > 0u64
     let drifted: bool = false
     let failed: bool = false
 
     abi_apply_target("blood", out_blood, gen.blood_src, check_only, as_json, mut drifted, mut failed)
     abi_apply_target("java", out_java, gen.java_src, check_only, as_json, mut drifted, mut failed)
     abi_apply_target("manifest", out_manifest, gen.manifest_src, check_only, as_json, mut drifted, mut failed)
+    abi_apply_target("sdk-opcodes", out_sdk_opcodes, sdk_opcodes_src, check_only, as_json, mut drifted, mut failed)
 
     let ok: bool = !drifted && !failed
     if as_json {
