@@ -862,7 +862,7 @@ public final class VirtualPackV2 {
         byte[] mcnt = readMcntFromBytes(clotBytes, total);
         Set<String> contentItems = extractContentItemIds(mcnt);
         Set<String> contentBlocks = extractContentBlockIds(mcnt);
-        ProxyEntityFactory.EnchantmentDef[] contentEnchantments =
+        McntDefs.EnchantmentDef[] contentEnchantments =
             isModernMcVersion(mcVersion) ? extractContentEnchantments(mcnt) : null;
         if (vfsSpan == null) {
             installSlot(slot, new ByteArraySlot(EMPTY_BYTES, EMPTY_BYTES, 0, contentItems, contentBlocks, contentEnchantments));
@@ -916,7 +916,7 @@ public final class VirtualPackV2 {
             byte[] mcnt = readMcntFromFile(raf, hdr, total);
             Set<String> contentItems = extractContentItemIds(mcnt);
             Set<String> contentBlocks = extractContentBlockIds(mcnt);
-            ProxyEntityFactory.EnchantmentDef[] contentEnchantments =
+            McntDefs.EnchantmentDef[] contentEnchantments =
                 isModernMcVersion(mcVersion) ? extractContentEnchantments(mcnt) : null;
             if (vfsSpan == null) {
                 installSlot(slot, new ByteArraySlot(EMPTY_BYTES, EMPTY_BYTES, 0, contentItems, contentBlocks, contentEnchantments));
@@ -1712,15 +1712,15 @@ public final class VirtualPackV2 {
 
             Map<String, byte[]> synthesizedServerData = null;
             if (allowCustomEnchantments) {
-                List<ProxyEntityFactory.EnchantmentDef> synthesizedDefs = null;
+                List<McntDefs.EnchantmentDef> synthesizedDefs = null;
                 for (int si = 0; si < MAX_SLOTS; si++) {
                     Slot s = snap[si];
                     if (s == null || s.contentEnchantments == null) {
                         continue;
                     }
-                    ProxyEntityFactory.EnchantmentDef[] defs = s.contentEnchantments;
+                    McntDefs.EnchantmentDef[] defs = s.contentEnchantments;
                     for (int i = 0; i < defs.length; i++) {
-                        ProxyEntityFactory.EnchantmentDef def = defs[i];
+                        McntDefs.EnchantmentDef def = defs[i];
                         if (def == null) {
                             continue;
                         }
@@ -1755,7 +1755,7 @@ public final class VirtualPackV2 {
                         }
                         byte[] jsonBytes;
                         try {
-                            jsonBytes = utf8(ProxyEntityFactory.synthesizeEnchantmentJson(def, mcVersion, id));
+                            jsonBytes = utf8(McntDefs.synthesizeEnchantmentJson(def, mcVersion, id));
                         } catch (IllegalArgumentException e) {
                             skipped++;
                             continue;
@@ -1764,7 +1764,7 @@ public final class VirtualPackV2 {
                             synthesizedServerData = new HashMap<String, byte[]>();
                         }
                         if (synthesizedDefs == null) {
-                            synthesizedDefs = new ArrayList<ProxyEntityFactory.EnchantmentDef>();
+                            synthesizedDefs = new ArrayList<McntDefs.EnchantmentDef>();
                         }
                         synthesizedServerData.put(fullKey, jsonBytes);
                         synthesizedDefs.add(def);
@@ -1772,7 +1772,7 @@ public final class VirtualPackV2 {
                     }
                 }
                 if (synthesizedDefs != null && synthesizedServerData != null) {
-                    Map<String, String> tags = ProxyEntityFactory.synthesizeSupportedItemsTags(synthesizedDefs, mcVersion);
+                    Map<String, String> tags = McntDefs.synthesizeSupportedItemsTags(synthesizedDefs, mcVersion);
                     for (Map.Entry<String, String> tagEntry : tags.entrySet()) {
                         String tagKey = tagEntry.getKey();
                         String tagJson = tagEntry.getValue();
@@ -2450,7 +2450,7 @@ public final class VirtualPackV2 {
             return false;
         }
         try {
-            return (PFX_DATA + namespace + "/" + rel).equals(ProxyEntityFactory.enchantmentResourcePath(id));
+            return (PFX_DATA + namespace + "/" + rel).equals(McntDefs.enchantmentResourcePath(id));
         } catch (IllegalArgumentException e) {
             return false;
         }
@@ -2528,23 +2528,23 @@ public final class VirtualPackV2 {
         return readFullyAt(raf, span.offset, (int) span.byteLen);
     }
 
-    private static ProxyEntityFactory.EnchantmentDef[] extractContentEnchantments(byte[] mcnt) {
-        if (mcnt == null || mcnt.length < ProxyEntityFactory.MCNT_HEADER_AND_DIR_BYTES) {
+    private static McntDefs.EnchantmentDef[] extractContentEnchantments(byte[] mcnt) {
+        if (mcnt == null || mcnt.length < McntDefs.MCNT_HEADER_AND_DIR_BYTES) {
             return null;
         }
-        if (Xxh64.le32(mcnt, 0) != ProxyEntityFactory.MCNT_MAGIC) {
+        if (Xxh64.le32(mcnt, 0) != McntDefs.MCNT_MAGIC) {
             return null;
         }
-        int dirBase = ProxyEntityFactory.MCNT_HEADER_BYTES
-            + ProxyEntityFactory.TBL_ENCHANTMENT * ProxyEntityFactory.MCNT_DIR_ENTRY_BYTES;
+        int dirBase = McntDefs.MCNT_HEADER_BYTES
+            + McntDefs.TBL_ENCHANTMENT * McntDefs.MCNT_DIR_ENTRY_BYTES;
         if (Xxh64.le32(mcnt, dirBase) == 0
             && Xxh64.le32(mcnt, dirBase + 4) == 0
             && Xxh64.le32(mcnt, dirBase + 8) == 0) {
             return null;
         }
-        ProxyEntityFactory.EnchantmentDef[] defs;
+        McntDefs.EnchantmentDef[] defs;
         try {
-            defs = ProxyEntityFactory.parseEnchantments(mcnt);
+            defs = McntDefs.parseEnchantments(mcnt);
         } catch (IllegalArgumentException e) {
             PrintStream out = System.out;
             if (out != null) {
@@ -2613,21 +2613,21 @@ public final class VirtualPackV2 {
             return Collections.emptySet();
         }
         int dirBase = ItemDef88.MCNT_HEADER_BYTES
-            + ProxyBlockFactory.TBL_BLOCK * ItemDef88.MCNT_DIR_ENTRY_BYTES;
+            + McntDefs.TBL_BLOCK * ItemDef88.MCNT_DIR_ENTRY_BYTES;
         long blkOff = Integer.toUnsignedLong(Xxh64.le32(mcnt, dirBase));
         long blkCnt = Integer.toUnsignedLong(Xxh64.le32(mcnt, dirBase + 4));
         int stride = Xxh64.le32(mcnt, dirBase + 8);
         if (blkCnt == 0L) {
-            if (stride != 0 && stride != ProxyBlockFactory.STRIDE_BLOCK) {
+            if (stride != 0 && stride != McntDefs.STRIDE_BLOCK) {
                 warnMalformedMcntBlockTable("bad TBL_BLOCK stride " + stride);
             }
             return Collections.emptySet();
         }
-        if (stride != ProxyBlockFactory.STRIDE_BLOCK || blkCnt > MAX_MCNT_BLOCKS) {
+        if (stride != McntDefs.STRIDE_BLOCK || blkCnt > MAX_MCNT_BLOCKS) {
             warnMalformedMcntBlockTable("bad TBL_BLOCK stride/count " + stride + "/" + blkCnt);
             return Collections.emptySet();
         }
-        long byteLen = blkCnt * ProxyBlockFactory.STRIDE_BLOCK;
+        long byteLen = blkCnt * McntDefs.STRIDE_BLOCK;
         if (blkOff < ItemDef88.MCNT_HEADER_AND_DIR_BYTES || blkOff > total || byteLen > total - blkOff) {
             warnMalformedMcntBlockTable("TBL_BLOCK out of bounds");
             return Collections.emptySet();
@@ -2640,7 +2640,7 @@ public final class VirtualPackV2 {
             .onUnmappableCharacter(CodingErrorAction.REPORT);
         HashSet<String> ids = new HashSet<String>(Math.max(16, count * 2));
         for (int i = 0; i < count; i++) {
-            int at = base + i * ProxyBlockFactory.STRIDE_BLOCK;
+            int at = base + i * McntDefs.STRIDE_BLOCK;
             long nameOff = Integer.toUnsignedLong(Xxh64.le32(mcnt, at + 8));
             long nameLen = Integer.toUnsignedLong(Xxh64.le32(mcnt, at + 12));
             if (nameLen == 0L || nameOff > poolLen || nameLen > poolLen - nameOff) {
@@ -9987,13 +9987,13 @@ public final class VirtualPackV2 {
         final long dataLenBase;
         final Set<String> contentItemIds;
         final Set<String> contentBlockIds;
-        final ProxyEntityFactory.EnchantmentDef[] contentEnchantments;
+        final McntDefs.EnchantmentDef[] contentEnchantments;
 
         Slot(
             int count,
             Set<String> contentItemIds,
             Set<String> contentBlockIds,
-            ProxyEntityFactory.EnchantmentDef[] contentEnchantments
+            McntDefs.EnchantmentDef[] contentEnchantments
         ) {
             this.count = count;
             long n = count;
@@ -10109,7 +10109,7 @@ public final class VirtualPackV2 {
             int count,
             Set<String> contentItemIds,
             Set<String> contentBlockIds,
-            ProxyEntityFactory.EnchantmentDef[] contentEnchantments
+            McntDefs.EnchantmentDef[] contentEnchantments
         ) {
             super(count, contentItemIds, contentBlockIds, contentEnchantments);
             this.vfs = vfs;

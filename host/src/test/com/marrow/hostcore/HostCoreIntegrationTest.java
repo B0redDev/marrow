@@ -734,72 +734,6 @@ public final class HostCoreIntegrationTest {
             Collections.<Object, Object>singletonMap("vanilla:pig", "pig_attrs");
     }
 
-    private static byte[] buildEmptyRcClass(String internalName, boolean withStaticEpochField) {
-        ProxyBlockFactory.ClassWriter8 cw = new ProxyBlockFactory.ClassWriter8(
-            internalName, "java/lang/Object", null, 0x0021
-        );
-        if (withStaticEpochField) {
-            cw.addField(0x0009, "marrow$rendererEpoch", "I");
-        }
-        new ProxyBlockFactory.CodeBuilder8(cw, 0x0001, "<init>", "()V")
-            .aload(0)
-            .invokespecial("java/lang/Object", "<init>", "()V")
-            .vreturn()
-            .finish();
-        return cw.toByteArray();
-    }
-
-    private static byte[] buildRcDispatcherClass(
-        String internalName, String argInternal, String typeInternal, String retInternal
-    ) throws IOException {
-        ProxyBlockFactory.ClassWriter8 cw = new ProxyBlockFactory.ClassWriter8(
-            internalName, "java/lang/Object", null, 0x0021
-        );
-        cw.addField(0x0002, "renderers", "Ljava/util/Map;");
-        int mf = cw.cpMemberRef(9, internalName, "renderers", "Ljava/util/Map;");
-        int getTypeMr = cw.cpMemberRef(10, argInternal, "getType", "()L" + typeInternal + ";");
-        int mapGetImr = cw.cpMemberRef(11, "java/util/Map", "get", "(Ljava/lang/Object;)Ljava/lang/Object;");
-        int retCls = cw.cpClass(retInternal);
-        int nameIdx = cw.cpUtf8("getRenderer");
-        int descIdx = cw.cpUtf8("(L" + argInternal + ";)L" + retInternal + ";");
-        int codeAttrIdx = cw.cpUtf8("Code");
-        new ProxyBlockFactory.CodeBuilder8(cw, 0x0001, "<init>", "(Ljava/util/Map;)V")
-            .aload(0)
-            .invokespecial("java/lang/Object", "<init>", "()V")
-            .aload(0)
-            .aload(1)
-            .putfield(internalName, "renderers", "Ljava/util/Map;")
-            .vreturn()
-            .finish();
-        // aload_0; getfield mf; aload_1; invokevirtual getType; invokeinterface Map.get 2 0; checkcast ret; areturn
-        byte[] code = new byte[] {
-            0x2A,
-            (byte) 0xB4, (byte) (mf >>> 8), (byte) mf,
-            0x2B,
-            (byte) 0xB6, (byte) (getTypeMr >>> 8), (byte) getTypeMr,
-            (byte) 0xB9, (byte) (mapGetImr >>> 8), (byte) mapGetImr, 2, 0,
-            (byte) 0xC0, (byte) (retCls >>> 8), (byte) retCls,
-            (byte) 0xB0
-        };
-        ByteArrayOutputStream rec = new ByteArrayOutputStream();
-        DataOutputStream d = new DataOutputStream(rec);
-        d.writeShort(0x0001);
-        d.writeShort(nameIdx);
-        d.writeShort(descIdx);
-        d.writeShort(1);
-        d.writeShort(codeAttrIdx);
-        d.writeInt(12 + code.length);
-        d.writeShort(2);
-        d.writeShort(2);
-        d.writeInt(code.length);
-        d.write(code);
-        d.writeShort(0);
-        d.writeShort(0);
-        d.flush();
-        cw.finishMethod(rec.toByteArray());
-        return cw.toByteArray();
-    }
-
     private static byte[] readOwnClassBytes(Class<?> cls) throws IOException {
         String resource = cls.getName().replace('.', '/') + ".class";
         InputStream in = cls.getClassLoader().getResourceAsStream(resource);
@@ -1489,7 +1423,7 @@ public final class HostCoreIntegrationTest {
             HostAbi.MC_26_1_2, SymbolTable.identity(HostAbi.MC_26_1_2), null, dNull), "null items returns 0");
 
         // 2. Modern (1.21.1-style obfuscated) tab insertion with structural CREATIVE_MODE_TAB & SessionSearchTrees discovery.
-        ProxyItemFactory.resetRuntimeStateForTest();
+        McntDefs.clearItemDefs();
         try {
             final FakeCreativeModern.FakeItem vanilla = new FakeCreativeModern.FakeItem("minecraft:chest", 0);
             final FakeCreativeModern.FakeBlockItem conduit = new FakeCreativeModern.FakeBlockItem("enderio:item_conduit", 101);
@@ -1498,11 +1432,11 @@ public final class HostCoreIntegrationTest {
             final FakeCreativeModern.FakeItem sword = new FakeCreativeModern.FakeItem("mekanism:meka_tool", 104);
             final FakeCreativeModern.FakeBlockItem importer = new FakeCreativeModern.FakeBlockItem("refinedstorage:importer", 105);
 
-            ProxyItemFactory.registerItemDef(new ItemDef88(
+            McntDefs.registerItemDef(new ItemDef88(
                 103, "laserio:laser_wrench", Xxh64.hash("laserio:laser_wrench"), 0, 0,
                 1, 0, 0, ItemDef88.RARITY_COMMON, ItemDef88.ITEM_TOOL,
                 0, ItemDef88.ARMOR_NONE, 1f, 1f, 1f, 0f, 0f, 0f, 0, 0, 0f, 0, 0L, 0, 0, 0, 0));
-            ProxyItemFactory.registerItemDef(new ItemDef88(
+            McntDefs.registerItemDef(new ItemDef88(
                 104, "mekanism:meka_tool", Xxh64.hash("mekanism:meka_tool"), 0, 0,
                 1, 0, 0, ItemDef88.RARITY_RARE, ItemDef88.ITEM_WEAPON,
                 0, ItemDef88.ARMOR_NONE, 10f, 1f, 1f, 0f, 0f, 0f, 0, 0, 0f, 0, 0L, 0, 0, 0, 0));
@@ -1679,7 +1613,7 @@ public final class HostCoreIntegrationTest {
             FakeCreativeModern.FakeTabs.CACHED = null;
             FakeCreativeModern.FakeTabs.SEARCH = null;
             FakeCreativeModern.FakeMinecraft.INSTANCE = null;
-            ProxyItemFactory.resetRuntimeStateForTest();
+            McntDefs.clearItemDefs();
         }
     }
 

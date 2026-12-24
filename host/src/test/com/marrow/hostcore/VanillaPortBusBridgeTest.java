@@ -887,9 +887,6 @@ public final class VanillaPortBusBridgeTest {
         eq(0, proxyTile.changedCalls, "ProxyTile never mutated");
         check(bridge.pollEndpoint(0, 1, 2, 3, VanillaPortBusBridge.FACE_UP, proxyTile) == null, "pollEndpoint ignores ProxyTile");
 
-        // Dynamic com.marrow.generated.ProxyBlock_* defined via ProxyBlockFactory.generate + defineClass
-        byte[] genBytes = ProxyBlockFactory.generatePassiveTile17(SymbolTable.identity(HostAbi.MC_26_1_2));
-        check(genBytes != null && genBytes.length > 0, "generated proxy tile bytecode sanity");
     }
 
     // -------------------------------------------------------------------------

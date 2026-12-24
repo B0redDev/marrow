@@ -2151,10 +2151,6 @@ public final class HostCoreLifecycleStressTest {
         check(MarrowBridge.bridge26 == null, "failed Boot.install cleared MarrowBridge.bridge26");
         check(MarrowBridge.hooks17 == null, "failed Boot.install cleared MarrowBridge.hooks17");
         check(MarrowBridge.errorSink == null, "failed Boot.install cleared MarrowBridge.errorSink");
-        check(readStaticField(ProxyBlockFactory.class, "posResolver") == null,
-                "failed Boot.install cleared ProxyBlockFactory.posResolver");
-        check(readStaticField(ProxyBlockFactory.class, "stackCodec") == null,
-                "failed Boot.install cleared ProxyBlockFactory.stackCodec");
 
         // 2b. Boot.install cleans up partial adapter installs when player inventory allocation throws
         // on both 1.21.1 and 26.1.2, without clearing unrelated callbacks when install fails earlier.
@@ -2215,53 +2211,6 @@ public final class HostCoreLifecycleStressTest {
             check(MarrowBridge.bridge26 == null, "Boot.install(" + ver + ") cleared MarrowBridge.bridge26");
             check(MarrowBridge.hooks17 == null, "Boot.install(" + ver + ") cleared MarrowBridge.hooks17");
             check(MarrowBridge.errorSink == null, "Boot.install(" + ver + ") cleared MarrowBridge.errorSink");
-            check(readStaticField(ProxyBlockFactory.class, "posResolver") == null,
-                    "Boot.install(" + ver + ") cleared ProxyBlockFactory.posResolver on partial install");
-            check(readStaticField(ProxyBlockFactory.class, "stackCodec") == null,
-                    "Boot.install(" + ver + ") cleared ProxyBlockFactory.stackCodec on partial install");
-        }
-
-        // 2c. Pre-existing unrelated ProxyBlockFactory callbacks remain intact if Boot.install fails before install().
-        final ProxyBlockFactory.PosResolver sentinelPos = new ProxyBlockFactory.PosResolver() {
-            @Override
-            public int[] resolve(Object level, Object posOrTile, int versionTag) {
-                return null;
-            }
-        };
-        final ProxyBlockFactory.StackCodec sentinelCodec = new ProxyBlockFactory.StackCodec() {
-            @Override public Object emptyStack(int versionTag) { return null; }
-            @Override public Object toStack(PortMirrorContainer.Slot slot, int versionTag) { return null; }
-            @Override public long[] fromStack(Object stack, int versionTag) { return null; }
-        };
-        ProxyBlockFactory.setPosResolver(sentinelPos);
-        ProxyBlockFactory.setStackCodec(sentinelCodec);
-        try {
-            Instrumentation throwFirstInst = (Instrumentation) Proxy.newProxyInstance(
-                    HostCoreLifecycleStressTest.class.getClassLoader(),
-                    new Class<?>[] { Instrumentation.class },
-                    new InvocationHandler() {
-                        @Override
-                        public Object invoke(Object proxy, Method method, Object[] args) {
-                            if ("addTransformer".equals(method.getName())) {
-                                throw new IllegalStateException("injected first addTransformer failure");
-                            }
-                            return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
-                        }
-                    });
-            boolean earlyThrew = false;
-            try {
-                HostCoreAgent.Boot.install(throwFirstInst, "mc=1.21.1,headless=true", null, failGameDir);
-            } catch (IllegalStateException expected) {
-                earlyThrew = true;
-            }
-            check(earlyThrew, "early addTransformer failure propagated");
-            check(readStaticField(ProxyBlockFactory.class, "posResolver") == sentinelPos,
-                    "early failure preserved unrelated ProxyBlockFactory.posResolver");
-            check(readStaticField(ProxyBlockFactory.class, "stackCodec") == sentinelCodec,
-                    "early failure preserved unrelated ProxyBlockFactory.stackCodec");
-        } finally {
-            ProxyBlockFactory.setPosResolver(null);
-            ProxyBlockFactory.setStackCodec(null);
         }
 
         // 3. DualSpscRing and ChunkIngestBridge reject non-8-byte-aligned non-zero base addresses.

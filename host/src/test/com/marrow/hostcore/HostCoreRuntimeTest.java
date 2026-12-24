@@ -48,7 +48,6 @@ public final class HostCoreRuntimeTest {
     public static void main(String[] args) throws Exception {
         Path tmp = Files.createTempDirectory("marrow-hc-rt-test-");
         try {
-            testN2CumulativeBaseDefIndex(tmp);
             testFontsMissingGate17AndStaleClear(tmp);
             testPublishVanillaCatalogDedupAndReload(tmp);
             testPortBusBridgeGetterAndRefresh(tmp);
@@ -59,108 +58,6 @@ public final class HostCoreRuntimeTest {
             System.out.println("[HostCoreRuntimeTest] PASS (" + passed + " checks)");
         } finally {
             deleteRecursive(tmp);
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // 1. N2 cumulative baseDefIndex across multiple MCNT sections
-    // -------------------------------------------------------------------------
-
-    private static void testN2CumulativeBaseDefIndex(Path tmp) throws Exception {
-        ProxyItemFactory.resetRuntimeStateForTest();
-        try {
-            byte[] sec1 = buildMcnt(new String[] { "alpha:a", "alpha:b" });
-            byte[] sec2 = buildMcnt(new String[] { "beta:c", "beta:d", "beta:e" });
-
-            ItemDef88[] d1 = ItemDef88.decodeTableFromMcnt(sec1);
-            checkEq(2, d1.length, "sec1 count");
-            checkEq(0, d1[0].defId, "sec1[0] defId 0");
-            checkEq(1, d1[1].defId, "sec1[1] defId 1");
-
-            ItemDef88[] d2 = ItemDef88.decodeTableFromMcnt(sec2, d1.length);
-            checkEq(3, d2.length, "sec2 count");
-            checkEq(2, d2[0].defId, "sec2[0] defId 2");
-            checkEq(3, d2[1].defId, "sec2[1] defId 3");
-            checkEq(4, d2[2].defId, "sec2[2] defId 4");
-            checkEq("beta:c", d2[0].id, "sec2[0] id");
-
-            expectIllegalArg(new Runnable() {
-                @Override public void run() { ItemDef88.decodeTableFromMcnt(new byte[320], -1); }
-            }, "negative baseDefIndex rejected");
-            expectIllegalArg(new Runnable() {
-                @Override public void run() { ItemDef88.decodeTableFromMcnt(buildMcnt(new String[] { "x:y", "x:z" }), Integer.MAX_VALUE); }
-            }, "overflow baseDefIndex rejected");
-
-            // ProxyItemFactory registerItemDef / registerItemDefs overloads.
-            ProxyItemFactory.clearItemDefs();
-            ItemDef88[] d2Zero = ItemDef88.decodeTableFromMcnt(sec2);
-            ProxyItemFactory.registerItemDef(d1[0]);
-            ProxyItemFactory.registerItemDef(d1[1], 0);
-            ProxyItemFactory.registerItemDef(d2Zero[0], 2);
-            checkEq("alpha:a", ProxyItemFactory.getItemDef(0).id, "index 0 preserved");
-            checkEq("alpha:b", ProxyItemFactory.getItemDef(1).id, "index 1 preserved");
-            checkEq("beta:c", ProxyItemFactory.getItemDef(2).id, "index 2 offset without overwriting 0");
-            checkEq(2, ProxyItemFactory.getItemDef(2).defId, "rebased defId stored");
-
-            ProxyItemFactory.clearItemDefs();
-            int next1 = ProxyItemFactory.registerItemDefs(d1, 0);
-            checkEq(2, next1, "registerItemDefs returns 2");
-            int next2 = ProxyItemFactory.registerItemDefs(d2Zero, next1);
-            checkEq(5, next2, "registerItemDefs returns 5");
-            for (int i = 0; i < 5; i++) {
-                ItemDef88 got = ProxyItemFactory.getItemDef(i);
-                check(got != null, "ProxyItemFactory has defId " + i);
-                checkEq(i, got.defId, "ProxyItemFactory defId matches " + i);
-            }
-            expectIllegalArg(new Runnable() {
-                @Override public void run() { ProxyItemFactory.registerItemDef(ItemDef88.decodeTableFromMcnt(buildMcnt(new String[] { "a:b" }))[0], -1); }
-            }, "ProxyItemFactory negative baseDefIndex rejected");
-            expectIllegalArg(new Runnable() {
-                @Override public void run() {
-                    ItemDef88 standalone = new ItemDef88(-1, "a:b", 1L, 0, 0, 1, 0, 0, 0, 0, 0, 0,
-                        0f, 0f, 0f, 0f, 0f, 0f, 0, 0, 0f, 0, 0L, 0, 0, 0, 0);
-                    ProxyItemFactory.registerItemDef(standalone, 1);
-                }
-            }, "ProxyItemFactory negative defId with positive baseDefIndex rejected");
-
-            // HostCoreRuntime.loadContentDefsFromMountedClots reads 2+ unmerged .clot files with cumulative offsets.
-            Path clot1 = tmp.resolve("alpha.clot");
-            Path clot2 = tmp.resolve("beta.clot");
-            Files.write(clot1, buildClotWithMcnt(sec1));
-            Files.write(clot2, buildClotWithMcnt(sec2));
-            MockBackend backend = new MockBackend();
-            HostCoreRuntime rt = new HostCoreRuntime(backend, tmp.resolve("n2-game"), HostAbi.MC_1_21_1, true, false, false);
-            try {
-                ProxyItemFactory.clearItemDefs();
-                checkEq(2, rt.mountClots(Arrays.asList(clot1, clot2)), "mounted 2 clots");
-                check(rt.ensureContentLoaded(), "ensureContentLoaded true");
-                ItemDef88[] all = rt.itemDefs();
-                checkEq(5, all.length, "all 5 items loaded across 2 unmerged clots");
-                String[] want = { "alpha:a", "alpha:b", "beta:c", "beta:d", "beta:e" };
-                for (int i = 0; i < want.length; i++) {
-                    checkEq(i, all[i].defId, "all[" + i + "].defId");
-                    checkEq(want[i], all[i].id, "all[" + i + "].id");
-                    checkEq(want[i], ProxyItemFactory.getItemDef(i).id, "proxy[" + i + "].id");
-                }
-
-                // Direct loadContentDefs(sec, baseDefIndex) and loadItemDefs(defs, baseDefIndex).
-                int b1 = rt.loadContentDefs(sec1, 0);
-                checkEq(2, b1, "loadContentDefs sec1 returns 2");
-                int b2 = rt.loadContentDefs(sec2, b1);
-                checkEq(5, b2, "loadContentDefs sec2 returns 5");
-                checkEq(5, rt.itemDefs().length, "5 defs after sequential loadContentDefs");
-
-                int b3 = rt.loadItemDefs(d2Zero, 0);
-                checkEq(3, b3, "loadItemDefs base 0 returns 3");
-                int b4 = rt.loadItemDefs(d1, b3);
-                checkEq(5, b4, "loadItemDefs base 3 returns 5");
-                checkEq(3, rt.itemDefs()[3].defId, "appended d1[0] shifted to 3");
-                checkEq("alpha:a", ProxyItemFactory.getItemDef(3).id, "proxy[3] is alpha:a");
-            } finally {
-                rt.shutdown();
-            }
-        } finally {
-            ProxyItemFactory.resetRuntimeStateForTest();
         }
     }
 
@@ -1213,24 +1110,24 @@ public final class HostCoreRuntimeTest {
             pool.write(b, 0, b.length);
         }
         byte[] poolBytes = pool.toByteArray();
-        int poolOff = ProxyEntityFactory.MCNT_HEADER_AND_DIR_BYTES;
+        int poolOff = McntDefs.MCNT_HEADER_AND_DIR_BYTES;
         int effOff = poolOff + poolBytes.length;
-        int total = effOff + ids.length * ProxyEntityFactory.STRIDE_EFFECT;
+        int total = effOff + ids.length * McntDefs.STRIDE_EFFECT;
         byte[] raw = new byte[total];
-        Xxh64.putLe32(raw, 0, ProxyEntityFactory.MCNT_MAGIC);
-        Xxh64.putLe32(raw, 4, ProxyEntityFactory.MCNT_VERSION);
-        Xxh64.putLe32(raw, 12, ProxyEntityFactory.MCNT_TABLE_COUNT);
+        Xxh64.putLe32(raw, 0, McntDefs.MCNT_MAGIC);
+        Xxh64.putLe32(raw, 4, McntDefs.MCNT_VERSION);
+        Xxh64.putLe32(raw, 12, McntDefs.MCNT_TABLE_COUNT);
         HostCoreRuntime.putLe64(raw, 16, total);
         Xxh64.putLe32(raw, 24, poolOff);
         Xxh64.putLe32(raw, 28, poolBytes.length);
-        int dirBase = ProxyEntityFactory.MCNT_HEADER_BYTES
-            + ProxyEntityFactory.TBL_EFFECT * ProxyEntityFactory.MCNT_DIR_ENTRY_BYTES;
+        int dirBase = McntDefs.MCNT_HEADER_BYTES
+            + McntDefs.TBL_EFFECT * McntDefs.MCNT_DIR_ENTRY_BYTES;
         Xxh64.putLe32(raw, dirBase, effOff);
         Xxh64.putLe32(raw, dirBase + 4, ids.length);
-        Xxh64.putLe32(raw, dirBase + 8, ProxyEntityFactory.STRIDE_EFFECT);
+        Xxh64.putLe32(raw, dirBase + 8, McntDefs.STRIDE_EFFECT);
         System.arraycopy(poolBytes, 0, raw, poolOff, poolBytes.length);
         for (int i = 0; i < ids.length; i++) {
-            int at = effOff + i * ProxyEntityFactory.STRIDE_EFFECT;
+            int at = effOff + i * McntDefs.STRIDE_EFFECT;
             HostCoreRuntime.putLe64(raw, at, hashes[i]);
             Xxh64.putLe32(raw, at + 8, offs[i]);
             Xxh64.putLe32(raw, at + 12, lens[i]);

@@ -1003,50 +1003,6 @@ public final class HostCoreAgent {
             }
         }
 
-        private static boolean hasDefaultAttributesMapping(SymbolTable sym) {
-            if (sym == null) {
-                return false;
-            }
-            String mapped = sym.findClass(ProxyEntityFactory.MOJANG_DEFAULT_ATTRIBUTES);
-            SymbolTable.Entry suppliers = sym.findField(ProxyEntityFactory.MOJANG_DEFAULT_ATTRIBUTES, "SUPPLIERS");
-            return mapped != null && !mapped.isEmpty()
-                && suppliers != null && !suppliers.name().isEmpty();
-        }
-
-        private interface CodecMapBridgeProvider {
-            HostNetPayloadBridge resolve(ClassLoader cl);
-        }
-
-        private static com.marrow.bridge.MarrowBridge.CustomPayloadCodecMapWrapper createCustomPayloadCodecMapWrapper(
-            final HostCoreRuntime rt,
-            final CodecMapBridgeProvider provider
-        ) {
-            return new com.marrow.bridge.MarrowBridge.CustomPayloadCodecMapWrapper() {
-                @Override
-                public Map<?, ?> wrap(Map<?, ?> vanillaCodecMap) {
-                    if (rt.isShutdown()) {
-                        return vanillaCodecMap;
-                    }
-                    ClassLoader cl = HostNetPayloadBridge.resolveCodecMapClassLoader(vanillaCodecMap);
-                    HostNetPayloadBridge bridge = provider.resolve(cl);
-                    if (bridge == null) {
-                        return vanillaCodecMap;
-                    }
-                    return HostNetPayloadBridge.wrapVanillaCodecMap(
-                        vanillaCodecMap,
-                        bridge,
-                        rt.snapshotRegisteredNetChannels(),
-                        new HostNetPayloadBridge.ChannelPredicate() {
-                            @Override
-                            public boolean test(String channelId) {
-                                return rt.isNetChannelAllowed(channelId);
-                            }
-                        }
-                    );
-                }
-            };
-        }
-
         private static void restoreDefaultAttributesWrapperIfOwned(
             com.marrow.bridge.MarrowBridge.DefaultAttributesWrapper installed,
             com.marrow.bridge.MarrowBridge.DefaultAttributesWrapper previous
@@ -1055,7 +1011,7 @@ public final class HostCoreAgent {
                     && installed != previous
                     && com.marrow.bridge.MarrowBridge.defaultAttributesWrapper == installed) {
                 // Defer the wrapper write while any deferred entity registration is in flight.
-                ProxyEntityFactory.restoreDefaultAttributesWrapper(previous);
+                com.marrow.bridge.MarrowBridge.setDefaultAttributesWrapper(previous);
             }
         }
 
@@ -1118,15 +1074,6 @@ public final class HostCoreAgent {
                 com.marrow.bridge.MarrowBridge.chunkEntityHook21;
             if (isOwnedByAdapter(chunkHook, adapter)) {
                 com.marrow.bridge.MarrowBridge.clearChunkEntityHook21If(chunkHook);
-            }
-            if (isOwnedByAdapter(readStaticField(ProxyBlockFactory.class, "posResolver"), adapter)) {
-                ProxyBlockFactory.setPosResolver(null);
-            }
-            if (isOwnedByAdapter(readStaticField(ProxyBlockFactory.class, "stackCodec"), adapter)) {
-                ProxyBlockFactory.setStackCodec(null);
-            }
-            if (isOwnedByAdapter(readStaticField(ProxyBlockFactory.class, "tileEntityFactory17"), adapter)) {
-                ProxyBlockFactory.setTileEntityFactory17(null);
             }
         }
 

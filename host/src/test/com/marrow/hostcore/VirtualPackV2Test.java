@@ -61,8 +61,7 @@ public final class VirtualPackV2Test {
             testMc26UnresolvedTexturesBuiltinEntityAndPrefilters();
             testModelOverridesParentsAndOpaqueServerData();
             testModelCyclesAndEscapedSkull();
-                testProxyBlockNoOcclusion();
-            testEnchantmentSynthesisAndExplicitAllowlist();
+                    testEnchantmentSynthesisAndExplicitAllowlist();
             testWorldgenFeatureValidationAndTags();
             testPlacedFeatureVanillaTargetResolution();
             testVanillaRecipeSynthesisIntegration();
@@ -2282,7 +2281,7 @@ public final class VirtualPackV2Test {
         return out.toByteArray();
     }
 
-    private static byte[] buildMcntWithEnchantments(ProxyEntityFactory.EnchantmentDef... defs) {
+    private static byte[] buildMcntWithEnchantments(McntDefs.EnchantmentDef... defs) {
         final int[] strides = {
             48, 88, 56, 48, 56, 40, 32, 32, 40, 40, 64, 48, 32, 32, 56, 32
         };
@@ -2299,29 +2298,29 @@ public final class VirtualPackV2Test {
             }
         }
         byte[] poolBytes = pool.toByteArray();
-        int cursor = ProxyEntityFactory.MCNT_HEADER_AND_DIR_BYTES;
+        int cursor = McntDefs.MCNT_HEADER_AND_DIR_BYTES;
         int enchOff = defs.length == 0 ? 0 : cursor;
-        cursor += defs.length * ProxyEntityFactory.STRIDE_ENCHANTMENT;
+        cursor += defs.length * McntDefs.STRIDE_ENCHANTMENT;
         int poolOff = poolBytes.length == 0 ? 0 : cursor;
         cursor += poolBytes.length;
 
         byte[] mcnt = new byte[cursor];
-        Xxh64.putLe32(mcnt, 0, ProxyEntityFactory.MCNT_MAGIC);
-        Xxh64.putLe32(mcnt, 4, ProxyEntityFactory.MCNT_VERSION);
+        Xxh64.putLe32(mcnt, 0, McntDefs.MCNT_MAGIC);
+        Xxh64.putLe32(mcnt, 4, McntDefs.MCNT_VERSION);
         Xxh64.putLe32(mcnt, 8, 0);
-        Xxh64.putLe32(mcnt, 12, ProxyEntityFactory.MCNT_TABLE_COUNT);
+        Xxh64.putLe32(mcnt, 12, McntDefs.MCNT_TABLE_COUNT);
         HostCoreRuntime.putLe64(mcnt, 16, cursor);
         Xxh64.putLe32(mcnt, 24, poolOff);
         Xxh64.putLe32(mcnt, 28, poolBytes.length);
-        for (int t = 0; t < ProxyEntityFactory.MCNT_TABLE_COUNT; t++) {
-            Xxh64.putLe32(mcnt, ProxyEntityFactory.MCNT_HEADER_BYTES + t * 16 + 8, strides[t]);
+        for (int t = 0; t < McntDefs.MCNT_TABLE_COUNT; t++) {
+            Xxh64.putLe32(mcnt, McntDefs.MCNT_HEADER_BYTES + t * 16 + 8, strides[t]);
         }
-        int enchDir = ProxyEntityFactory.MCNT_HEADER_BYTES + ProxyEntityFactory.TBL_ENCHANTMENT * 16;
+        int enchDir = McntDefs.MCNT_HEADER_BYTES + McntDefs.TBL_ENCHANTMENT * 16;
         Xxh64.putLe32(mcnt, enchDir, enchOff);
         Xxh64.putLe32(mcnt, enchDir + 4, defs.length);
         for (int i = 0; i < defs.length; i++) {
-            ProxyEntityFactory.EnchantmentDef d = defs[i];
-            int rec = enchOff + i * ProxyEntityFactory.STRIDE_ENCHANTMENT;
+            McntDefs.EnchantmentDef d = defs[i];
+            int rec = enchOff + i * McntDefs.STRIDE_ENCHANTMENT;
             HostCoreRuntime.putLe64(mcnt, rec, Xxh64.hash(d.id));
             Xxh64.putLe32(mcnt, rec + 8, offs[i]);
             Xxh64.putLe32(mcnt, rec + 12, lens[i]);
@@ -2350,8 +2349,8 @@ public final class VirtualPackV2Test {
         return mcnt;
     }
 
-    private static ProxyEntityFactory.EnchantmentDef makeEnchantDef(String id, int weight, int targetMask) {
-        return new ProxyEntityFactory.EnchantmentDef(
+    private static McntDefs.EnchantmentDef makeEnchantDef(String id, int weight, int targetMask) {
+        return new McntDefs.EnchantmentDef(
             0, id, 0L, 0, 0, 1, 3, weight, 12, 10, 32, 15, 4, targetMask, 0, 1
         );
     }
@@ -2560,13 +2559,13 @@ public final class VirtualPackV2Test {
         }
 
         // 2. MCNT synthesis across 1.21.1, 26.1.2, and 1.7.10 no-op (including MCNT-only clot without SECT_ASSET_VFS).
-        ProxyEntityFactory.EnchantmentDef scorching = makeEnchantDef("ember:scorching", 4, ProxyEntityFactory.TOOL_SWORD);
-        ProxyEntityFactory.EnchantmentDef nested = makeEnchantDef("ember:sub/cinder", 7, ProxyEntityFactory.TOOL_PICKAXE);
+        McntDefs.EnchantmentDef scorching = makeEnchantDef("ember:scorching", 4, McntDefs.TOOL_SWORD);
+        McntDefs.EnchantmentDef nested = makeEnchantDef("ember:sub/cinder", 7, McntDefs.TOOL_PICKAXE);
         byte[] mcntBasic = buildMcntWithEnchantments(scorching, nested);
         byte[] mcntOnlyClot = buildMcntOnlyClotImage(mcntBasic);
 
-        String expected21 = ProxyEntityFactory.synthesizeEnchantmentJson(scorching, HostAbi.MC_1_21_1, "ember:scorching");
-        String expected26 = ProxyEntityFactory.synthesizeEnchantmentJson(scorching, HostAbi.MC_26_1_2, "ember:scorching");
+        String expected21 = McntDefs.synthesizeEnchantmentJson(scorching, HostAbi.MC_1_21_1, "ember:scorching");
+        String expected26 = McntDefs.synthesizeEnchantmentJson(scorching, HostAbi.MC_26_1_2, "ember:scorching");
         check(expected21.contains("#minecraft:swords"), "1.21.1 expected json uses swords tag");
         check(expected26.contains("#minecraft:swords"), "26.1.2 expected json uses swords tag");
 
@@ -2644,12 +2643,12 @@ public final class VirtualPackV2Test {
         );
         byte[] mcntPrec = buildMcntWithEnchantments(
             scorching,
-            makeEnchantDef("ember:deferred_fallback", 6, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:synth_only", 2, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("minecraft:sharpness", 99, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("minecraft:custom_blocked", 99, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("neoforge:blocked_ns", 5, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("forge:blocked_ns", 5, ProxyEntityFactory.TOOL_SWORD)
+            makeEnchantDef("ember:deferred_fallback", 6, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:synth_only", 2, McntDefs.TOOL_SWORD),
+            makeEnchantDef("minecraft:sharpness", 99, McntDefs.TOOL_SWORD),
+            makeEnchantDef("minecraft:custom_blocked", 99, McntDefs.TOOL_SWORD),
+            makeEnchantDef("neoforge:blocked_ns", 5, McntDefs.TOOL_SWORD),
+            makeEnchantDef("forge:blocked_ns", 5, McntDefs.TOOL_SWORD)
         );
         byte[] clotPrec = buildClotImageWithMcnt(vfsPrec.vfs, vfsPrec.count, vfsPrec.arena, mcntPrec);
         VirtualPackV2 vpPrec = new VirtualPackV2(HostAbi.MC_1_21_1);
@@ -2696,8 +2695,8 @@ public final class VirtualPackV2Test {
 
         // 4. Slot-0 precedence for synthesized enchantments and unmount fallback.
         VirtualPackV2 vpSlots = new VirtualPackV2(HostAbi.MC_1_21_1);
-        byte[] slot1Clot = buildMcntOnlyClotImage(buildMcntWithEnchantments(makeEnchantDef("ember:blaze", 2, ProxyEntityFactory.TOOL_SWORD)));
-        byte[] slot0Clot = buildMcntOnlyClotImage(buildMcntWithEnchantments(makeEnchantDef("ember:blaze", 9, ProxyEntityFactory.TOOL_SWORD)));
+        byte[] slot1Clot = buildMcntOnlyClotImage(buildMcntWithEnchantments(makeEnchantDef("ember:blaze", 2, McntDefs.TOOL_SWORD)));
+        byte[] slot0Clot = buildMcntOnlyClotImage(buildMcntWithEnchantments(makeEnchantDef("ember:blaze", 9, McntDefs.TOOL_SWORD)));
         vpSlots.mountClotImage(1, slot1Clot, true);
         vpSlots.mountClotImage(0, slot0Clot, true);
         check(new String(vpSlots.getResource(true, "ember", "enchantment/blaze.json"), StandardCharsets.UTF_8).contains("\"weight\": 9"), "slot 0 MCNT wins over slot 1");
@@ -2730,11 +2729,11 @@ public final class VirtualPackV2Test {
             "ember:a\u0000b",
             "ember:caf\u00e9"
         };
-        ProxyEntityFactory.EnchantmentDef[] mixed = new ProxyEntityFactory.EnchantmentDef[badIds.length + 1];
+        McntDefs.EnchantmentDef[] mixed = new McntDefs.EnchantmentDef[badIds.length + 1];
         for (int i = 0; i < badIds.length; i++) {
-            mixed[i] = makeEnchantDef(badIds[i], 3, ProxyEntityFactory.TOOL_SWORD);
+            mixed[i] = makeEnchantDef(badIds[i], 3, McntDefs.TOOL_SWORD);
         }
-        mixed[badIds.length] = makeEnchantDef("ember:valid_survivor", 3, ProxyEntityFactory.TOOL_SWORD);
+        mixed[badIds.length] = makeEnchantDef("ember:valid_survivor", 3, McntDefs.TOOL_SWORD);
         VirtualPackV2 vpBad = new VirtualPackV2(HostAbi.MC_1_21_1);
         vpBad.mountClotImage(0, buildMcntOnlyClotImage(buildMcntWithEnchantments(mixed)), true);
         checkEq(setOf("ember"), vpBad.getNamespaces(true), "invalid IDs do not pollute server namespaces");
@@ -2749,7 +2748,7 @@ public final class VirtualPackV2Test {
 
         // 6. Malformed MCNT enchantment table (bad stride) fails closed without crashing mount.
         byte[] badStrideMcnt = buildMcntWithEnchantments(scorching);
-        Xxh64.putLe32(badStrideMcnt, ProxyEntityFactory.MCNT_HEADER_BYTES + ProxyEntityFactory.TBL_ENCHANTMENT * 16 + 8, 44);
+        Xxh64.putLe32(badStrideMcnt, McntDefs.MCNT_HEADER_BYTES + McntDefs.TBL_ENCHANTMENT * 16 + 8, 44);
         VirtualPackV2 vpMalformed = new VirtualPackV2(HostAbi.MC_1_21_1);
         vpMalformed.mountClotImage(0, buildMcntOnlyClotImage(badStrideMcnt), true);
         checkEq(Collections.emptySet(), vpMalformed.getNamespaces(true), "malformed MCNT enchantment table ignored cleanly");
@@ -2759,13 +2758,13 @@ public final class VirtualPackV2Test {
         check(VirtualPackV2.isSafeVanillaServerData("data/ember/enchantment/scorching.json", expected21.getBytes(StandardCharsets.UTF_8)), "synthesized 1.21.1 enchantment passes schema check");
         check(VirtualPackV2.isSafeVanillaServerData("data/ember/enchantment/scorching.json", expected26.getBytes(StandardCharsets.UTF_8)), "synthesized 26.1.2 enchantment passes schema check");
 
-        ProxyEntityFactory.EnchantmentDef blaze = makeEnchantDef("ember:blaze", 5, ProxyEntityFactory.TOOL_SWORD);
-        ProxyEntityFactory.EnchantmentDef spark = makeEnchantDef("ember:spark", 6, ProxyEntityFactory.TOOL_SWORD);
-        ProxyEntityFactory.EnchantmentDef rider = makeEnchantDef("ember:rider", 3, ProxyEntityFactory.TOOL_SWORD);
-        String expectedBlaze21 = ProxyEntityFactory.synthesizeEnchantmentJson(blaze, HostAbi.MC_1_21_1, "ember:blaze");
-        String expectedSpark21 = ProxyEntityFactory.synthesizeEnchantmentJson(spark, HostAbi.MC_1_21_1, "ember:spark");
-        String expectedRider21 = ProxyEntityFactory.synthesizeEnchantmentJson(rider, HostAbi.MC_1_21_1, "ember:rider");
-        String expectedBlaze26 = ProxyEntityFactory.synthesizeEnchantmentJson(blaze, HostAbi.MC_26_1_2, "ember:blaze");
+        McntDefs.EnchantmentDef blaze = makeEnchantDef("ember:blaze", 5, McntDefs.TOOL_SWORD);
+        McntDefs.EnchantmentDef spark = makeEnchantDef("ember:spark", 6, McntDefs.TOOL_SWORD);
+        McntDefs.EnchantmentDef rider = makeEnchantDef("ember:rider", 3, McntDefs.TOOL_SWORD);
+        String expectedBlaze21 = McntDefs.synthesizeEnchantmentJson(blaze, HostAbi.MC_1_21_1, "ember:blaze");
+        String expectedSpark21 = McntDefs.synthesizeEnchantmentJson(spark, HostAbi.MC_1_21_1, "ember:spark");
+        String expectedRider21 = McntDefs.synthesizeEnchantmentJson(rider, HostAbi.MC_1_21_1, "ember:rider");
+        String expectedBlaze26 = McntDefs.synthesizeEnchantmentJson(blaze, HostAbi.MC_26_1_2, "ember:blaze");
         VfsSection vfsIncomplete = buildVfs(
             entry("data/ember/enchantment/blaze.json", "{}"),
             entry("data/ember/enchantment/spark.json", partialNoDescOrCosts),
@@ -2857,8 +2856,8 @@ public final class VirtualPackV2Test {
         // MCNT synthesis enforces the same MAX_PATH_BYTES key boundary.
         VirtualPackV2 vpSynthBoundary = new VirtualPackV2(HostAbi.MC_1_21_1);
         vpSynthBoundary.mountClotImage(0, buildMcntOnlyClotImage(buildMcntWithEnchantments(
-            makeEnchantDef("ember:" + exactMaxStem, 2, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:" + overMaxStem, 2, ProxyEntityFactory.TOOL_SWORD)
+            makeEnchantDef("ember:" + exactMaxStem, 2, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:" + overMaxStem, 2, McntDefs.TOOL_SWORD)
         )), true);
         checkEq(Collections.singletonList(exactMaxRel), vpSynthBoundary.listPaths(true, "ember", "enchantment"), "synthesis keeps exact-MAX_PATH_BYTES id and skips over-limit id");
         checkEq(1, vpSynthBoundary.skippedInvalidEntryCount(), "over-limit synthesized id counted as skipped");
@@ -2907,19 +2906,19 @@ public final class VirtualPackV2Test {
         checkStr(validEnch, vpBadExplicit.getRaw("data/minecraft/enchantment/Fire Bolt.json"), "getRaw unchanged for invalid minecraft enchantment id");
 
         // 10. Synthesize #marrow:enchantable/mask_XX item tags for mixed-mask synthesized MCNT enchantments.
-        ProxyEntityFactory.EnchantmentDef combo = makeEnchantDef(
-            "ember:combo", 3, ProxyEntityFactory.TOOL_SWORD | ProxyEntityFactory.TOOL_PICKAXE
+        McntDefs.EnchantmentDef combo = makeEnchantDef(
+            "ember:combo", 3, McntDefs.TOOL_SWORD | McntDefs.TOOL_PICKAXE
         );
-        ProxyEntityFactory.EnchantmentDef cleave = makeEnchantDef(
-            "ember:cleave", 3, ProxyEntityFactory.TOOL_SWORD | ProxyEntityFactory.TOOL_AXE
+        McntDefs.EnchantmentDef cleave = makeEnchantDef(
+            "ember:cleave", 3, McntDefs.TOOL_SWORD | McntDefs.TOOL_AXE
         );
-        ProxyEntityFactory.EnchantmentDef shadowed = makeEnchantDef(
-            "ember:combo", 9, ProxyEntityFactory.TOOL_SWORD | ProxyEntityFactory.TOOL_SHOVEL
+        McntDefs.EnchantmentDef shadowed = makeEnchantDef(
+            "ember:combo", 9, McntDefs.TOOL_SWORD | McntDefs.TOOL_SHOVEL
         );
         String comboTagRel = "tags/item/enchantable/mask_21.json";
         String cleaveTagRel = "tags/item/enchantable/mask_22.json";
-        String expectedComboTag21 = ProxyEntityFactory.synthesizeSupportedItemsTagJson(combo.targetMask, HostAbi.MC_1_21_1).get();
-        String expectedCleaveTag26 = ProxyEntityFactory.synthesizeSupportedItemsTagJson(cleave.targetMask, HostAbi.MC_26_1_2).get();
+        String expectedComboTag21 = McntDefs.synthesizeSupportedItemsTagJson(combo.targetMask, HostAbi.MC_1_21_1).get();
+        String expectedCleaveTag26 = McntDefs.synthesizeSupportedItemsTagJson(cleave.targetMask, HostAbi.MC_26_1_2).get();
         byte[] mcntMixed0 = buildMcntOnlyClotImage(buildMcntWithEnchantments(combo, cleave));
         byte[] mcntMixed1 = buildMcntOnlyClotImage(buildMcntWithEnchantments(shadowed));
 
@@ -3105,19 +3104,19 @@ public final class VirtualPackV2Test {
         );
 
         // Mounted fallback: invalid explicit effects defer and fall back to MCNT synthesis across 1.21.1 and 26.1.2.
-        ProxyEntityFactory.EnchantmentDef[] fxDefs = {
-            makeEnchantDef("ember:fx_scalar", 5, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:fx_pierce", 5, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:fx_dmg_item", 5, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:fx_chg_dmg", 5, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:fx_impulse", 5, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:fx_exhaust", 5, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:fx_exp", 5, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:fx_exp_lbv", 5, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:fx_snd_list", 5, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:fx_env_cond", 5, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:fx_rule_prov", 5, ProxyEntityFactory.TOOL_SWORD),
-            makeEnchantDef("ember:fx_bad_bp", 5, ProxyEntityFactory.TOOL_SWORD)
+        McntDefs.EnchantmentDef[] fxDefs = {
+            makeEnchantDef("ember:fx_scalar", 5, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:fx_pierce", 5, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:fx_dmg_item", 5, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:fx_chg_dmg", 5, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:fx_impulse", 5, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:fx_exhaust", 5, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:fx_exp", 5, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:fx_exp_lbv", 5, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:fx_snd_list", 5, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:fx_env_cond", 5, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:fx_rule_prov", 5, McntDefs.TOOL_SWORD),
+            makeEnchantDef("ember:fx_bad_bp", 5, McntDefs.TOOL_SWORD)
         };
         String[] fxOverrides = {
             badDamageScalar, postPiercing, damageItem, changeItemDamage, applyImpulse,
@@ -3140,8 +3139,8 @@ public final class VirtualPackV2Test {
         for (int i = 0; i < fxDefs.length; i++) {
             String stem = fxDefs[i].id.substring("ember:".length());
             String rel = "enchantment/" + stem + ".json";
-            String exp21 = expectKeep21[i] ? fxOverrides[i] : ProxyEntityFactory.synthesizeEnchantmentJson(fxDefs[i], HostAbi.MC_1_21_1, fxDefs[i].id);
-            String exp26 = expectKeep26[i] ? fxOverrides[i] : ProxyEntityFactory.synthesizeEnchantmentJson(fxDefs[i], HostAbi.MC_26_1_2, fxDefs[i].id);
+            String exp21 = expectKeep21[i] ? fxOverrides[i] : McntDefs.synthesizeEnchantmentJson(fxDefs[i], HostAbi.MC_1_21_1, fxDefs[i].id);
+            String exp26 = expectKeep26[i] ? fxOverrides[i] : McntDefs.synthesizeEnchantmentJson(fxDefs[i], HostAbi.MC_26_1_2, fxDefs[i].id);
             checkStr(exp21, vpFx21.getResource(true, "ember", rel), "1.21.1 effect override check for " + stem);
             checkStr(exp26, vpFx26.getResource(true, "ember", rel), "26.1.2 effect override check for " + stem);
         }
@@ -3181,7 +3180,7 @@ public final class VirtualPackV2Test {
         VirtualPackV2 vpMaskFallback26 = new VirtualPackV2(HostAbi.MC_26_1_2);
         vpMaskFallback26.mountClotImage(0, buildClotImageWithMcnt(vfsBadOverrideRecipe.vfs, vfsBadOverrideRecipe.count, vfsBadOverrideRecipe.arena, mcntCombo), true);
         checkStr(
-            ProxyEntityFactory.synthesizeEnchantmentJson(combo, HostAbi.MC_26_1_2, "ember:combo"),
+            McntDefs.synthesizeEnchantmentJson(combo, HostAbi.MC_26_1_2, "ember:combo"),
             vpMaskFallback26.getResource(true, "ember", "enchantment/combo.json"),
             "26.1.2 invalid override falls back to synthesized combo enchantment"
         );
@@ -3210,8 +3209,8 @@ public final class VirtualPackV2Test {
             "\"effects\":{\"minecraft:tick\":[{\"effect\":{\"function\":\"ember:pulse\",\"type\":\"minecraft:run_function\"}}]}");
         String runFnUnprefixed = buildEnchantJson(baseDesc, baseItems, "5", "2", baseMinCost, baseMaxCost, "2", baseSlots,
             "\"effects\":{\"minecraft:hit_block\":[{\"effect\":{\"type\":\"minecraft:all_of\",\"effects\":[{\"function\":\"ember:pulse\",\"type\":\"run_function\"}]}}]}");
-        String synthCombo26 = ProxyEntityFactory.synthesizeEnchantmentJson(combo, HostAbi.MC_26_1_2, "ember:combo");
-        String synthCombo21 = ProxyEntityFactory.synthesizeEnchantmentJson(combo, HostAbi.MC_1_21_1, "ember:combo");
+        String synthCombo26 = McntDefs.synthesizeEnchantmentJson(combo, HostAbi.MC_26_1_2, "ember:combo");
+        String synthCombo21 = McntDefs.synthesizeEnchantmentJson(combo, HostAbi.MC_1_21_1, "ember:combo");
 
         VfsSection vfsBareRc = buildVfs(entry("data/ember/enchantment/combo.json", bareRandomChance));
         VirtualPackV2 vpBareRc26 = new VirtualPackV2(HostAbi.MC_26_1_2);
@@ -3339,7 +3338,7 @@ public final class VirtualPackV2Test {
         }
         byte[] poolBytes = pool.toByteArray();
         int blkOff = ItemDef88.MCNT_HEADER_AND_DIR_BYTES;
-        int blkBytes = blockIds.length * ProxyBlockFactory.STRIDE_BLOCK;
+        int blkBytes = blockIds.length * McntDefs.STRIDE_BLOCK;
         int poolOff = blkOff + blkBytes;
         int total = poolOff + poolBytes.length;
         byte[] mcnt = new byte[total];
@@ -3349,14 +3348,14 @@ public final class VirtualPackV2Test {
         HostCoreRuntime.putLe64(mcnt, 16, total);
         Xxh64.putLe32(mcnt, 24, poolOff);
         Xxh64.putLe32(mcnt, 28, poolBytes.length);
-        int blkDir = ItemDef88.MCNT_HEADER_BYTES + ProxyBlockFactory.TBL_BLOCK * ItemDef88.MCNT_DIR_ENTRY_BYTES;
+        int blkDir = ItemDef88.MCNT_HEADER_BYTES + McntDefs.TBL_BLOCK * ItemDef88.MCNT_DIR_ENTRY_BYTES;
         Xxh64.putLe32(mcnt, blkDir, blockIds.length == 0 ? 0 : blkOff);
         Xxh64.putLe32(mcnt, blkDir + 4, blockIds.length);
-        Xxh64.putLe32(mcnt, blkDir + 8, ProxyBlockFactory.STRIDE_BLOCK);
+        Xxh64.putLe32(mcnt, blkDir + 8, McntDefs.STRIDE_BLOCK);
         int itemDir = ItemDef88.MCNT_HEADER_BYTES + ItemDef88.TBL_ITEM * ItemDef88.MCNT_DIR_ENTRY_BYTES;
         Xxh64.putLe32(mcnt, itemDir + 8, ItemDef88.STRIDE);
         for (int i = 0; i < blockIds.length; i++) {
-            int rec = blkOff + i * ProxyBlockFactory.STRIDE_BLOCK;
+            int rec = blkOff + i * McntDefs.STRIDE_BLOCK;
             HostCoreRuntime.putLe64(mcnt, rec, Xxh64.hash(blockIds[i]));
             Xxh64.putLe32(mcnt, rec + 8, offs[i]);
             Xxh64.putLe32(mcnt, rec + 12, lens[i]);
@@ -4881,98 +4880,6 @@ public final class VirtualPackV2Test {
             "getRaw preserves original escaped template_skull bytes");
     }
 
-
-    private static void testProxyBlockNoOcclusion() throws Exception {
-        ProxyBlockFactory.resetRuntimeStateForTest();
-        try {
-            check(ProxyBlockFactory.isNonOccludingBlockId("refinedstorage:disk_drive"), "disk_drive non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("refinedstorage:cyan_cable"), "cable non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("refinedstorage:importer"), "importer non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("refinedstorage:exporter"), "exporter non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("refinedstorage:external_storage"), "external_storage non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("enderio:fluid_tank"), "fluid_tank non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("enderio:basic_capacitor_bank"), "capacitor_bank non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("mekanism:basic_energy_cube"), "energy_cube non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("mekanismgenerators:wind_generator"), "wind_generator non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("laserio:laser_node"), "laser_node non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("laserio:laser_connector"), "laser_connector non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("enderio:conduit_bundle"), "conduit non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("enderio:clear_glass"), "glass non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("enderio:fused_quartz"), "quartz non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("enderio:dark_steel_bars"), "bars non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("mekanism:basic_mechanical_pipe"), "pipe non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("mekanism:basic_pressurized_tube"), "tube non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("mekanism:basic_logistical_transporter"), "transporter non-occluding");
-            check(ProxyBlockFactory.isNonOccludingBlockId("mekanismgenerators:solar_generator"), "solar non-occluding");
-            check(!ProxyBlockFactory.isNonOccludingBlockId("enderio:dark_steel_block"), "solid alloy block stays occluding");
-
-            // Even when BLK_OPAQUE is set, disk_drive / sub-box / cutout / custom loader disable occlusion.
-            int opaque = ProxyBlockFactory.BLK_OPAQUE | ProxyBlockFactory.BLK_REQUIRES_TOOL;
-            check(ProxyBlockFactory.requiresNoOcclusion(opaque, ProxyBlockFactory.RENDER_SOLID, "refinedstorage:disk_drive", false, false), "opaque disk_drive requires noOcclusion");
-            check(ProxyBlockFactory.requiresNoOcclusion(opaque, ProxyBlockFactory.RENDER_CUTOUT, "mymod:solid", false, false), "cutout requires noOcclusion");
-            check(ProxyBlockFactory.requiresNoOcclusion(opaque, ProxyBlockFactory.RENDER_TRANSLUCENT, "mymod:solid", false, false), "translucent requires noOcclusion");
-            check(ProxyBlockFactory.requiresNoOcclusion(opaque | ProxyBlockFactory.BLK_SUB_BOX_SHAPE, ProxyBlockFactory.RENDER_SOLID, "mymod:solid", false, false), "sub-box requires noOcclusion");
-            check(ProxyBlockFactory.requiresNoOcclusion(opaque, ProxyBlockFactory.RENDER_SOLID, "mymod:solid", true, false), "non-full shape requires noOcclusion");
-            check(ProxyBlockFactory.requiresNoOcclusion(opaque, ProxyBlockFactory.RENDER_SOLID, "mymod:solid", false, true), "custom loader requires noOcclusion");
-            check(!ProxyBlockFactory.requiresNoOcclusion(opaque, ProxyBlockFactory.RENDER_SOLID, "mymod:solid", false, false), "plain solid opaque occludes");
-
-            // Generated proxy block constructor invokes noOcclusion() on Properties before super(props).
-            ProxyBlockFactory.registerBlockState(new ProxyBlockFactory.BlockStateSpec(
-                10, 0, opaque, null, "refinedstorage:disk_drive", ProxyBlockFactory.RENDER_SOLID));
-            ProxyBlockFactory.registerBlockState(new ProxyBlockFactory.BlockStateSpec(
-                11, 0, opaque, null, "enderio:dark_steel_block", ProxyBlockFactory.RENDER_SOLID));
-            ProxyBlockFactory.registerCustomLoaderBlock(12);
-            ProxyBlockFactory.registerBlockState(new ProxyBlockFactory.BlockStateSpec(
-                12, 0, opaque, null, "mymod:custom_cube", ProxyBlockFactory.RENDER_SOLID));
-
-            ProxyBlockFactory.BlockSymbols syms = ProxyBlockFactory.BlockSymbols.forVersion(HostAbi.MC_26_1_2, null).toBuilder()
-                .block(TestOccBlock.class.getName())
-                .blockProperties(TestOccProps.class.getName())
-                .blockState(TestState.class.getName())
-                .blockPos(TestPos.class.getName())
-                .blockGetter(TestGetter.class.getName())
-                .levelAccessor(TestAccessor.class.getName())
-                .level(TestLevel.class.getName())
-                .serverLevel(TestServerLevel.class.getName())
-                .collisionContext(TestColCtx.class.getName())
-                .voxelShape(TestShape.class.getName())
-                .stateBuilder(TestStateBuilder.class.getName())
-                .blockPlaceContext(TestPlaceCtx.class.getName())
-                .fluidState(TestFluidState.class.getName())
-                .worldlyContainer(TestContainer.class.getName())
-                .worldlyContainerHolder(TestWch.class.getName())
-                .direction(TestDir.class.getName())
-                .player(TestPlayer.class.getName())
-                .livingEntity(TestLiving.class.getName())
-                .itemStack(TestStack.class.getName())
-                .interactionHand(TestHand.class.getName())
-                .blockHitResult(TestHit.class.getName())
-                .interactionResult(TestResult.class.getName())
-                .itemInteractionResult(TestResult.class.getName())
-                .mNoOcclusion("noOcclusion")
-                .build();
-            byte[] clsBytes = ProxyBlockFactory.generate(ProxyBlockFactory.BlockSpec.builder(HostAbi.MC_26_1_2)
-                .className("com/marrow/generated/VptOccBlock_26")
-                .symbols(syms)
-                .build());
-            Class<?> blkCls = ProxyBlockFactory.defineClass(
-                VirtualPackV2Test.class.getClassLoader(), "com.marrow.generated.VptOccBlock_26", clsBytes);
-
-            TestOccProps pDrive = new TestOccProps();
-            TestOccBlock bDrive = (TestOccBlock) blkCls.getConstructor(TestOccProps.class, int.class).newInstance(pDrive, Integer.valueOf(10));
-            check(!bDrive.props.canOcclude, "disk_drive ctor invoked noOcclusion()");
-
-            TestOccProps pSolid = new TestOccProps();
-            TestOccBlock bSolid = (TestOccBlock) blkCls.getConstructor(TestOccProps.class, int.class).newInstance(pSolid, Integer.valueOf(11));
-            check(bSolid.props.canOcclude, "solid dark_steel_block ctor kept canOcclude=true");
-
-            TestOccProps pCustom = new TestOccProps();
-            TestOccBlock bCustom = (TestOccBlock) blkCls.getConstructor(TestOccProps.class, int.class).newInstance(pCustom, Integer.valueOf(12));
-            check(!bCustom.props.canOcclude, "custom-loader block ctor invoked noOcclusion()");
-        } finally {
-            ProxyBlockFactory.resetRuntimeStateForTest();
-        }
-    }
 
     private static void testChunkIngestHeaderAndLayout(NativeBackend backend) {
         checkEq(0L, ChunkIngestBridge.RING_OFF_HEAD, "RING_OFF_HEAD");

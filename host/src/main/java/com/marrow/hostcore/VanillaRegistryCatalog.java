@@ -782,7 +782,7 @@ public final class VanillaRegistryCatalog {
             return null;
         }
         String normalized = normalizeResourceId(key);
-        if (!HostNetPayloadBridge.isValidChannelId(normalized)) {
+        if (!McntDefs.isValidChannelId(normalized)) {
             return null;
         }
         ClassLoader cl = resolveClassLoader(loader);

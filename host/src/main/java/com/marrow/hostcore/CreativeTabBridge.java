@@ -1658,11 +1658,11 @@ public final class CreativeTabBridge {
             return null;
         }
         try {
-            Field f = obj.getClass().getField(ProxyBlockFactory.FIELD_DEF_ID);
+            Field f = obj.getClass().getField(McntDefs.FIELD_DEF_ID);
             if (f.getType() == int.class && !Modifier.isStatic(f.getModifiers())) {
                 int defId = f.getInt(obj);
                 if (defId >= 0) {
-                    return ProxyItemFactory.getItemDef(defId);
+                    return McntDefs.getItemDef(defId);
                 }
             }
         } catch (NoSuchFieldException | IllegalAccessException notProxyItem) {

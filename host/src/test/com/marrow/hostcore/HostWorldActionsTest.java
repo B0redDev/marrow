@@ -1457,7 +1457,7 @@ public final class HostWorldActionsTest {
         putLe64(rawDef, ItemDef88.OFF_ID_HASH, hash);
         rawDef[ItemDef88.OFF_MAX_STACK] = 64;
         ItemDef88 def = ItemDef88.decodeRecord(rawDef, 0, 777, id);
-        ProxyItemFactory.registerItemDef(def);
+        McntDefs.registerItemDef(def);
         try {
             SymbolTable sym21 = buildSym21(true, true, true, true);
             StubModServer srv = new StubModServer();
@@ -1465,7 +1465,7 @@ public final class HostWorldActionsTest {
             srv.putLevel(ow);
             // Default constructor resolver must lazily scan BuiltInRegistries.ITEM and resolve raw defId 777 via wire id28=778 (and raw defId 0 via wire id28=1).
             ItemDef88 def0 = ItemDef88.decodeRecord(rawDef, 0, 0, id);
-            ProxyItemFactory.registerItemDef(def0);
+            McntDefs.registerItemDef(def0);
             HostWorldActions act = new HostWorldActions(HostAbi.MC_1_21_1, sym21, loader(), null);
             long defKey = HostWorldActions.packResourceKey(HostWorldActions.RESOURCE_KIND_ITEM, 778, 0);
             byte[] payload = HostWorldActions.encodeDropItems(0, 0, 5, 65, 5, defKey, 12L);
@@ -1480,7 +1480,7 @@ public final class HostWorldActionsTest {
             check(act.handleDropItems(srv, payload0, 0, payload0.length), "proxy rawDefId=0 (wire id28=1) drop ok");
             checkEq(2, ow.spawned.size(), "proxy rawDefId=0 spawned 2nd stack");
         } finally {
-            ProxyItemFactory.clearItemDefs();
+            McntDefs.clearItemDefs();
             StubModBuiltIn.ITEMS.clear();
         }
     }

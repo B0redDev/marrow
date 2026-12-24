@@ -57,10 +57,10 @@ public final class CreativeTabBridgeTest {
     }
 
     private static void testRepeatRefreshAfterMarkConnectionSyncedAndForceRefresh() throws Exception {
-        ProxyItemFactory.resetRuntimeStateForTest();
+        McntDefs.clearItemDefs();
         try {
-            ProxyItemFactory.registerItemDef(makeDef(0, "testmod:wrench", ItemDef88.ITEM_TOOL));
-            ProxyItemFactory.registerItemDef(makeDef(1, "testmod:ingot", ItemDef88.ITEM_PLAIN));
+            McntDefs.registerItemDef(makeDef(0, "testmod:wrench", ItemDef88.ITEM_TOOL));
+            McntDefs.registerItemDef(makeDef(1, "testmod:ingot", ItemDef88.ITEM_PLAIN));
 
             final FakeItem vanilla = new FakeItem("minecraft:chest", -1);
             FakeItem wrench = new FakeItem("testmod:wrench", 0);
@@ -185,7 +185,7 @@ public final class CreativeTabBridgeTest {
             FakeTabs.CACHED = null;
             FakeTabs.SEARCH = null;
             FakeMinecraft.INSTANCE = null;
-            ProxyItemFactory.resetRuntimeStateForTest();
+            McntDefs.clearItemDefs();
         }
     }
 
@@ -239,12 +239,12 @@ public final class CreativeTabBridgeTest {
     }
 
     private static void testReconnectWithExistingAndNewItemIncludesBothInSearch() throws Exception {
-        ProxyItemFactory.resetRuntimeStateForTest();
+        McntDefs.clearItemDefs();
         try {
-            ProxyItemFactory.registerItemDef(makeDef(0, "testmod:wrench", ItemDef88.ITEM_TOOL));
-            ProxyItemFactory.registerItemDef(makeDef(1, "testmod:ingot", ItemDef88.ITEM_PLAIN));
-            ProxyItemFactory.registerItemDef(makeDef(2, "testmod:gear", ItemDef88.ITEM_PLAIN));
-            ProxyItemFactory.registerItemDef(makeDef(3, "testmod:dust", ItemDef88.ITEM_PLAIN));
+            McntDefs.registerItemDef(makeDef(0, "testmod:wrench", ItemDef88.ITEM_TOOL));
+            McntDefs.registerItemDef(makeDef(1, "testmod:ingot", ItemDef88.ITEM_PLAIN));
+            McntDefs.registerItemDef(makeDef(2, "testmod:gear", ItemDef88.ITEM_PLAIN));
+            McntDefs.registerItemDef(makeDef(3, "testmod:dust", ItemDef88.ITEM_PLAIN));
 
             final FakeItem vanilla = new FakeItem("minecraft:chest", -1);
             FakeItem wrench = new FakeItem("testmod:wrench", 0);
@@ -341,15 +341,15 @@ public final class CreativeTabBridgeTest {
             FakeTabs.CACHED = null;
             FakeTabs.SEARCH = null;
             FakeMinecraft.INSTANCE = null;
-            ProxyItemFactory.resetRuntimeStateForTest();
+            McntDefs.clearItemDefs();
         }
     }
 
     private static void testGeneratorPropagatesWrappedVirtualMachineError() throws Exception {
-        ProxyItemFactory.resetRuntimeStateForTest();
+        McntDefs.clearItemDefs();
         try {
-            ProxyItemFactory.registerItemDef(makeDef(0, "testmod:wrench", ItemDef88.ITEM_TOOL));
-            ProxyItemFactory.registerItemDef(makeDef(1, "testmod:hammer", ItemDef88.ITEM_TOOL));
+            McntDefs.registerItemDef(makeDef(0, "testmod:wrench", ItemDef88.ITEM_TOOL));
+            McntDefs.registerItemDef(makeDef(1, "testmod:hammer", ItemDef88.ITEM_TOOL));
 
             final FakeItem wrench = new FakeItem("testmod:wrench", 0);
             final FakeItem hammer = new FakeItem("testmod:hammer", 1);
@@ -427,7 +427,7 @@ public final class CreativeTabBridgeTest {
             FakeTabs.CACHED = null;
             FakeTabs.SEARCH = null;
             FakeMinecraft.INSTANCE = null;
-            ProxyItemFactory.resetRuntimeStateForTest();
+            McntDefs.clearItemDefs();
         }
     }
 

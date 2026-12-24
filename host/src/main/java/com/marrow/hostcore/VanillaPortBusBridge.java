@@ -91,7 +91,7 @@ public final class VanillaPortBusBridge {
     private static final int FINGERPRINT_HEADER_BYTES = 16;
     private static final int FINGERPRINT_SLOT_BYTES = 24;
     private static final int[] EMPTY_INTS = new int[0];
-    private static final String GENERATED_BINARY_PREFIX = ProxyBlockFactory.GENERATED_PACKAGE.replace('/', '.');
+    private static final String GENERATED_BINARY_PREFIX = "com.marrow.mc264.";
     private static final String AIR_ITEM_ID = "minecraft:air";
     private static final String[] DIRECTION_NAMES = { "DOWN", "UP", "NORTH", "SOUTH", "WEST", "EAST" };
 
@@ -137,7 +137,7 @@ public final class VanillaPortBusBridge {
                     return Boolean.TRUE;
                 }
                 try {
-                    Field f = c.getDeclaredField(ProxyBlockFactory.FIELD_DEF_ID);
+                    Field f = c.getDeclaredField(McntDefs.FIELD_DEF_ID);
                     if (!Modifier.isStatic(f.getModifiers()) && f.getType() == int.class) {
                         return Boolean.TRUE;
                     }
@@ -1023,7 +1023,7 @@ public final class VanillaPortBusBridge {
 
     /** Returns the opposite canonical face ({@code 0..5}), or {@link #FACE_NONE} for non-directional values. */
     public static int oppositeFace(int face) {
-        return isDirectionalFace(face) ? ProxyBlockFactory.oppositeFace(face) : FACE_NONE;
+        return isDirectionalFace(face) ? McntDefs.oppositeFace(face) : FACE_NONE;
     }
 
     /**
@@ -1053,7 +1053,7 @@ public final class VanillaPortBusBridge {
         if (obj instanceof PortMirrorContainer) {
             return true;
         }
-        if (ProxyBlockFactory.unwrapPortContainer(obj) != null) {
+        if (false) {
             return true;
         }
         return PROXY_CLASS_CACHE.get(obj.getClass()).booleanValue();

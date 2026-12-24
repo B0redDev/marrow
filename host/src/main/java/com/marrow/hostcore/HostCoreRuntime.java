@@ -514,7 +514,6 @@ public final class HostCoreRuntime {
     private final McComponentSerializers.Legacy1710Serializer legacyComponentSerializer;
     private volatile McComponentSerializers.ModernComponentSerializer modernComponentSerializer;
     private volatile boolean modernPatchBridgeBound;
-    private volatile ProxyBlockFactory.StatePropTable blockStateProps;
 
     // Reusable thread-confined scratch buffers (zero allocation on hot paths).
     private final byte[] clientFrameScratch = new byte[(int) HostAbi.HOST_FRAME_BYTES];
@@ -2959,8 +2958,6 @@ public final class HostCoreRuntime {
             }
         } else {
             this.symbolTable = table;
-            ProxyBlockFactory.setSymbols(mcVersion, table);
-            ProxyItemFactory.setSymbols(mcVersion, table);
         }
         resetOwnedDefaultSoundDispatcher();
         return symbolTable;
@@ -3002,15 +2999,9 @@ public final class HostCoreRuntime {
             Msh2ShapeReader shapes = Msh2ShapeReader.parseFromMcnt(mcntRaw);
             if (shapes != null) {
                 this.shapeReader = shapes;
-                ProxyBlockFactory.setShapeReader(shapes);
             }
         } catch (IllegalArgumentException e) {
             diagRing.warn("MCNT_SHAPE_PARSE_FAIL", "Failed parsing MCNT shapes: " + e.getMessage());
-        }
-        try {
-            this.blockStateProps = ProxyBlockFactory.registerStatePropsFromMcnt(mcntRaw);
-        } catch (IllegalArgumentException e) {
-            diagRing.warn("MCNT_STATE_PROP_PARSE_FAIL", "Failed parsing MCNT block state props: " + e.getMessage());
         }
         if (baseDefIndex == 0 || mcntTableNonEmpty(mcntRaw, HostKeybindBridge.TBL_KEYBIND)) {
             List<HostKeybindBridge.KeybindSpec> decodedKb = mergeMcntKeybinds(
@@ -3157,7 +3148,7 @@ public final class HostCoreRuntime {
 
     private synchronized void installItemDefs(ItemDef88[] defs, boolean clearExisting) {
         if (clearExisting) {
-            ProxyItemFactory.clearItemDefs();
+            McntDefs.clearItemDefs();
             if (defs == null || defs.length == 0) {
                 this.itemDefs = new ItemDef88[0];
                 this.itemDefsByHash = Collections.emptyMap();
@@ -3169,7 +3160,7 @@ public final class HostCoreRuntime {
                 ItemDef88 d = copy[i];
                 if (d != null) {
                     map.put(Long.valueOf(d.idHash), d);
-                    ProxyItemFactory.registerItemDef(d);
+                    McntDefs.registerItemDef(d);
                 }
             }
             this.itemDefs = copy;
@@ -3190,7 +3181,7 @@ public final class HostCoreRuntime {
                 if (!map.containsKey(key)) {
                     map.put(key, d);
                 }
-                ProxyItemFactory.registerItemDef(d);
+                McntDefs.registerItemDef(d);
             }
         }
         this.itemDefs = combined;
@@ -3201,13 +3192,11 @@ public final class HostCoreRuntime {
     public Msh2ShapeReader loadShapes(byte[] msh2Raw) {
         if (msh2Raw == null || msh2Raw.length == 0) {
             this.shapeReader = Msh2ShapeReader.empty();
-            ProxyBlockFactory.setShapeReader(this.shapeReader);
             return this.shapeReader;
         }
         try {
             Msh2ShapeReader parsed = Msh2ShapeReader.parse(msh2Raw);
             this.shapeReader = parsed;
-            ProxyBlockFactory.setShapeReader(parsed);
             return parsed;
         } catch (IllegalArgumentException e) {
             diagRing.error("MSH2_INVALID", "Failed to parse MSH2 shape table: " + e.getMessage());
@@ -3218,17 +3207,13 @@ public final class HostCoreRuntime {
     /** Publishes this runtime's shape reader, port store, and item definitions into {@link ProxyBlockFactory} and {@link ProxyItemFactory}. */
     public synchronized void syncProxyFactories() {
         if (symbolTable != null) {
-            ProxyBlockFactory.setSymbols(mcVersion, symbolTable);
-            ProxyItemFactory.setSymbols(mcVersion, symbolTable);
         }
-        ProxyBlockFactory.setShapeReader(shapeReader);
-        ProxyBlockFactory.setPortStore(portStore);
         ItemDef88[] defs = itemDefs;
-        ProxyItemFactory.clearItemDefs();
+        McntDefs.clearItemDefs();
         for (int i = 0; i < defs.length; i++) {
             ItemDef88 d = defs[i];
             if (d != null) {
-                ProxyItemFactory.registerItemDef(d);
+                McntDefs.registerItemDef(d);
             }
         }
     }
@@ -5211,12 +5196,6 @@ public final class HostCoreRuntime {
         if (adapter instanceof BridgeAdapter) {
             ((BridgeAdapter) adapter).uninstall();
         }
-        if (ProxyBlockFactory.getPortStore() == portStore) {
-            ProxyBlockFactory.setPortStore(null);
-        }
-        if (ProxyBlockFactory.getShapeReader() == shapeReader) {
-            ProxyBlockFactory.setShapeReader(null);
-        }
     }
 
     private void publishBridgeAddresses() {
@@ -7104,10 +7083,10 @@ public final class HostCoreRuntime {
 
     /** Registers a validated {@code namespace:path} custom network channel for codec synthesis. */
     public boolean registerNetChannel(String channelId) {
-        if (shutdownDone || !HostNetPayloadBridge.isValidChannelId(channelId)) {
+        if (shutdownDone || !McntDefs.isValidChannelId(channelId)) {
             return false;
         }
-        if (HostNetPayloadBridge.DEFAULT_CHANNELS.contains(channelId)
+        if (McntDefs.DEFAULT_CHANNELS.contains(channelId)
                 || registeredNetChannels.contains(channelId)) {
             return true;
         }
@@ -7118,8 +7097,8 @@ public final class HostCoreRuntime {
             if (registeredNetChannels.contains(channelId)) {
                 return true;
             }
-            if (registeredNetChannels.size() + HostNetPayloadBridge.DEFAULT_CHANNELS.size()
-                    >= HostNetPayloadBridge.MAX_CHANNELS) {
+            if (registeredNetChannels.size() + McntDefs.DEFAULT_CHANNELS.size()
+                    >= McntDefs.MAX_CHANNELS) {
                 return false;
             }
             registeredNetChannels.add(channelId);
@@ -7129,10 +7108,10 @@ public final class HostCoreRuntime {
 
     /** Returns {@code true} when {@code channelId} is a built-in or registered custom channel. */
     public boolean isNetChannelAllowed(String channelId) {
-        if (channelId == null || !HostNetPayloadBridge.isValidChannelId(channelId)) {
+        if (channelId == null || !McntDefs.isValidChannelId(channelId)) {
             return false;
         }
-        return HostNetPayloadBridge.DEFAULT_CHANNELS.contains(channelId)
+        return McntDefs.DEFAULT_CHANNELS.contains(channelId)
             || registeredNetChannels.contains(channelId);
     }
 
@@ -7664,7 +7643,6 @@ public final class HostCoreRuntime {
     public long activeScreenPos64() { return activeScreenPos64; }
     public boolean isActiveScreenOpen() { return activeScreenOpen; }
     public VirtualPackV2 getVirtualPack() { return virtualPack; }
-    public ProxyBlockFactory.StatePropTable blockStateProps() { return blockStateProps; }
 
     /** Returns the active version-matched {@link ComponentInternBridge.StackSerializer} ({@code Legacy1710Serializer} on 1.7.10, {@code ModernComponentSerializer} on 1.21.1/26.1.2). */
     public ComponentInternBridge.StackSerializer<?> componentSerializer() {
@@ -7906,11 +7884,11 @@ public final class HostCoreRuntime {
     }
 
     static boolean mcntTableNonEmpty(byte[] sec, int tableIdx) {
-        if (sec == null || tableIdx < 0 || tableIdx >= ProxyEntityFactory.MCNT_TABLE_COUNT
-            || sec.length < ProxyEntityFactory.MCNT_HEADER_AND_DIR_BYTES) {
+        if (sec == null || tableIdx < 0 || tableIdx >= McntDefs.MCNT_TABLE_COUNT
+            || sec.length < McntDefs.MCNT_HEADER_AND_DIR_BYTES) {
             return false;
         }
-        int dirBase = ProxyEntityFactory.MCNT_HEADER_BYTES + tableIdx * ProxyEntityFactory.MCNT_DIR_ENTRY_BYTES;
+        int dirBase = McntDefs.MCNT_HEADER_BYTES + tableIdx * McntDefs.MCNT_DIR_ENTRY_BYTES;
         return Xxh64.le32(sec, dirBase + 4) != 0;
     }
 
@@ -7925,23 +7903,23 @@ public final class HostCoreRuntime {
         return trimmed.indexOf(':') >= 0 ? trimmed : ("minecraft:" + trimmed);
     }
 
-    static List<ProxyEntityFactory.EntityDef> mergeMcntEntities(
+    static List<McntDefs.EntityDef> mergeMcntEntities(
         List<byte[]> validMcnts, HostDiagRing diag, String errCode
     ) {
         if (validMcnts == null || validMcnts.isEmpty()) {
             return Collections.emptyList();
         }
-        Map<String, ProxyEntityFactory.EntityDef> merged = new LinkedHashMap<String, ProxyEntityFactory.EntityDef>();
+        Map<String, McntDefs.EntityDef> merged = new LinkedHashMap<String, McntDefs.EntityDef>();
         int offset = 0;
         for (int i = 0; i < validMcnts.size(); i++) {
             byte[] sec = validMcnts.get(i);
-            if (!mcntTableNonEmpty(sec, ProxyEntityFactory.TBL_ENTITY)) {
+            if (!mcntTableNonEmpty(sec, McntDefs.TBL_ENTITY)) {
                 continue;
             }
             try {
-                ProxyEntityFactory.EntityDef[] part = ProxyEntityFactory.parseEntities(sec, offset);
+                McntDefs.EntityDef[] part = McntDefs.parseEntities(sec, offset);
                 for (int j = 0; j < part.length; j++) {
-                    ProxyEntityFactory.EntityDef d = part[j];
+                    McntDefs.EntityDef d = part[j];
                     if (d == null || d.id == null || d.id.isEmpty()) {
                         continue;
                     }
@@ -7961,28 +7939,28 @@ public final class HostCoreRuntime {
             }
         }
         return merged.isEmpty()
-            ? Collections.<ProxyEntityFactory.EntityDef>emptyList()
-            : new ArrayList<ProxyEntityFactory.EntityDef>(merged.values());
+            ? Collections.<McntDefs.EntityDef>emptyList()
+            : new ArrayList<McntDefs.EntityDef>(merged.values());
     }
 
-    static List<ProxyEntityFactory.EnchantmentDef> mergeMcntEnchantments(
+    static List<McntDefs.EnchantmentDef> mergeMcntEnchantments(
         List<byte[]> validMcnts, HostDiagRing diag, String errCode
     ) {
         if (validMcnts == null || validMcnts.isEmpty()) {
             return Collections.emptyList();
         }
-        Map<String, ProxyEntityFactory.EnchantmentDef> merged =
-            new LinkedHashMap<String, ProxyEntityFactory.EnchantmentDef>();
+        Map<String, McntDefs.EnchantmentDef> merged =
+            new LinkedHashMap<String, McntDefs.EnchantmentDef>();
         int offset = 0;
         for (int i = 0; i < validMcnts.size(); i++) {
             byte[] sec = validMcnts.get(i);
-            if (!mcntTableNonEmpty(sec, ProxyEntityFactory.TBL_ENCHANTMENT)) {
+            if (!mcntTableNonEmpty(sec, McntDefs.TBL_ENCHANTMENT)) {
                 continue;
             }
             try {
-                ProxyEntityFactory.EnchantmentDef[] part = ProxyEntityFactory.parseEnchantments(sec, offset);
+                McntDefs.EnchantmentDef[] part = McntDefs.parseEnchantments(sec, offset);
                 for (int j = 0; j < part.length; j++) {
-                    ProxyEntityFactory.EnchantmentDef d = part[j];
+                    McntDefs.EnchantmentDef d = part[j];
                     if (d == null || d.id == null || d.id.isEmpty()) {
                         continue;
                     }
@@ -8002,8 +7980,8 @@ public final class HostCoreRuntime {
             }
         }
         return merged.isEmpty()
-            ? Collections.<ProxyEntityFactory.EnchantmentDef>emptyList()
-            : new ArrayList<ProxyEntityFactory.EnchantmentDef>(merged.values());
+            ? Collections.<McntDefs.EnchantmentDef>emptyList()
+            : new ArrayList<McntDefs.EnchantmentDef>(merged.values());
     }
 
     /**
@@ -8012,23 +7990,23 @@ public final class HostCoreRuntime {
      * declares effects, or deduplicated unsigned {@code idHash} ascending order when multiple packs
      * declare effects.
      */
-    static List<ProxyEntityFactory.EffectDef> mergeMcntEffectsInRuntimeOrder(
+    static List<McntDefs.EffectDef> mergeMcntEffectsInRuntimeOrder(
         List<byte[]> validMcnts, HostDiagRing diag, String errCode
     ) {
         if (validMcnts == null || validMcnts.isEmpty()) {
             return Collections.emptyList();
         }
         int nonEmptyPacks = 0;
-        ProxyEntityFactory.EffectDef[] singlePack = null;
-        List<ProxyEntityFactory.EffectDef> all = null;
+        McntDefs.EffectDef[] singlePack = null;
+        List<McntDefs.EffectDef> all = null;
         for (int i = 0; i < validMcnts.size(); i++) {
             byte[] sec = validMcnts.get(i);
-            if (!mcntTableNonEmpty(sec, ProxyEntityFactory.TBL_EFFECT)) {
+            if (!mcntTableNonEmpty(sec, McntDefs.TBL_EFFECT)) {
                 continue;
             }
-            ProxyEntityFactory.EffectDef[] part;
+            McntDefs.EffectDef[] part;
             try {
-                part = ProxyEntityFactory.parseEffects(sec, 0);
+                part = McntDefs.parseEffects(sec, 0);
             } catch (IllegalArgumentException e) {
                 if (diag != null) {
                     diag.warn(errCode, "Invalid MCNT effect table: " + e.getMessage());
@@ -8043,7 +8021,7 @@ public final class HostCoreRuntime {
                 singlePack = part;
             } else {
                 if (all == null) {
-                    all = new ArrayList<ProxyEntityFactory.EffectDef>(singlePack.length + part.length);
+                    all = new ArrayList<McntDefs.EffectDef>(singlePack.length + part.length);
                     for (int j = 0; j < singlePack.length; j++) {
                         all.add(singlePack[j]);
                     }
@@ -8057,16 +8035,16 @@ public final class HostCoreRuntime {
             return Collections.emptyList();
         }
         if (nonEmptyPacks == 1) {
-            List<ProxyEntityFactory.EffectDef> out =
-                new ArrayList<ProxyEntityFactory.EffectDef>(singlePack.length);
+            List<McntDefs.EffectDef> out =
+                new ArrayList<McntDefs.EffectDef>(singlePack.length);
             for (int i = 0; i < singlePack.length; i++) {
                 out.add(singlePack[i]);
             }
             return out;
         }
-        Collections.sort(all, new Comparator<ProxyEntityFactory.EffectDef>() {
+        Collections.sort(all, new Comparator<McntDefs.EffectDef>() {
             @Override
-            public int compare(ProxyEntityFactory.EffectDef a, ProxyEntityFactory.EffectDef b) {
+            public int compare(McntDefs.EffectDef a, McntDefs.EffectDef b) {
                 if (a == null && b == null) {
                     return 0;
                 }
@@ -8079,10 +8057,10 @@ public final class HostCoreRuntime {
                 return Long.compareUnsigned(a.idHash, b.idHash);
             }
         });
-        List<ProxyEntityFactory.EffectDef> deduped = new ArrayList<ProxyEntityFactory.EffectDef>(all.size());
+        List<McntDefs.EffectDef> deduped = new ArrayList<McntDefs.EffectDef>(all.size());
         Set<Long> seenHashes = new HashSet<Long>(all.size() * 2);
         for (int i = 0; i < all.size(); i++) {
-            ProxyEntityFactory.EffectDef d = all.get(i);
+            McntDefs.EffectDef d = all.get(i);
             if (d != null && seenHashes.add(Long.valueOf(d.idHash))) {
                 deduped.add(d);
             }
@@ -8125,58 +8103,11 @@ public final class HostCoreRuntime {
             : Collections.unmodifiableList(new ArrayList<HostKeybindBridge.KeybindSpec>(merged.values()));
     }
 
-    static Map<String, Object> indexRegisteredEntitiesById() {
-        ProxyEntityFactory.RegisteredEntity[] reg = ProxyEntityFactory.registeredEntities();
-        if (reg.length == 0) {
-            return Collections.emptyMap();
-        }
-        Map<String, Object> byId = new HashMap<String, Object>(reg.length * 2);
-        for (int i = 0; i < reg.length; i++) {
-            ProxyEntityFactory.RegisteredEntity re = reg[i];
-            if (re != null && re.id != null && re.entityType != null) {
-                String norm = normalizeContentId(re.id);
-                if (norm != null) {
-                    byId.put(norm, re.entityType);
-                }
-            }
-        }
-        return byId;
-    }
-
-    static Object findRegisteredEntityTypeByDefId(int defId) {
-        ProxyEntityFactory.RegisteredEntity[] reg = ProxyEntityFactory.registeredEntities();
-        for (int i = 0; i < reg.length; i++) {
-            ProxyEntityFactory.RegisteredEntity re = reg[i];
-            if (re != null && re.def != null && re.def.defId == defId && re.entityType != null) {
-                return re.entityType;
-            }
-        }
-        return null;
-    }
-
-    static Map<String, Object> indexRegisteredEffectsById() {
-        ProxyEntityFactory.RegisteredEffect[] reg = ProxyEntityFactory.registeredEffects();
-        if (reg.length == 0) {
-            return Collections.emptyMap();
-        }
-        Map<String, Object> byId = new HashMap<String, Object>(reg.length * 2);
-        for (int i = 0; i < reg.length; i++) {
-            ProxyEntityFactory.RegisteredEffect re = reg[i];
-            if (re != null && re.id != null && re.effect != null) {
-                String norm = normalizeContentId(re.id);
-                if (norm != null) {
-                    byId.put(norm, re.effect);
-                }
-            }
-        }
-        return byId;
-    }
-
     private static final ClassValue<Optional<Field>> PROXY_DEF_ID_FIELDS = new ClassValue<Optional<Field>>() {
         @Override
         protected Optional<Field> computeValue(Class<?> type) {
             try {
-                Field f = type.getField(ProxyBlockFactory.FIELD_DEF_ID);
+                Field f = type.getField(McntDefs.FIELD_DEF_ID);
                 if (f.getType() == int.class && !Modifier.isStatic(f.getModifiers())) {
                     f.setAccessible(true);
                     return Optional.of(f);

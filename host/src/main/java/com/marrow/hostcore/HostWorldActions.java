@@ -5251,7 +5251,7 @@ public final class HostWorldActions {
             if (direct != null) {
                 return direct;
             }
-            ItemDef88 def = id28 > 0 ? ProxyItemFactory.getItemDef(id28 - 1) : null;
+            ItemDef88 def = id28 > 0 ? McntDefs.getItemDef(id28 - 1) : null;
             if (def != null) {
                 Object byHash = itemsByHash.get(Long.valueOf(def.idHash));
                 if (byHash != null) {
