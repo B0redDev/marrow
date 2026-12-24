@@ -298,37 +298,6 @@ pub fn clear_telemetry(mut st: ShowcaseState) {
     st.telemetry_live = false
 }
 
-/// Samples live loaded mod metadata from `marrow.Host` (`mod_count`, `mod_info`, `mod_id`)
-/// and records the current `Host.dt()` frame duration into `st`.
-pub fn sync_host_telemetry(mut st: ShowcaseState) needs { marrow.Host } {
-    st.live_mods.clear()
-    let count: u32 = marrow.Host.mod_count()
-    let slot: u32 = 0u32
-    while slot < count {
-        let info: marrow.ModInfo = marrow.Host.mod_info(slot)
-        let raw_id: str = marrow.Host.mod_id(slot)
-        let id: str = if raw_id.len() > 0u64 { raw_id } else { "slot_${slot}" }
-        let name: str = id.clone()
-        st.live_mods.push(kit_studio.ModRowData {
-            slot: info.slot
-            id: move id
-            name: move name
-            caps_label: compact_caps_label(info.caps_mask)
-            has_host_caps: manifest.has_host_caps(info.caps_mask)
-            enabled: info.enabled
-            traps: info.traps
-            last_us: info.last_us
-            is_builtin: info.is_builtin
-        })
-        slot += 1u32
-    }
-    let dt: f32 = marrow.Host.dt()
-    if dt > 0.0f32 && std.f32.is_finite(dt) {
-        record_frame_sample(mut st, dt * 1000.0f32)
-    }
-    st.telemetry_live = true
-}
-
 /// Advances the vanilla container theme mode cyclically (`Light -> Dark -> HighContrast -> Light`).
 pub fn next_theme_mode(mode: theme.ThemeMode) -> theme.ThemeMode {
     match mode {
@@ -374,10 +343,6 @@ priv fn parse_bool_cfg(raw: str) -> bool {
         || eq_ascii_icase(b, "true")
         || eq_ascii_icase(b, "on")
         || eq_ascii_icase(b, "yes")
-}
-
-priv fn host_hud_suppressed() -> bool needs { marrow.Host } {
-    parse_bool_cfg(marrow.Host.cfg(HUD_HIDDEN_CFG_KEY, ""))
 }
 
 priv fn finite_pos(v: f32) -> f32 {
@@ -1374,81 +1339,7 @@ pub fn render_showcase_ui(
     ui.pop_clip(mut ctx)
 }
 
-/// Samples live telemetry from `marrow.Host` and renders the showcase onto `ctx`.
-pub fn render_showcase_ui_with_host(
-    mut st: ShowcaseState,
-    mut ctx: ui.UiContext,
-    screen_w: f32,
-    screen_h: f32,
-) needs { marrow.Host } {
-    if !st.open || host_hud_suppressed() {
-        return
-    }
-    sync_host_telemetry(mut st)
-    render_showcase_ui(mut st, mut ctx, screen_w, screen_h)
-}
-
 /// Convenience `.Hud2d` direct-context adapter that draws onto `ctx` using its viewport.
 pub fn on_hud_ui(mut st: ShowcaseState, mut ctx: ui.UiContext) {
     render_showcase_ui(mut st, mut ctx, ctx.width.to_f32(), ctx.height.to_f32())
-}
-
-/// Pure SDK `.Hud2d` hook emitting the showcase controls through `marrow.Ui` only
-/// (used by deterministic `marrow.SimHost` tests and generic `marrow.Ui` hosts).
-pub fn on_hud(mut st: ShowcaseState) needs { marrow.Ui } {
-    if !st.open {
-        return
-    }
-    let energy_detail: str = format_energy_detail(st.energy, ENERGY_CAP)
-    let panel: marrow.Rect = panel_rect(DEFAULT_HUD_W, DEFAULT_HUD_H)
-
-    let _hover_open: bool = marrow.Ui.panel(
-        "showcase.hover",
-        "Ember Forge",
-        marrow.rect(256.0f32, 6.0f32, 128.0f32, 48.0f32),
-    )
-    marrow.Ui.text("showcase.hover.detail", energy_detail, 264.0f32, 20.0f32, 0xAAAAAAFFu32)
-    marrow.Ui.text("showcase.hover.mod", "Ember", 264.0f32, 34.0f32, HOVER_MOD_COLOR)
-
-    if marrow.Ui.panel("showcase.panel", "Ember Forge", panel) {
-        if marrow.Ui.button("showcase.theme", theme_mode_label(st.mode), theme_button_rect(panel)) {
-            st.mode = next_theme_mode(st.mode)
-        }
-        let ti: u32 = 0u32
-        while ti < TAB_COUNT {
-            if marrow.Ui.tab("showcase.tab.${ti}", tab_label(ti), st.tab == ti, tab_rect(panel, ti)) {
-                st.tab = ti
-            }
-            ti += 1u32
-        }
-        let (rx, ry): (f32, f32) = redstone_button_origin(panel)
-        let rs_r: marrow.Rect = marrow.rect(rx, ry, kit_vanilla.ICON_BTN_SIZE, kit_vanilla.ICON_BTN_SIZE)
-        if marrow.Ui.button("showcase.redstone", redstone_label(st.redstone_mode), rs_r) {
-            let cur: u8 = if st.redstone_mode < kit_vanilla.REDSTONE_MODE_COUNT {
-                st.redstone_mode
-            } else {
-                kit_vanilla.REDSTONE_IGNORE
-            }
-            st.redstone_mode = (cur + 1u8) % kit_vanilla.REDSTONE_MODE_COUNT
-        }
-        let fluid_lbl: str = "Molten Ember: ${st.fluid_mb} / ${FLUID_CAP_MB} mB"
-        marrow.Ui.text("showcase.fluid", fluid_lbl, panel.x + 8.0f32, panel.y + 88.0f32, st.fluid_tint)
-    }
-
-    let drawer_r: marrow.Rect = inspector_rect(DEFAULT_HUD_W, DEFAULT_HUD_H)
-    if drawer_r.w > 0.0f32 && marrow.Ui.panel("showcase.studio", "Marrow Inspector", drawer_r) {
-        st.search = marrow.Ui.input(
-            "showcase.search",
-            st.search,
-            marrow.rect(drawer_r.x + INSPECTOR_PAD, drawer_r.y + 63.0f32, drawer_r.w - INSPECTOR_PAD * 2.0f32, INSPECTOR_SEARCH_H),
-        )
-        let samples: [f32; 20] = [0.0f32; 20]
-        let sample_n: u64 = collect_frame_samples(st, mut samples)
-        marrow.Ui.plot(
-            "showcase.spark",
-            samples[0u64..sample_n],
-            marrow.rect(drawer_r.x + INSPECTOR_PAD, drawer_r.y + 198.0f32, drawer_r.w - INSPECTOR_PAD * 2.0f32, SPARK_H),
-            0xDC1F3AFFu32,
-        )
-    }
 }

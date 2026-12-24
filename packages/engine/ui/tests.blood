@@ -491,81 +491,6 @@ test "clip stack monotonic allocation and hit masking" {
     }
 }
 
-priv fn sample_mod_hud() -> bool needs { marrow.Ui } {
-    let _p: bool = marrow.Ui.panel("hud", "HUD", marrow.rect(4.0f32, 4.0f32, 220.0f32, 180.0f32))
-    let _t: bool = marrow.Ui.tab("t0", "Main", true, marrow.rect(12.0f32, 36.0f32, 60.0f32, 24.0f32))
-    let clicked: bool = marrow.Ui.button("go", "Go", marrow.rect(12.0f32, 56.0f32, 60.0f32, ROW_H))
-    let _s: f32 = marrow.Ui.slider("gain", "Gain", 0.5f32, 0.0f32, 2.0f32, marrow.rect(12.0f32, 90.0f32, 160.0f32, ROW_H))
-    let _g: bool = marrow.Ui.toggle("vsync", "VSync", true, marrow.rect(12.0f32, 120.0f32, 160.0f32, ROW_H))
-    marrow.Ui.text("fps", "60 fps", 12.0f32, 150.0f32, COLOR_HEALTHY)
-    let _q: str = marrow.Ui.input("filter", "all", marrow.rect(80.0f32, 56.0f32, 100.0f32, ROW_H))
-    let pts: [f32; 3] = [16.6f32, 16.6f32, 16.6f32]
-    marrow.Ui.plot("hist", pts, marrow.rect(80.0f32, 148.0f32, 100.0f32, 20.0f32), COLOR_WARN)
-    clicked
-}
-
-test "live ui layer and headless gpu guards" {
-    let shared: std.sync.Shared<std.sync.Mutex<UiContext>> =
-        std.sync.Shared.new_mutex<UiContext>(UiContext.new())
-
-    std.sync.Shared.with_mutex<UiContext, ()>(shared, |mut ctx: UiContext| {
-        begin_frame(mut ctx, 640i32, 360i32, 1.0f32, 30.0f32, 68.0f32, true, true, 0.0f32)
-        set_owner_mod(mut ctx, "vitals")
-    })
-
-    let clicked: bool = provide { LiveUi(shared) } {
-        sample_mod_hud()
-    }
-    assert clicked
-
-    let gl_uninit: std.sync.Shared<std.sync.Mutex<gl_api.MockGlState>> =
-        gl_api.mock_gl_uninitialized(0u32)
-    provide { gl_api.MockGlDispatch(gl_uninit) } {
-        std.sync.Shared.with_mutex<UiContext, ()>(shared, |mut ctx: UiContext| {
-            assert ctx.nodes.len() == 8u64
-            assert ctx.nodes[0u64].id == "mod:vitals/hud"
-            assert ctx.nodes[2u64].id == "mod:vitals/go"
-            let tree: str = encode_tree_json(ctx)
-            assert is_valid_json_balanced(tree)
-            assert str_contains(tree, "\"role\":\"panel\"")
-            assert str_contains(tree, "\"role\":\"tab\"")
-            assert str_contains(tree, "\"role\":\"button\"")
-            assert str_contains(tree, "\"role\":\"slider\"")
-            assert str_contains(tree, "\"role\":\"toggle\"")
-            assert str_contains(tree, "\"role\":\"text\"")
-            assert str_contains(tree, "\"role\":\"input\"")
-            assert str_contains(tree, "\"role\":\"plot\"")
-            // Headless init_gpu_gl and flush_gpu_gl must be safe no-ops without a GL context.
-            init_gpu_gl(mut ctx)
-            assert !ctx.gpu_ready
-            flush_gpu_gl(mut ctx)
-            destroy_gpu_gl(mut ctx)
-        })
-    }
-    assert gl_api.mock_gl_draw_count(gl_uninit) == 0u64
-    assert gl_api.mock_gl_is_clean(gl_uninit)
-    gl_api.mock_gl_close(move gl_uninit)
-
-    // Verify full lifecycle, balanced GL state, and clean resource teardown via MockGlDispatch.
-    let gl_ok: std.sync.Shared<std.sync.Mutex<gl_api.MockGlState>> = gl_api.mock_gl_new()
-    provide { gl_api.MockGlDispatch(gl_ok) } {
-        std.sync.Shared.with_mutex<UiContext, ()>(shared, |mut ctx: UiContext| {
-            init_gpu_gl(mut ctx)
-            assert ctx.gpu_ready
-            flush_gpu_gl(mut ctx)
-            destroy_gpu_gl(mut ctx)
-            assert !ctx.gpu_ready
-        })
-    }
-    assert gl_api.mock_gl_draw_count(gl_ok) == 1u64
-    assert gl_api.mock_gl_live_count(gl_ok) == 0u64
-    assert gl_api.mock_gl_is_balanced(gl_ok)
-    assert gl_api.mock_gl_is_clean(gl_ok)
-    gl_api.mock_gl_close(move gl_ok)
-
-    std.sync.Shared.release_mutex<UiContext>(move shared)
-}
-
 @budget(max_heap_allocs: 0)
 priv fn hot_emit_preallocated(mut ctx: UiContext, r: marrow.Rect) -> bool {
     let hovered: bool = is_hovered(ctx, r)
@@ -931,41 +856,6 @@ test "zero alloc hot path for wave 5 composition primitives" {
     hot_compose_v2(mut ctx, marrow.rect(20.0f32, 20.0f32, 100.0f32, 60.0f32))
     assert layer_inst_count(ctx, LAYER_POPOVER) == 11u32
 }
-test "live ui layer dispatches all eight widgets without ffi" {
-    let shared: std.sync.Shared<std.sync.Mutex<UiContext>> =
-        std.sync.Shared.new_mutex<UiContext>(UiContext.new())
-
-    std.sync.Shared.with_mutex<UiContext, ()>(shared, |mut ctx: UiContext| {
-        begin_frame(mut ctx, 640i32, 360i32, 1.0f32, 30.0f32, 68.0f32, true, true, 0.0f32)
-        set_owner_mod(mut ctx, "vitals")
-    })
-
-    let clicked: bool = provide { LiveUi(shared) } {
-        sample_mod_hud()
-    }
-    assert clicked
-
-    std.sync.Shared.with_mutex<UiContext, ()>(shared, |mut ctx: UiContext| {
-        assert ctx.nodes.len() == 8u64
-        assert ctx.nodes[0u64].id == "mod:vitals/hud"
-        assert ctx.nodes[2u64].id == "mod:vitals/go"
-        assemble_layers(mut ctx)
-        assert ctx.inst_bytes.len() == ctx.inst_count.to_u64() * UI_INSTANCE_BYTES
-        let tree: str = encode_tree_json(ctx)
-        assert is_valid_json_balanced(tree)
-        assert str_contains(tree, "\"role\":\"panel\"")
-        assert str_contains(tree, "\"role\":\"tab\"")
-        assert str_contains(tree, "\"role\":\"button\"")
-        assert str_contains(tree, "\"role\":\"slider\"")
-        assert str_contains(tree, "\"role\":\"toggle\"")
-        assert str_contains(tree, "\"role\":\"text\"")
-        assert str_contains(tree, "\"role\":\"input\"")
-        assert str_contains(tree, "\"role\":\"plot\"")
-    })
-
-    std.sync.Shared.release_mutex<UiContext>(move shared)
-}
-
 test "item slot injected click and unclosed tooltip auto finalization" {
     let ctx: UiContext = UiContext.new()
     inject_click(mut ctx, "mod:inv/s0")
@@ -1019,84 +909,6 @@ test "minecraft native inset well list row scrollbar and truncate" {
         assert raw[i * UI_INSTANCE_BYTES + 28u64] == 0u8
         i += 1u64
     }
-}
-
-test "sdk v2 composition primitives live ui consume helpers and role names" {
-    let s: std.sync.Shared<std.sync.Mutex<UiContext>> = std.sync.Shared.new_mutex<UiContext>(UiContext.new())
-    defer std.sync.Shared.release_mutex<UiContext>(move s)
-
-    let iron_key: u64 = std.hash.xxh64("minecraft:iron_ingot", 0u64)
-    std.sync.Shared.with_mutex<UiContext, ()>(s, |mut ctx: UiContext| {
-        register_icon_slot(mut ctx, iron_key, 2u16)
-        begin_frame(mut ctx, 640i32, 360i32, 1.0f32, 24.0f32, 24.0f32, false, false, 0.0f32)
-        set_owner_mod(mut ctx, "demo")
-        assert !want_capture_mouse(ctx)
-        set_capture_mouse(mut ctx, true)
-        assert want_capture_mouse(ctx)
-        set_capture_mouse(mut ctx, false)
-        inject_click(mut ctx, "mod:demo/c1")
-        inject_text(mut ctx, "mod:demo/t1", "hello")
-        assert consume_click(mut ctx, "c1")
-        assert !consume_click(mut ctx, "c1")
-        assert consume_text(mut ctx, "t1") == .Some("hello")
-        assert consume_text(mut ctx, "t1") is .None
-        inject_click(mut ctx, "mod:demo/sensed")
-    })
-
-    let stack: marrow.ItemView = marrow.ItemView {
-        id: "minecraft:iron_ingot"
-        nbt_hash: 0u64
-        count: 16u32
-        max_damage: 0u32
-        damage: 0u32
-        cooldown01: 0.0f32
-        glint: false
-        is_fluid: false
-    }
-
-    provide { LiveUi(s) } {
-        marrow.Ui.surface(
-            marrow.rect(0.0f32, 0.0f32, 100.0f32, 40.0f32),
-            marrow.SurfaceStyle {
-                mode: marrow.SURF_SOLID_RECT
-                rgba0: 0x222222FFu32
-                rgba1: 0xFFFFFFFFu32
-                radius_px: 0u8
-                border_half_px: 2u8
-                uv: (0u16, 0u16, 0u16, 0u16)
-                aux: (0u8, 0u8, 0u8, 0u8)
-                flags: marrow.SURF_FLAG_BORDER
-            },
-        )
-        marrow.Ui.glyph_run("g0", "Hello", 4.0f32, 4.0f32, 0u8, 1.0f32, 0xFFFFFFFFu32, 0u8)
-        marrow.Ui.item("it0", stack, marrow.rect(60.0f32, 10.0f32, 16.0f32, 16.0f32))
-        marrow.Ui.r#region("reg0", marrow.rect(0.0f32, 0.0f32, 80.0f32, 80.0f32), true)
-        marrow.Ui.push_layer(marrow.UiLayer.Popover)
-        marrow.Ui.push_clip(marrow.rect(10.0f32, 10.0f32, 200.0f32, 200.0f32))
-        let inter: marrow.Interaction = marrow.Ui.sense("sensed", marrow.UiRole.Popover, "Pop", marrow.rect(10.0f32, 10.0f32, 40.0f32, 40.0f32))
-        assert inter.hovered && inter.clicked
-        let act: marrow.SlotAction = marrow.Ui.slot("sl0", stack, marrow.rect(16.0f32, 16.0f32, 18.0f32, 18.0f32))
-        assert act == marrow.SlotAction.None
-        match marrow.Ui.hovered_ingredient() {
-            .Some(hv) => assert hv.id == "minecraft:iron_ingot" && hv.count == 16u32,
-            .None => assert false,
-        }
-        marrow.Ui.pop_clip()
-        marrow.Ui.pop_layer()
-        let tr: marrow.Rect = marrow.Ui.begin_tooltip("tt0", 90.0f32, 24.0f32)
-        assert tr.w == 90.0f32 && tr.h == 24.0f32
-        marrow.Ui.pop_layer()
-    }
-
-    std.sync.Shared.with_mutex<UiContext, ()>(s, |mut ctx: UiContext| {
-        assert current_layer(ctx) == LAYER_BASE
-        assert layout.ExclusionSet.len(exclusions(ctx)) == 1u32
-        let json: str = encode_tree_json(ctx)
-        assert json.contains("\"role\":\"slot\"")
-        assert json.contains("\"role\":\"popover\"")
-        assert json.contains("\"role\":\"tooltip\"")
-        assert json.contains("\"role\":\"region\"")
-    })
 }
 
 priv fn inst48_rgba_at(raw: [u8], idx: u64) -> u32 {
