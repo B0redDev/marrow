@@ -2359,6 +2359,20 @@ test "issue_123_sim_host_merchant_offers_and_select_trade" {
     })
 }
 
+test "open_local_screen opens one screen at a time in SimHost" {
+    let s: std.sync.Shared<std.sync.Mutex<SimState>> = sim_new()
+    provide { SimHost(s) } {
+        assert !Ui.open_local_screen(0u16)
+        assert Ui.open_local_screen(7u16)
+        assert Ui.gui_screen_open() && Ui.gui_screen_id() == 7u32
+        assert !Ui.open_local_screen(8u16)
+        assert Ui.gui_screen_id() == 7u32
+        assert Ui.close_local_screen()
+        assert Ui.open_local_screen(8u16)
+    }
+    sim_close(move s)
+}
+
 test "entity riding, seats, rider_input codec, entity_set_pose, and event_target_entity in SimHost" {
     // RiderInput 4-byte wire codec round-trip.
     let ri: RiderInput = RiderInput { forward: -1i8, strafe: 1i8, jump: true, sneak: false, sprint: true }
@@ -2635,6 +2649,8 @@ test "sim_host_world_read_player_vitals_and_effects_and_codecs" {
 
     // All prior ABI v4 SDK schema hashes remain compatible.
     assert is_compatible_sdk_schema_hash(SDK_SCHEMA_HASH)
+    assert is_compatible_sdk_schema_hash(0x57A83DF823EDF11Fu64)
+    assert is_compatible_sdk_schema_hash(0x445ABFAD2B0A9CFAu64)
     assert is_compatible_sdk_schema_hash(0x0E35FF827C5260FDu64)
     assert is_compatible_sdk_schema_hash(0xD4CB3CDF305D6FB0u64)
     assert is_compatible_sdk_schema_hash(0xB0DCC11B2FC9317Au64)
