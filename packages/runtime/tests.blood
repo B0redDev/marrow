@@ -17370,7 +17370,7 @@ test "v276_rt_terrain_ingest_backpressure_and_slow_frame_log" {
             agent.reset_frame_spikes(mut core.agent)
             t += 1_046_449_000u64
             rt_slow_frame_on_begin(mut core, t, 75u64)
-            assert core.agent.spike_max_frame_us == 1_046_449u64
+            assert agent.spike_max_frame_us(core.agent) == 1_046_449u64
 
             // Resetting runtime flags clears the per-session counter.
             rt_reset_runtime_flags()

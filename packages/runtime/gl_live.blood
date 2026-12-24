@@ -4212,7 +4212,8 @@ priv fn rt_gl_aux_terrain_pipe_compute_budget(
     let csx: i32 = rt_floor_section_coord(cam_x)
     let csy: i32 = rt_floor_section_coord(cam_y)
     let csz: i32 = rt_floor_section_coord(cam_z)
-    if csx != tp.cam_sx || csy != tp.cam_sy || csz != tp.cam_sz {
+    let (cur_sx, cur_sy, cur_sz) = gpu.vtp_camera_section(tp)
+    if csx != cur_sx || csy != cur_sy || csz != cur_sz {
         gpu.VesselTerrainPipeline.set_camera(mut tp, csx, csy, csz)
     }
     let pending_sections: u64 = std.u64.saturating_add(
@@ -4454,11 +4455,12 @@ priv fn rt_gl_aux_terrain_step_async_frame(
             if (!allow_min_one || up_steps > 0u32) && std.sys.Clock.now() >= up_deadline {
                 break
             }
+            let (cur_sx, cur_sy, cur_sz) = gpu.vtp_camera_section(tp)
             let next_opt: Option<gpu.VtpMeshResult> = rt_vtp_pop_closest_ready(
                 mut hub.ready,
-                tp.cam_sx,
-                tp.cam_sy,
-                tp.cam_sz,
+                cur_sx,
+                cur_sy,
+                cur_sz,
             )
             let .Some(res) = next_opt else {
                 break

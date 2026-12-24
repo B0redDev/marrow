@@ -3985,6 +3985,12 @@ pub struct ClipScope {
     priv clip_floor: u8
 }
 
+/// Returns the current active clip-stack depth of `ctx` (`1` when only the root viewport clip is pushed).
+@budget(max_heap_allocs: 0)
+pub fn clip_depth(ctx: UiContext) -> u8 {
+    ctx.clip_depth
+}
+
 /// Returns an inactive `ClipScope` sentinel for which `restore_clip_scope` is
 /// a safe no-op.
 @budget(max_heap_allocs: 0)

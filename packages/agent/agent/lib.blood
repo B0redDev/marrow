@@ -1525,6 +1525,12 @@ pub fn reset_frame_spikes(mut srv: AgentServer) {
     srv.spike_max_frame_us = 0u64
 }
 
+/// Returns the maximum recorded frame delta in microseconds since the last world load.
+@budget(max_heap_allocs: 0)
+pub fn spike_max_frame_us(srv: AgentServer) -> u64 {
+    srv.spike_max_frame_us
+}
+
 /// Records an unclamped raw frame interval in nanoseconds into `spike_max_frame_us` so
 /// `GET /bench` reports the true worst-case spike even when `HF_DT_SEC` is clamped for simulation.
 pub fn record_raw_frame_spike_ns(mut srv: AgentServer, dt_ns: u64) {

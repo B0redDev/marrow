@@ -50,7 +50,7 @@ Mojang ships multiple game drops per year. Marrow does not maintain a branch for
   - During `0.x`: `loader.blood` queries `bmod_entry(BMOD_OP_ABI_VER, 1, 0)` and requires an exact 63-bit match (`SDK_SCHEMA_HASH & 0x7FFF_FFFF_FFFF_FFFF`).
   - At `1.0.0+`: replace exact equality with append-only `(abi_major, abi_minor)` and per-service prefix checks (`mod.major == host.major && mod.minor <= host.minor`) so a `1.0` `.bmod` loads cleanly on `1.1+` without recompiling, while a `1.2` `.bmod` fails loudly on `1.0`.
 - **Network Handshake ABI:** `NET_ABI_VERSION = 1` on channel `marrow:handshake`.
-- **Blood Toolchain Pin:** Every Marrow release pins one exact Blood compiler version in `release.json` and `MarrowMC/registry/runtime.json` (currently `0.0.19`). Players running prebuilt releases never need Blood, Clang, or Git installed.
+- **Blood Toolchain Pin:** Every Marrow release pins one exact Blood compiler version in `release.json` and `MarrowMC/registry/runtime.json` (`0.0.19` for `v0.3.2`; `0.0.22` on `main` for `v0.3.3+`, adding official `windows-x86_64` CI builds). Players running prebuilt releases never need Blood, Clang, or Git installed.
 
 ## 3. Mod Manifests (`marrow.blood`)
 

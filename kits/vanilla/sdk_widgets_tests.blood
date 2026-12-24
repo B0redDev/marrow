@@ -879,6 +879,12 @@ priv layer VtestFracUi(
     }
     fn set_scroll_offset(id: str, y: f32) { provide { marrow.SimHost(s) } { marrow.Ui.set_scroll_offset(id, y) } }
     fn capture_mouse() { provide { marrow.SimHost(s) } { marrow.Ui.capture_mouse() } }
+    fn set_focus(id: u64) { provide { marrow.SimHost(s) } { marrow.Ui.set_focus(id) } }
+    fn gui_screen_open() -> bool { provide { marrow.SimHost(s) } { marrow.Ui.gui_screen_open() } }
+    fn gui_screen_id() -> u32 { provide { marrow.SimHost(s) } { marrow.Ui.gui_screen_id() } }
+    fn set_clipboard(text: str) -> bool { provide { marrow.SimHost(s) } { marrow.Ui.set_clipboard(text) } }
+    fn send_chat(text: str) -> bool { provide { marrow.SimHost(s) } { marrow.Ui.send_chat(text) } }
+    fn close_local_screen() -> bool { provide { marrow.SimHost(s) } { marrow.Ui.close_local_screen() } }
 }
 
 priv fn vtest_assert_sharp_nine_slices(st: marrow.SimState, max_x: f32, max_y: f32) {
@@ -1172,6 +1178,12 @@ priv layer VtestClipUi(
     }
     fn set_scroll_offset(id: str, y: f32) { provide { marrow.SimHost(s) } { marrow.Ui.set_scroll_offset(id, y) } }
     fn capture_mouse() { provide { marrow.SimHost(s) } { marrow.Ui.capture_mouse() } }
+    fn set_focus(id: u64) { provide { marrow.SimHost(s) } { marrow.Ui.set_focus(id) } }
+    fn gui_screen_open() -> bool { provide { marrow.SimHost(s) } { marrow.Ui.gui_screen_open() } }
+    fn gui_screen_id() -> u32 { provide { marrow.SimHost(s) } { marrow.Ui.gui_screen_id() } }
+    fn set_clipboard(text: str) -> bool { provide { marrow.SimHost(s) } { marrow.Ui.set_clipboard(text) } }
+    fn send_chat(text: str) -> bool { provide { marrow.SimHost(s) } { marrow.Ui.send_chat(text) } }
+    fn close_local_screen() -> bool { provide { marrow.SimHost(s) } { marrow.Ui.close_local_screen() } }
 }
 
 priv fn vtest_assert_tooltip_clipped_before_pop(tr: std.sync.Shared<std.sync.Mutex<VtestClipTrace>>, expected: marrow.Rect) {

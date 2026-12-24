@@ -9133,3 +9133,9 @@ pub fn VesselTerrainPipeline.refresh_cull_grid_if_dirty(mut pipe: VesselTerrainP
         vtp_rebuild_cull_grid(mut pipe, dim)
     }
 }
+
+/// Returns the last mirrored camera section coordinates `(sx, sy, sz)` of `tp`.
+@budget(max_heap_allocs: 0)
+pub fn vtp_camera_section(tp: VesselTerrainPipeline) -> (i32, i32, i32) {
+    (tp.cam_sx, tp.cam_sy, tp.cam_sz)
+}
