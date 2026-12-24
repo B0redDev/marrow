@@ -382,7 +382,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Keep ComingFromCodeBeat, AgentTreeBeat, ShaderWipeBeat, and InstallMatrix calm and achromatic */
+/* Keep ComingFromCodeBeat, AgentTreeBeat, and ShaderWipeBeat calm and achromatic */
 .home-root .tag.cf-diff-delta {
   height: auto;
   padding: 0;
@@ -399,20 +399,6 @@
   background: var(--surface-2);
   color: var(--fg);
   box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.home-root .install-foot {
-  align-items: baseline;
-}
-
-.home-root .install-foot .install-note-stack {
-  flex: 1 1 320px;
-  min-width: 0;
-}
-
-.home-root .install-foot > .text-link {
-  white-space: nowrap;
-  flex-shrink: 0;
 }
 
 @media (max-width: 760px) {

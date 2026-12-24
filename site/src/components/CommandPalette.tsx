@@ -89,7 +89,6 @@ function getBaseIndex(): BaseSearchIndex {
     makeItem({ id: "go-api", label: "API reference", group: "Pages", hint: "/api/", action: { kind: "route", to: "/api/" } }),
     makeItem({ id: "go-pg", label: "Playground", group: "Pages", hint: "/playground/", action: { kind: "route", to: "/playground/" } }),
     makeItem({ id: "go-bench", label: "Benchmarks", group: "Home", hint: "#benchmarks", action: { kind: "route", to: "/#benchmarks" } }),
-    makeItem({ id: "go-install", label: "Install", group: "Home", hint: "#install", action: { kind: "route", to: "/#install" } }),
     makeItem({ id: "act-video", label: "View showcase", group: "Actions", action: { kind: "play-demo" } }),
     makeItem({ id: "act-compare", label: "Compare grading presets", group: "Actions", action: { kind: "compare-shaders" } }),
     makeItem({

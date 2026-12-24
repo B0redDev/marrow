@@ -573,58 +573,6 @@
   white-space: nowrap;
 }
 
-/* === INSTALL === */
-.install-block {
-  max-width: 720px;
-}
-
-.install-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-
-.install-foot {
-  margin-top: 14px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px 24px;
-  flex-wrap: wrap;
-  font-size: 12.5px;
-  line-height: 20px;
-  color: var(--fg-3);
-}
-
-.install-foot > span {
-  max-width: 56ch;
-}
-
-.install-note-stack {
-  display: grid;
-  min-width: 0;
-}
-
-.install-note {
-  grid-area: 1 / 1;
-  min-width: 0;
-  line-height: 20px;
-  text-wrap: pretty;
-}
-
-.install-note.is-hidden {
-  visibility: hidden;
-  pointer-events: none;
-  user-select: none;
-}
-
-.install-note-status.is-legacy {
-  color: var(--fg-2);
-}
-
 /* === HOMEPAGE V3: COMING-FROM CODE COMPARE === */
 .cf-diff {
   min-width: 0;

@@ -1,10 +1,10 @@
+import { useEffect } from "react";
 import { AgentTreeBeat } from "../components/AgentTreeBeat";
 import { ComingFromCodeBeat } from "../components/ComingFromCodeBeat";
 import { Ember3dBeat } from "../components/Ember3dBeat";
 import { GlslCompilerBeat } from "../components/GlslCompilerBeat";
 import { HeroTrailer } from "../components/HeroTrailer";
 import { PxArrowRight } from "../components/PixelIcons";
-import { InstallMatrix } from "../components/InstallMatrix";
 import { LiveBenchBeat } from "../components/LiveBenchBeat";
 import { ModsShowcaseBeat } from "../components/ModsShowcaseBeat";
 import { NativeUiBeat } from "../components/NativeUiBeat";
@@ -13,7 +13,7 @@ import { formatMiB, formatMs, LOADER_SIZES, PIPELINE_METRICS } from "../data/ben
 import { COMING_FROM_COUNT } from "../generated/docs";
 import { COMING_FROM_LINKS } from "../data/siteData";
 import { RECEIPT_SUMMARY } from "../generated/receipts";
-import { Link } from "../lib/router";
+import { Link, useRoute } from "../lib/router";
 import "../styles/home-clean.css";
 
 const HOW_IT_WORKS = [
@@ -44,6 +44,14 @@ const HOW_IT_WORKS = [
 ] as const;
 
 export function HomePage() {
+  const { hash, navigate } = useRoute();
+
+  useEffect(() => {
+    if (hash === "#install") {
+      navigate("/download/", { replace: true });
+    }
+  }, [hash, navigate]);
+
   return (
     <div className="home-root">
       <section className="hero" id="hero">
@@ -56,9 +64,9 @@ export function HomePage() {
               </p>
             </div>
             <div className="hero-actions">
-              <a href="#install" className="btn btn-primary">
-                Install
-              </a>
+              <Link href="/download/" className="btn btn-primary">
+                Download
+              </Link>
               <Link href="/docs/first-mod/" className="btn">
                 Build a mod
               </Link>
@@ -170,7 +178,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="sec" id="benchmarks">
+      <section className="sec sec-end" id="benchmarks">
         <div className="wrap">
           <div className="sec-head">
             <h2 className="sec-title">Under the hood and current numbers</h2>
@@ -229,18 +237,6 @@ export function HomePage() {
               <PxArrowRight size={10} />
             </Link>
           </div>
-        </div>
-      </section>
-
-      <section className="sec sec-end" id="install">
-        <div className="wrap">
-          <div className="sec-head">
-            <h2 className="sec-title">Try Marrow</h2>
-            <p className="sec-sub">
-              Install the CLI to launch a pack in PrismLauncher or create your first mod.
-            </p>
-          </div>
-          <InstallMatrix />
         </div>
       </section>
     </div>
