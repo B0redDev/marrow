@@ -84,24 +84,19 @@ public final class HostCoreRuntime {
     /** Native config key carrying the absolute path of the running {@code minecraft-*.jar}. */
     public static final String CFG_MC_JAR_PATH = "ui.mc_jar_path";
 
-    /** Native config key reporting whether draw-scoped G-buffer geometry rendered this frame. */
-    public static final String CFG_BLOODSTREAM_GEOM_DRAWN = "bloodstream.geom_drawn";
-
     /** Config key carrying {@link HostDiagRing#problemsJson} to the runtime, which serves it as {@code host_diag} in {@code GET /state}. */
     static final String CFG_HOST_DIAG = "host.diag";
     private static final int MAX_PUBLISHED_DIAG_CODES = 16;
 
     /** Native config key toggling vanilla directional block shading bypass ({@code "1"} = disabled). */
-    public static final String CFG_BLOODSTREAM_OLD_LIGHTING_DISABLED = "bloodstream.old_lighting_disabled";
+    public static final String CFG_SHADER_OLD_LIGHTING_DISABLED = "shader.old_lighting_disabled";
 
     static final String CHANNEL_MARROW_RAW = "marrow:raw";
     static final int NET_TARGET_BROADCAST = 0xFFFFFFFF;
     static final int NET_TARGET_TRACKING = 0x80000000;
 
-    /** Native config key publishing the retained off-heap {@code MMD2} model pack region descriptor. */
-    public static final String CFG_VESSEL_MMDL2_REGION = "vessel.mmdl2_region";
     /** Setting (config key or system property) that lets native terrain draw into an active shader pack's G-buffer. */
-    static final String CFG_VESSEL_SHADED_MDI = "vessel.shaded_mdi";
+    static final String CFG_TERRAIN_SHADED_MDI = "terrain.shaded_mdi";
     /** System property that stops vanilla from meshing sections the native terrain renderer draws (used by {@code bench-ab}). */
     static final String PROP_PERF_ENABLED = "marrow.perf.enabled";
 
@@ -568,8 +563,8 @@ public final class HostCoreRuntime {
     private volatile boolean shutdownDone;
     private volatile boolean strictSchemaHash;
     private volatile boolean schemaHashVerified;
-    private volatile boolean vesselReloadActive;
-    private volatile boolean shadedTerrainEnabled = parseSwitch(System.getProperty(CFG_VESSEL_SHADED_MDI), true);
+    private volatile boolean resourceReloadActive;
+    private volatile boolean shadedTerrainEnabled = parseSwitch(System.getProperty(CFG_TERRAIN_SHADED_MDI), true);
     private final float[] shaderMvScratch = new float[16];
     private final float[] shaderProjScratch = new float[16];
     private final float[] shaderLightmapMatScratch = new float[16];
@@ -1507,9 +1502,9 @@ public final class HostCoreRuntime {
 
     /** Applies the few settings the host itself reads; every other key only goes to the backend. */
     private void applyHostConfig(String key, String value) {
-        if (CFG_BLOODSTREAM_OLD_LIGHTING_DISABLED.equals(key)) {
+        if (CFG_SHADER_OLD_LIGHTING_DISABLED.equals(key)) {
             applyOldLightingConfig("1".equals(value));
-        } else if (CFG_VESSEL_SHADED_MDI.equals(key)) {
+        } else if (CFG_TERRAIN_SHADED_MDI.equals(key)) {
             this.shadedTerrainEnabled = parseSwitch(value, this.shadedTerrainEnabled);
         }
     }
@@ -3019,20 +3014,19 @@ public final class HostCoreRuntime {
     }
 
     /** Returns {@code true} while a resource-reload deduplication window is currently open. */
-    public boolean isVesselReloadActive() {
-        return vesselReloadActive;
+    public boolean isResourceReloadActive() {
+        return resourceReloadActive;
     }
 
-    /** Opens a resource-reload deduplication window in {@link VesselRuntime}. */
+    /** Opens a resource-reload deduplication window and invalidates the virtual pack index. */
     public void beginResourceReload() {
-        boolean wasReloading = vesselReloadActive;
-        vesselReloadActive = true;
+        resourceReloadActive = true;
         virtualPack.invalidateIndex();
     }
 
-    /** Closes the resource-reload deduplication window in {@link VesselRuntime}. */
+    /** Closes the resource-reload deduplication window and refreshes streamed fonts. */
     public void endResourceReload() {
-        vesselReloadActive = false;
+        resourceReloadActive = false;
         if (!dedicatedServer && initialized && backend.isBound() && !shutdownDone) {
             Object mc = this.lastClientInstance;
             streamMinecraftFontsFromContext(mc, shouldLogMissingAsciiFont(mc));
@@ -3135,8 +3129,8 @@ public final class HostCoreRuntime {
             this.shaderDisableListener = null;
         }
         this.shadowPass121Hook = null;
-        if (vesselReloadActive) {
-            vesselReloadActive = false;
+        if (resourceReloadActive) {
+            resourceReloadActive = false;
         }
         virtualPack.clear();
         synchronized (packetArenaLock) {
@@ -3270,7 +3264,7 @@ public final class HostCoreRuntime {
     private int dispatchCore(long hookBit) {
         boolean serializeIngest = (hookBit & CHUNK_INGEST_DRAIN_HOOKS) != 0L
             || ((activeCapsMask & HostAbi.CAP_WORLD_READ) != 0L
-                && !isVesselTerrainDrawActive()
+                && !isTerrainDrawActive()
                 && chunkIngestRing != null
                 && (hookBit & RENDER_GL_HOOKS_MASK) == 0L
                 && hookBit != HostAbi.HOOK_FRAME_END
@@ -4719,9 +4713,9 @@ public final class HostCoreRuntime {
     public boolean isBridgeInstalled() { return bridgeInstalled; }
     public long activeHooksMask() { return activeHooksMask; }
 
-    /** Returns {@code true} when native terrain MDI draw dispatch ({@link HostAbi#HOOK_VESSEL_TERRAIN_DRAW}) is active. */
-    boolean isVesselTerrainDrawActive() {
-        return (activeHooksMask & HostAbi.HOOK_VESSEL_TERRAIN_DRAW) != 0L;
+    /** Returns {@code true} when native terrain draw dispatch ({@link HostAbi#HOOK_TERRAIN_DRAW}) is active. */
+    boolean isTerrainDrawActive() {
+        return (activeHooksMask & HostAbi.HOOK_TERRAIN_DRAW) != 0L;
     }
 
     /** Returns {@code true} when a mod reads chunk sections (terrain hook or {@link HostAbi#CAP_WORLD_READ}), so changed ones must be ingested. */
@@ -4731,14 +4725,14 @@ public final class HostCoreRuntime {
             || (activeCapsMask & HostAbi.CAP_WORLD_READ) != 0L;
     }
 
-    /** Returns whether terrain keeps its native draw path while a shader pack is active ({@value #CFG_VESSEL_SHADED_MDI}, on by default). */
+    /** Returns whether terrain keeps its native draw path while a shader pack is active ({@value #CFG_TERRAIN_SHADED_MDI}, on by default). */
     boolean isShadedTerrainEnabled() {
         return shadedTerrainEnabled;
     }
 
     /** Shader packs may still draw vanilla sections, so the G-buffer must be free. */
     private boolean nativeTerrainReplacesVanilla() {
-        return isVesselTerrainDrawActive()
+        return isTerrainDrawActive()
             && MarrowBridge.gbufferListener == null
             && MarrowBridge.gbufferDrawListener == null;
     }

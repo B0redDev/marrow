@@ -408,7 +408,7 @@ public final class HostCoreAgent {
      */
     public static int parseMcVersion(String raw) {
         if (raw == null || raw.trim().isEmpty()) {
-            return HostAbi.MC_26_1_2;
+            return HostAbi.MC_26_4_1;
         }
         String s = raw.trim();
         if ("1.7.10".equals(s)) {

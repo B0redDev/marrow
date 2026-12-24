@@ -115,7 +115,7 @@ public final class HostCoreIntegrationTest {
         checkEq(HostAbi.MC_1_7_10, HostCoreAgent.parseMcVersion("1.7.10"), "mc 1.7.10");
         checkEq(HostAbi.MC_1_21_1, HostCoreAgent.parseMcVersion("1.21.1"), "mc 1.21.1");
         checkEq(HostAbi.MC_26_1_2, HostCoreAgent.parseMcVersion("26.1.2"), "mc 26.1.2");
-        checkEq(HostAbi.MC_26_1_2, HostCoreAgent.parseMcVersion(null), "mc null default");
+        checkEq(HostAbi.MC_26_4_1, HostCoreAgent.parseMcVersion(null), "mc null default");
         checkEq(12004, HostCoreAgent.parseMcVersion("1.20.4"), "mc 1.20.4");
         checkEq(260100, HostCoreAgent.parseMcVersion("260100"), "mc numeric");
         expectThrows(IllegalArgumentException.class, "bad mc", new ThrowingRunnable() {

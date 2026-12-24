@@ -806,16 +806,16 @@ public final class HostCoreRuntimeTest {
         HostCoreRuntime rt = new HostCoreRuntime(b, tmp.resolve("v4-rt"), HostAbi.MC_1_21_1, true, false, false);
         try {
             rt.init(1L);
-            check(!rt.isVesselTerrainDrawActive(), "isVesselTerrainDrawActive false when bit 41 clear");
+            check(!rt.isTerrainDrawActive(), "isTerrainDrawActive false when bit 41 clear");
             check(!rt.isTerrainIngestActive(), "isTerrainIngestActive false when hooks and caps clear");
             rt.hostFrame().putInt(HostCoreRuntime.HF_ACTIVE_CAPS_MASK, (int) HostAbi.CAP_WORLD_READ);
             rt.syncHooksMask();
             check(rt.isTerrainIngestActive(), "isTerrainIngestActive true when CAP_WORLD_READ set");
-            check(!rt.isVesselTerrainDrawActive(), "isVesselTerrainDrawActive stays false with only CAP_WORLD_READ");
+            check(!rt.isTerrainDrawActive(), "isTerrainDrawActive stays false with only CAP_WORLD_READ");
             rt.hostFrame().putInt(HostCoreRuntime.HF_ACTIVE_CAPS_MASK, 0);
-            rt.hostFrame().putLong(HostAbi.HF_ACTIVE_HOOKS_MASK, HostAbi.HOOK_VESSEL_TERRAIN_DRAW);
+            rt.hostFrame().putLong(HostAbi.HF_ACTIVE_HOOKS_MASK, HostAbi.HOOK_TERRAIN_DRAW);
             rt.syncHooksMask();
-            check(rt.isVesselTerrainDrawActive(), "isVesselTerrainDrawActive true when bit 41 set");
+            check(rt.isTerrainDrawActive(), "isTerrainDrawActive true when bit 41 set");
 
             OffHeapRegion hf = rt.hostFrame();
             hf.putInt(HostAbi.HF_TERRAIN_DRAW_PASS_MASK, 0);
