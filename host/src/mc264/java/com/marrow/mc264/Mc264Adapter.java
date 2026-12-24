@@ -127,10 +127,12 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Inventory;
@@ -303,6 +305,10 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
     private final ArrayList<Entity> mirrorEntities = new ArrayList<>(256);
     private long[] mirrorPassengerLinks = new long[64];
     private final byte[] mirrorBatchBuf = new byte[64 * 1024];
+    /** Does {@code WorldWrite.act}; server thread only. */
+    private final WorldActs acts;
+    /** What is around the local player on another's server; client thread only. */
+    private final SenseFeed clientSenses = new SenseFeed();
     private final byte[] serverInvBuf = new byte[PlayerInvSync.PLAYER_INV_SNAPSHOT_BYTES];
     private final byte[] serverInvBatchBuf = new byte[
         MEM1_HEADER_BYTES + MEM1_PLAYER_INV_HEADER_BYTES + MEM1_MAX_PLAYER_INV_PER_BATCH * MEM1_PLAYER_INV_BYTES];
@@ -491,6 +497,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.audio = new MarrowOpenAlAudio(this.runtime);
         this.worldBridge = this.runtime.isDedicatedServer() ? null : new RenderpearlWorldBridge();
+        this.acts = new WorldActs(this.runtime);
     }
 
     public static Mc264Adapter active() {
@@ -1470,8 +1477,14 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
                     | (e.isInvisible() ? (1 << 4) : 0)
                     | (e.isCurrentlyGlowing() ? (1 << 5) : 0)
                     | (e.isOnFire() ? (1 << 6) : 0)
-                    | (!e.isAlive() ? (1 << 7) : 0);
-                float hp = e instanceof LivingEntity le ? le.getHealth() : 0.0f;
+                    | (!e.isAlive() ? (1 << 7) : 0)
+                    | (e instanceof Enemy ? (1 << 8) : 0)
+                    | (!(e instanceof Enemy) && e instanceof OwnableEntity pet && pet.getOwnerReference() != null ? (1 << 9) : 0);
+                float hp = 0.0f;
+                if (e instanceof LivingEntity le) {
+                    hp = le.getHealth();
+                    eFlags |= le.hurtTime > 0 ? (1 << 10) : 0;
+                }
                 putLe64(buf, pos, liveEntityId(e.getId()));
                 putLe64(buf, pos + 8, entityTypeHash(e.getType()));
                 putLe32(buf, pos + 16, dimensionId(e.level()));
@@ -2283,6 +2296,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
                 }
                 yield false;
             }
+            case HostAbi.CMD_ACT -> acts.accept(srv, flags, payload, offset, length);
             case HostAbi.CMD_CHUNK_FORCE -> {
                 if (length < HostAbi.CMD_CHUNK_FORCE_BYTES) {
                     yield false;
@@ -4341,6 +4355,13 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
             } else {
                 ad.clientItemDetails.onInactive(ad.runtime);
             }
+            if (mc.level != null && ad.runtime.isWorldReadActive()) {
+                Player local = asPlayer(mc.player);
+                ad.clientSenses.around(liveEntityId(local.getId()), local, 0.0f);
+                ad.clientSenses.publish(ad.runtime);
+            } else {
+                ad.clientSenses.clear();
+            }
         }
         ad.syncLogicalInput(mc);
         if (ad.isClientChunkOwner()) {
@@ -4994,6 +5015,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         ad.textInputOwned = false;
         ad.syncScreenOpenFlag(mc);
         ad.localCrosshair = CrosshairSnapshot.NONE;
+        ad.clientSenses.clear();
         ad.resetHudMirrorLocal();
         ad.audio.onWorldClosed();
         ad.leaveRemoteServer();
@@ -5014,6 +5036,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         ad.chunkIngestTouched = false;
         ad.lastWarnedMirrorBudgetEvents = 0L;
         ad.lastClientLevel = null;
+        ad.clientSenses.clear();
         ad.resetHudMirrorLocal();
         ad.audio.shutdown();
         ad.worldBridge.close();
@@ -5295,6 +5318,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         if (ad == null) {
             return;
         }
+        ad.acts.stop(ad.server != null ? ad.server : srv);
         ad.server = srv;
         ad.serverWorldLoaded = false;
         ad.warnedPortSyncOverflow = false;
@@ -5315,6 +5339,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         }
         ad.server = srv;
         ad.transientToMcId.clear();
+        ad.acts.stop(srv);
         ad.serverPlayerInvHashes.clear();
         ad.serverPlayerInvGens.clear();
         ad.serverItemDetails.resetLocal();
@@ -5636,6 +5661,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
             if (ad.lightPass != null) {
                 ad.lightPass.clearLevel();
             }
+            ad.clientSenses.clear();
             ad.lastTagsClientLevel = null;
             ad.lastToolsClientLevel = null;
         }
@@ -6376,10 +6402,21 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
             ad.publishVanillaCatalogAndRecipesIfNeeded(srv);
             ad.drainDirtyContainerPorts(srv);
             ad.syncWatchedRedstone();
+            long actCaps = ad.runtime.activeCapsMask();
+            boolean hasWorldRead = (actCaps & HostAbi.CAP_WORLD_READ) != 0L;
+            boolean hasWorldWrite = (actCaps & HostAbi.CAP_WORLD_WRITE) != 0L;
             if (ad.runtime.isEntityMirrorActive()) {
                 ad.streamEntityMirror(srv);
             } else {
                 ad.serverItemDetails.onInactive(ad.runtime);
+            }
+            if (hasWorldRead || hasWorldWrite) {
+                if (!hasWorldWrite) {
+                    ad.acts.cancelAll(srv);
+                }
+                ad.acts.tick(srv, hasWorldRead);
+            } else {
+                ad.acts.stop(srv);
             }
             ad.drainServerChunkIngest(srv);
         }
@@ -6414,6 +6451,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         ad.chunkIngestQueue.unloadAllTracked();
         ad.pendingHandshakes.clear();
         ad.transientToMcId.clear();
+        ad.acts.stop(srv);
         ad.serverPlayerInvHashes.clear();
         ad.serverPlayerInvGens.clear();
         ad.serverItemDetails.resetLocal();
@@ -6572,6 +6610,9 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         Mc264Adapter ad = active;
         if (ad == null || victim == null) {
             return false;
+        }
+        if (ad.acts.keepsOff(victim, source, amount)) {
+            return true;
         }
         Entity attacker = source != null ? source.getEntity() : null;
         return ad.runtime.dispatchCombatDamage(
@@ -6975,6 +7016,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
                 new MarrowPayload(MarrowPayload.typeFor(VersionPolicy.HANDSHAKE_CHANNEL), frame)
             ));
         }
+        ad.acts.join(player, ad.server != null ? ad.server : player.level().getServer());
         ad.runtime.playerInvSync().registerPlayer(liveEntityId(player.getId()));
         ad.pushPlayerEvent(HostAbi.EV_PLAYER_JOIN, player);
         ad.runtime.dispatchIfActive(HostAbi.HOOK_PLAYER_JOIN);
@@ -6987,6 +7029,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         Mc264Adapter ad = active;
         if (ad != null) {
             ad.pendingHandshakes.remove(player.getUUID());
+            ad.acts.leave(player, ad.server != null ? ad.server : player.level().getServer());
             long eid = liveEntityId(player.getId());
             Long eidKey = Long.valueOf(eid);
             ad.serverPlayerInvHashes.remove(eidKey);
