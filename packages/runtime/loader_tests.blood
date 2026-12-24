@@ -1105,9 +1105,9 @@ test "vtable_dispatch_roundtrip_via_all_11_bmod_layers" {
                 assert tres.moved == -4i64 && tres.simulated
                 marrow.WorldWrite.mark_section_dirty(0i32, 1i32, 2i32, 3i32)
                 assert marrow.WorldWrite.open_screen(1u32, 7u16, 0i32, 1i32, 2i32, 3i32)
-                let ppos: marrow.Vec3d = marrow.WorldRead.player_pos()
+                let ppos: marrow.Vec3d = marrow.WorldRead.player_pos(0u32)
                 assert ppos.x == 12.5f64 && ppos.y == 64.25f64 && ppos.z == -7.75f64
-                assert marrow.WorldRead.player_dim() == -1i32
+                assert marrow.WorldRead.player_dim(0u32) == -1i32
                 assert marrow.WorldWrite.port_register(0i32, 10i32, 64i32, 0i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM, marrow.PORT_ACCESS_BOTH, 64i64)
                 assert marrow.WorldWrite.port_register(0i32, 11i32, 64i32, 0i32, mesh.FACE_WEST, marrow.PORT_DOMAIN_ITEM, marrow.PORT_ACCESS_BOTH, 64i64)
                 assert marrow.WorldWrite.port_insert(0i32, 10i32, 64i32, 0i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM, item_k.bits, 0u32, 20i64, false) == 20i64
@@ -1122,7 +1122,7 @@ test "vtable_dispatch_roundtrip_via_all_11_bmod_layers" {
                 assert marrow.WorldWrite.player_effect(p_eid.bits, 0x5555u64, 120i32, 1u8, false, true)
                 assert marrow.WorldWrite.player_effect(p_eid.bits, 0x5555u64, 0i32, 0u8, false, false)
                 assert !marrow.WorldWrite.port_sync_state(0i32, 10i32, 64i32, 0i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM, item_k.bits, 0u32, 4i64)
-                assert marrow.WorldWrite.close_screen()
+                assert marrow.WorldWrite.close_screen(0u32)
                 assert marrow.WorldWrite.chunk_force(0i32, -3i32, 7i32, true)
                 assert marrow.WorldRead.is_loaded(0i32, -3i32, 7i32)
                 assert marrow.WorldWrite.chunk_force(0i32, -3i32, 7i32, false)
@@ -1572,9 +1572,9 @@ test "mrt_svc_dispatch_cross_mod_portbus_state_handles_cfg_pose_and_mesh_v32" {
                 assert marrow.WorldWrite.port_extract(0i32, 1i32, 64i32, 0i32, mesh.FACE_WEST, marrow.PORT_DOMAIN_ITEM, cobble, 0u32, 1i64, false) == 0i64
 
                 // (d) player_pos and player_dim return live pose.
-                let lp: marrow.Vec3d = marrow.WorldRead.player_pos()
+                let lp: marrow.Vec3d = marrow.WorldRead.player_pos(0u32)
                 assert lp.x == 100.5f64 && lp.y == 70.0f64 && lp.z == -42.25f64
-                assert marrow.WorldRead.player_dim() == 1i32
+                assert marrow.WorldRead.player_dim(0u32) == 1i32
             }
         }
 
@@ -2325,7 +2325,7 @@ priv fn lt_zero_alloc_w7_sdk_data(
     )
     let r_close: i32 = svc_dispatch_with_handles(
         abi_vtable.SVC_WORLD_WRITE, caps, flags, 0u64, slot_owner,
-        marrow.OP_WW_CLOSE_SCREEN, 0u64, 0u32, out_addr, 1u32, 0u64, bh,
+        marrow.OP_WW_CLOSE_SCREEN, req_sync_addr, 4u32, out_addr, 1u32, 0u64, bh,
     )
     let cmd_buf: [u8; 32] = [0u8; 32]
     let popped: bool = if dual_ring_cmd_pop(cc_ring, mut cmd_buf) is .Some((op, fl, n)) {
@@ -2564,11 +2564,11 @@ test "mrt_svc_dispatch_read_clot_section_port_sync_state_and_close_screen" {
         b2.out_flags = wire.OUT_UNGRAB_CURSOR
         std.hot.box_put<HostBridge>(bh, move b2)
         // TOO_SMALL must not clear screen state or push a command.
-        assert lt_raw_mrt_call(abi_vtable.SVC_WORLD_WRITE, slot_a, marrow.OP_WW_CLOSE_SCREEN, empty_in, mut empty_out) == abi_vtable.SVC_ERR_TOO_SMALL
+        assert lt_raw_mrt_call(abi_vtable.SVC_WORLD_WRITE, slot_a, marrow.OP_WW_CLOSE_SCREEN, [0u8, 0u8, 0u8, 0u8], mut empty_out) == abi_vtable.SVC_ERR_TOO_SMALL
         provide { LiveMrtInvoker(seen) } {
             provide { marrow.BmodCoreLayer(ctx_a), marrow.BmodWorldWriteLayer(ctx_a) } {
                 assert marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 42u32
-                assert marrow.WorldWrite.close_screen()
+                assert marrow.WorldWrite.close_screen(0u32)
                 assert !marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
             }
         }
@@ -3493,7 +3493,7 @@ priv fn mock_owner_take_down(path: str) needs { sys.SysC, RtC } {
         wire.put_u64_le(mut stock, 0u64, amount.to_u64())
         assert marrow.Save.save_blob(MOCK_SAVE_STOCK, stock)
         assert marrow.WorldWrite.port_unregister(0i32, 1i32, 64i32, 1i32, world_mirror.FACE_NONE, marrow.PORT_DOMAIN_ITEM)
-        assert marrow.WorldWrite.close_screen()
+        assert marrow.WorldWrite.close_screen(0u32)
         assert marrow.Save.save_blob(1u64, "the last save of ${path}")
         RtHost.set_cfg("owner.build", "stopped")
     }
@@ -7314,13 +7314,13 @@ test "rtw_open_screen_updates_active_screen_and_fails_closed_on_ring_full" {
         std.hot.box_put<HostBridge>(bh, move b4)
         provide { LiveMrtInvoker(seen) } {
             provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
-                assert marrow.WorldWrite.close_screen()
+                assert marrow.WorldWrite.close_screen(0u32)
                 assert !marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
 
                 // Opening screen id 0 sets screen_open = true with id 0; closing returns both to false/0.
                 assert marrow.WorldWrite.open_screen(7u32, 0u16, 0i32, 0i32, 0i32, 0i32)
                 assert marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
-                assert marrow.WorldWrite.close_screen()
+                assert marrow.WorldWrite.close_screen(0u32)
                 assert !marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
 
                 // Host vanilla screen flag remains visible after close and clears when host resets it.
@@ -7457,12 +7457,12 @@ test "close_screen_preserves_state_on_rejected_command_ring" {
         // WorldWrite.close_screen (vtable and direct layer) returns false and preserves ID and cursor flags.
         provide { LiveMrtInvoker(seen) } {
             provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
-                assert !marrow.WorldWrite.close_screen()
+                assert !marrow.WorldWrite.close_screen(0u32)
                 assert marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 42u32
             }
         }
         provide { RuntimeWorldWrite(bh) } {
-            assert !marrow.WorldWrite.close_screen()
+            assert !marrow.WorldWrite.close_screen(0u32)
         }
         let b3: HostBridge = std.hot.box_take<HostBridge>(bh)
         assert b3.screen_open && b3.active_screen_id == 42u32
@@ -7477,7 +7477,7 @@ test "close_screen_preserves_state_on_rejected_command_ring" {
             assert !RtWorld.close_screen(7u32)
         }
         provide { RuntimeWorldWrite(bh) } {
-            assert !marrow.WorldWrite.close_screen()
+            assert !marrow.WorldWrite.close_screen(0u32)
         }
         let b4: HostBridge = std.hot.box_take<HostBridge>(bh)
         assert b4.screen_open && b4.active_screen_id == 42u32

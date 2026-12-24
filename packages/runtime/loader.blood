@@ -5116,14 +5116,16 @@ priv fn svc_dispatch_world_read(
         let _ok: bool = marrow.encode_stack_handle(mut out_buf, sh)
         svc_reply_bytes(out_ptr, out_cap, out_buf)
     } else if op == marrow.OP_WR_PLAYER_POS {
-        if in_bytes.len() != 0u64 { return abi_vtable.SVC_ERR_BAD_ARG }
-        let pos: marrow.Vec3d = provide { RuntimeWorldRead(bh) } { marrow.WorldRead.player_pos() }
+        if in_bytes.len() != 4u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        let .Some(pid) = marrow.decode_u32_resp(in_bytes) else { return abi_vtable.SVC_ERR_BAD_ARG }
+        let pos: marrow.Vec3d = provide { RuntimeWorldRead(bh) } { marrow.WorldRead.player_pos(pid) }
         let out_buf: [u8; 24] = [0u8; 24]
         let _ok: bool = marrow.encode_vec3d(mut out_buf, pos)
         svc_reply_bytes(out_ptr, out_cap, out_buf)
     } else if op == marrow.OP_WR_PLAYER_DIM {
-        if in_bytes.len() != 0u64 { return abi_vtable.SVC_ERR_BAD_ARG }
-        let dim: i32 = provide { RuntimeWorldRead(bh) } { marrow.WorldRead.player_dim() }
+        if in_bytes.len() != 4u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        let .Some(pid) = marrow.decode_u32_resp(in_bytes) else { return abi_vtable.SVC_ERR_BAD_ARG }
+        let dim: i32 = provide { RuntimeWorldRead(bh) } { marrow.WorldRead.player_dim(pid) }
         svc_reply_i32(out_ptr, out_cap, dim)
     } else if op == marrow.OP_WR_PORT_QUERY_NEIGHBOR {
         if in_bytes.len() != marrow.PORT_ENDPOINT_KEY_WIRE_BYTES { return abi_vtable.SVC_ERR_BAD_ARG }
@@ -5581,11 +5583,10 @@ priv fn svc_dispatch_world_write(
         std.hot.box_put<HostBridge>(bh, move b)
         svc_reply_bool(out_ptr, out_cap, ok)
     } else if op == marrow.OP_WW_CLOSE_SCREEN {
-        if in_bytes.len() != 0u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        if in_bytes.len() != 4u64 { return abi_vtable.SVC_ERR_BAD_ARG }
         if out_cap < 1u32 { return abi_vtable.SVC_ERR_TOO_SMALL }
-        let b: HostBridge = std.hot.box_take<HostBridge>(bh)
-        let ok: bool = rtw_close_screen(mut b)
-        std.hot.box_put<HostBridge>(bh, move b)
+        let .Some(pid) = marrow.decode_u32_resp(in_bytes) else { return abi_vtable.SVC_ERR_BAD_ARG }
+        let ok: bool = provide { RuntimeWorldWrite(bh) } { marrow.WorldWrite.close_screen(pid) }
         svc_reply_bool(out_ptr, out_cap, ok)
     } else if op == marrow.OP_WW_CHUNK_FORCE {
         if in_bytes.len() != marrow.CHUNK_FORCE_REQ_WIRE_BYTES { return abi_vtable.SVC_ERR_BAD_ARG }

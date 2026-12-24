@@ -2363,22 +2363,26 @@ pub layer BmodWorldReadLayer(ctx: VtableCallCtx): WorldRead needs { VtableInvoke
         wire.put_u16_le(mut req, 18u64, slot)
         bmod_call_stack_handle(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_PORT_SLOT_GET, req)
     }
-    fn player_pos() -> Vec3d {
+    fn player_pos(player_id: u32) -> Vec3d {
         let zero: Vec3d = Vec3d { x: 0.0f64, y: 0.0f64, z: 0.0f64 }
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_READ) {
             return zero
         }
+        let req: [u8; 4] = [0u8; 4]
+        let _ = encode_u32_resp(mut req, player_id)
         let out: [u8; 24] = [0u8; 24]
-        let .Some(n) = bmod_call_fixed(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_PLAYER_POS, "", mut out) else {
+        let .Some(n) = bmod_call_fixed(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_PLAYER_POS, req, mut out) else {
             return zero
         }
         decode_vec3d(out[0u64..n]) ?? zero
     }
-    fn player_dim() -> i32 {
+    fn player_dim(player_id: u32) -> i32 {
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_READ) {
             return 0i32
         }
-        bmod_call_i32(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_PLAYER_DIM, "")
+        let req: [u8; 4] = [0u8; 4]
+        let _ = encode_u32_resp(mut req, player_id)
+        bmod_call_i32(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_PLAYER_DIM, req)
     }
     fn port_query_neighbor(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> PortView {
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_READ) {
@@ -2757,11 +2761,13 @@ pub layer BmodWorldWriteLayer(ctx: VtableCallCtx): WorldWrite needs { VtableInvo
         }
         bmod_call_bool(ctx, abi_vtable.SVC_WORLD_WRITE, OP_WW_PORT_SYNC_STATE, req)
     }
-    fn close_screen() -> bool {
+    fn close_screen(player_id: u32) -> bool {
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {
             return false
         }
-        bmod_call_bool(ctx, abi_vtable.SVC_WORLD_WRITE, OP_WW_CLOSE_SCREEN, "")
+        let req: [u8; 4] = [0u8; 4]
+        let _ = encode_u32_resp(mut req, player_id)
+        bmod_call_bool(ctx, abi_vtable.SVC_WORLD_WRITE, OP_WW_CLOSE_SCREEN, req)
     }
     fn set_damage_out(amount: f32) {
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {

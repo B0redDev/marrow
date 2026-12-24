@@ -3266,7 +3266,7 @@ priv layer V2tGatedCloseWorldWrite(
     fn port_sync_state(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64, rh: u64, mid: u32, amt: i64) -> bool {
         provide { marrow.SimHost(s) } { marrow.WorldWrite.port_sync_state(dim, x, y, z, face, domain, rh, mid, amt) }
     }
-    fn close_screen() -> bool {
+    fn close_screen(_player_id: u32) -> bool {
         let should_reject: bool = std.sync.Shared.with_mutex<V2tCloseGate, bool>(gate, |mut g: V2tCloseGate| -> bool {
             g.close_calls += 1u64
             g.reject_close
@@ -3274,7 +3274,7 @@ priv layer V2tGatedCloseWorldWrite(
         if should_reject {
             return false
         }
-        provide { marrow.SimHost(s) } { marrow.WorldWrite.close_screen() }
+        provide { marrow.SimHost(s) } { marrow.WorldWrite.close_screen(0u32) }
     }
 }
 

@@ -709,12 +709,12 @@ pub fn sample_world_coords_v2(
     mut st: VitalsState,
     mut last_dim: i32,
 ) -> Option<marrow.Vec3d> needs { marrow.WorldRead } {
-    let pos: marrow.Vec3d = marrow.WorldRead.player_pos()
+    let pos: marrow.Vec3d = marrow.WorldRead.player_pos(0u32)
     if !pos_is_finite(pos) {
         st.in_world = false
         return .None
     }
-    let dim: i32 = marrow.WorldRead.player_dim()
+    let dim: i32 = marrow.WorldRead.player_dim(0u32)
     let active: bool = pos.x != 0.0f64
         || pos.y != 0.0f64
         || pos.z != 0.0f64

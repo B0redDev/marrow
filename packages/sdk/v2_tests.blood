@@ -739,7 +739,7 @@ priv fn narrow_core_cfg(key: str, fallback: str) -> str needs { marrow.Core } {
 }
 
 priv fn narrow_world_pose() -> (Vec3d, i32) needs { marrow.WorldRead } {
-    (marrow.WorldRead.player_pos(), marrow.WorldRead.player_dim())
+    (marrow.WorldRead.player_pos(0u32), marrow.WorldRead.player_dim(0u32))
 }
 
 @budget(max_heap_allocs: 0)
@@ -1110,7 +1110,7 @@ test "sdk_v2_cfg_pos_dim_port_bus_effects" {
     std.sync.Shared.with_mutex<SimState, ()>(s2, |mut st: SimState| { st.cursor_grabbed = false })
     provide { SimHost(s2) } {
         assert Core.gui_screen_open() && Core.gui_screen_id() == 77u32
-        assert WorldWrite.close_screen()
+        assert WorldWrite.close_screen(0u32)
         assert !Core.gui_screen_open() && Core.gui_screen_id() == 0u32
     }
     let grabbed: bool = std.sync.Shared.with_mutex<SimState, bool>(s2, |mut st: SimState| -> bool { st.cursor_grabbed })

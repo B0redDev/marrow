@@ -942,9 +942,9 @@ test "inv_bridge inventory sync keeps has_pose false and preserves HostFrame pla
             let _dropped: bool = std.hot.try_box_drop<HostBridge>(bh)
         }
         provide { RuntimeWorld(bh), RuntimeWorldRead(bh) } {
-            let wr_pos: marrow.Vec3d = marrow.WorldRead.player_pos()
+            let wr_pos: marrow.Vec3d = marrow.WorldRead.player_pos(0u32)
             assert wr_pos.x == 100.25f64 && wr_pos.y == 65.5f64 && wr_pos.z == -33.75f64
-            assert marrow.WorldRead.player_dim() == -1i32
+            assert marrow.WorldRead.player_dim(0u32) == -1i32
             let wr_slot: marrow.StackHandle = marrow.WorldRead.player_slot_get(42u32, 0u16)
             assert wr_slot.key.bits == IB_TEST_KEY_DIAMOND && wr_slot.amount == 3i64
 
@@ -961,9 +961,9 @@ test "inv_bridge inventory sync keeps has_pose false and preserves HostFrame pla
             // consistency without latching has_pose = true.
             let tp: marrow.Vec3d = marrow.Vec3d { x: 0.5f64, y: 72.0f64, z: -4.5f64 }
             assert RtWorld.player_teleport(42u32, 1i32, tp, 180.0f32, 12.0f32)
-            let tp_pos: marrow.Vec3d = marrow.WorldRead.player_pos()
+            let tp_pos: marrow.Vec3d = marrow.WorldRead.player_pos(0u32)
             assert tp_pos.x == 0.5f64 && tp_pos.y == 72.0f64 && tp_pos.z == -4.5f64
-            assert marrow.WorldRead.player_dim() == 1i32
+            assert marrow.WorldRead.player_dim(0u32) == 1i32
             let .Some((tpp, tpy, tppitch)) = RtWorld.player_pose(42u32) else { assert false; return }
             assert tpp.x == 0.5f64 && tpp.y == 72.0f64 && tpp.z == -4.5f64
             assert tpy == 180.0f32 && tppitch == 12.0f32

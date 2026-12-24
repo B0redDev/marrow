@@ -22,6 +22,11 @@ namespace marrow
 /// Total number of capability-split SDK v2 services (`abi_vtable.SVC_COUNT`, `11`).
 pub const SDK_V2_SERVICE_COUNT: u32 = abi_vtable.SVC_COUNT
 
+/// Sentinel `player_id` selecting the local client player in `WorldRead.player_pos`,
+/// `WorldRead.player_dim`, and `WorldWrite.close_screen`. Server hooks should pass an
+/// explicit player entity ID (for example `ev.player_id`).
+pub const LOCAL_PLAYER_ID: u32 = 0u32
+
 // ---------------------------------------------------------------------------
 // Geometry interop with `prim.Rect`
 // ---------------------------------------------------------------------------
@@ -689,12 +694,12 @@ pub shareable service WorldRead {
     /// In live client and integrated-server sessions (until an authoritative `PlayerSnapshot` pose
     /// is mirrored), this reports the active camera/eye position from `HostFrame` (not feet height),
     /// and `(0, 0, 0)` on a dedicated server with no local client.
-    fn player_pos() -> Vec3d
+    fn player_pos(player_id: u32) -> Vec3d
     /// Returns the local player's current dimension identifier (`0` Overworld, `-1` Nether, `1` End).
     /// In live client and integrated-server sessions (until an authoritative `PlayerSnapshot` pose
     /// is mirrored), this reports the active dimension from `HostFrame`, and `0` on a dedicated
     /// server with no local client.
-    fn player_dim() -> i32
+    fn player_dim(player_id: u32) -> i32
     /// Queries the adjacent block reached from `(dim, x, y, z)` along `face` for a `PortBus` endpoint
     /// matching `domain` (`PORT_DOMAIN_*`). Checks `opposite_face(face)` first, then `mesh.FACE_NONE`,
     /// returning `port_view_empty()` when absent, out of range, or denied.
@@ -863,7 +868,7 @@ pub shareable service WorldWrite {
     /// Closes the active Marrow UI screen for the local client, clearing screen state,
     /// re-grabbing the cursor, and emitting `wire.CMD_OPEN_SCREEN` with `flags = 0`.
     /// Returns `true` when accepted or `false` when the command ring rejected the command.
-    fn close_screen() -> bool
+    fn close_screen(player_id: u32) -> bool
     /// Sets the outgoing damage override amount for the active `HOOK_COMBAT_DAMAGE` event (`HF_COMBAT_LOOT_OUT_AMT`).
     /// Negative or non-finite values are clamped to `0.0`.
     fn set_damage_out(_amount: f32) {}

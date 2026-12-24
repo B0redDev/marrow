@@ -27,7 +27,7 @@ test "a mod sees its own screen as open until it closes it" {
             assert WorldWrite.open_screen(1u32, ids[i], 0i32, 1i32, 64i32, 2i32)
             assert Core.gui_screen_open()
             assert Core.gui_screen_id() == ids[i].to_u32()
-            assert WorldWrite.close_screen()
+            assert WorldWrite.close_screen(0u32)
             assert !Core.gui_screen_open()
             assert Core.gui_screen_id() == 0u32
         }

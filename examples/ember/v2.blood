@@ -5385,7 +5385,7 @@ priv fn ehk_try_close_host_forge_screen(mut box_val: EmberLiveBox) needs { marro
         }
         return
     }
-    box_val.pending_host_close_screen = !marrow.WorldWrite.close_screen() && ehk_host_owns_forge_screen(box_val.host_screen_id_tracked)
+    box_val.pending_host_close_screen = !marrow.WorldWrite.close_screen(0u32) && ehk_host_owns_forge_screen(box_val.host_screen_id_tracked)
     if !box_val.pending_host_close_screen {
         box_val.host_screen_id_tracked = false
     }

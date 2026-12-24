@@ -3301,11 +3301,29 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
             StackHandle { key: rs.key, amount: rs.amount, aux_val: 0u64 }
         })
     }
-    fn player_pos() -> Vec3d {
-        std.sync.Shared.with_mutex<SimState, Vec3d>(s, |mut st: SimState| -> Vec3d { st.pos })
+    fn player_pos(player_id: u32) -> Vec3d {
+        std.sync.Shared.with_mutex<SimState, Vec3d>(s, |mut st: SimState| -> Vec3d {
+            if player_id == LOCAL_PLAYER_ID {
+                return st.pos
+            }
+            if find_player_idx(st, player_id) is .Some(i) {
+                st.players[i].pos
+            } else {
+                Vec3d { x: 0.0f64, y: 0.0f64, z: 0.0f64 }
+            }
+        })
     }
-    fn player_dim() -> i32 {
-        std.sync.Shared.with_mutex<SimState, i32>(s, |mut st: SimState| -> i32 { st.dim })
+    fn player_dim(player_id: u32) -> i32 {
+        std.sync.Shared.with_mutex<SimState, i32>(s, |mut st: SimState| -> i32 {
+            if player_id == LOCAL_PLAYER_ID {
+                return st.dim
+            }
+            if find_player_idx(st, player_id) is .Some(i) {
+                st.players[i].dim
+            } else {
+                0i32
+            }
+        })
     }
     fn port_query_neighbor(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> PortView {
         std.sync.Shared.with_mutex<SimState, PortView>(s, |mut st: SimState| -> PortView {
@@ -3719,7 +3737,7 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
             SimPortBus.sync_state(mut st.port_bus, key, owner, resource_hash, meta_id, amount)
         })
     }
-    fn close_screen() -> bool {
+    fn close_screen(_player_id: u32) -> bool {
         std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool {
             st.gui_screen_open = false
             st.gui_screen_id = 0u32
