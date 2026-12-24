@@ -527,6 +527,7 @@ async function main() {
         `<meta property="og:url" content="${escapeAttr(canonical)}" />`,
         `<meta property="og:image" content="${escapeAttr(ogImg)}" />`,
         `<meta name="twitter:card" content="summary_large_image" />`,
+        `<meta name="twitter:site" content="@usemarrow" />`,
         `<meta name="twitter:title" content="${escapeAttr(route.title)}" />`,
         `<meta name="twitter:description" content="${escapeAttr(route.description)}" />`,
         `<meta name="twitter:image" content="${escapeAttr(ogImg)}" />`,

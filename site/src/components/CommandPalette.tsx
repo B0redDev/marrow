@@ -93,6 +93,13 @@ function getBaseIndex(): BaseSearchIndex {
       action: { kind: "external", href: "https://discord.gg/HCqhJH6BFN" },
     }),
     makeItem({
+      id: "go-x",
+      label: "X (@usemarrow)",
+      group: "External",
+      keywords: "twitter x social usemarrow",
+      action: { kind: "external", href: "https://x.com/usemarrow" },
+    }),
+    makeItem({
       id: "go-gh",
       label: "GitHub repository",
       group: "External",
