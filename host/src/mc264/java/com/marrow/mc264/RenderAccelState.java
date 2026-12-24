@@ -66,6 +66,11 @@ public final class RenderAccelState {
     public static final boolean DISABLE_BLIT_SKY_DEPTH;
     public static final boolean DISABLE_MOVING_BLOCK;
     public static final boolean DISABLE_DEBUG_OVERLAY;
+    public static final boolean DISABLE_MAIN_LOAD_STORE;
+    /** Spin-wait iterations for async-present worker threads (0 on <= 2 CPUs). */
+    public static final int ASYNC_PRESENT_WORKER_SPINS;
+    /** Spin-wait iterations when draining an async present (0 on <= 2 CPUs). */
+    public static final int ASYNC_PRESENT_WAIT_SPINS;
 
     /** Dynamic activation gate; {@code false} by default on bare Marrow. */
     public static volatile boolean stateDedup = FORCE;
@@ -96,6 +101,8 @@ public final class RenderAccelState {
     public static long persistMapMisses;
     public static long emptyTransientSkipped;
     public static long clearsSkipped;
+    public static long mainColorClearsSkipped;
+    public static long mainDepthStoresSkipped;
     public static long skyCacheHits;
     public static long skyCacheMisses;
     public static long uboWritesSkipped;
@@ -143,10 +150,18 @@ public final class RenderAccelState {
         DISABLE_PIPE_CACHE = all || disabled.contains("pipe_cache");
         DISABLE_FE_DEDUP = all || disabled.contains("fe_dedup");
         DISABLE_VK_DEDUP = all || disabled.contains("vk_dedup");
-        boolean lowCpu = Runtime.getRuntime().availableProcessors() <= 2
-            && !Boolean.getBoolean("marrow.accel.async_present");
-        DISABLE_ASYNC_PRESENT = all || disabled.contains("async_present") || lowCpu;
-        DISABLE_ASYNC_DXGI_PRESENT = all || disabled.contains("async_dxgi_present");
+        int procs = Runtime.getRuntime().availableProcessors();
+        boolean isWindows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+        boolean optInAsyncPresent = Boolean.getBoolean("marrow.accel.async_present");
+        boolean optInAsyncDxgi = Boolean.getBoolean("marrow.accel.async_dxgi_present");
+        ASYNC_PRESENT_WORKER_SPINS = procs <= 2 ? 0 : 256;
+        ASYNC_PRESENT_WAIT_SPINS = procs <= 2 ? 0 : 512;
+        // Default-off on Windows (avoids timer quantization and hybrid P+E-core wakeup spikes);
+        // auto-enabled on POSIX when >= 2 CPUs are available, with 0 spin-wait on <= 2 CPUs.
+        DISABLE_ASYNC_PRESENT = all || disabled.contains("async_present")
+            || ((isWindows || procs < 2) && !optInAsyncPresent);
+        DISABLE_ASYNC_DXGI_PRESENT = all || disabled.contains("async_dxgi_present")
+            || disabled.contains("async_present") || !optInAsyncDxgi;
         DISABLE_FAST_FENCE_POLL = all || disabled.contains("fast_fence_poll");
         DISABLE_IN_FLIGHT_3 = all || disabled.contains("in_flight_3");
         DISABLE_DEAD_CLEARS = all || disabled.contains("dead_clears");
@@ -158,6 +173,7 @@ public final class RenderAccelState {
         DISABLE_BLIT_SKY_DEPTH = all || disabled.contains("blit_sky_depth");
         DISABLE_MOVING_BLOCK = all || disabled.contains("moving_block");
         DISABLE_DEBUG_OVERLAY = all || disabled.contains("debug_overlay");
+        DISABLE_MAIN_LOAD_STORE = all || disabled.contains("main_load_store");
 
         if (STATS) {
             Thread hook = new Thread(RenderAccelState::printStatsOnce, "marrow-accel-stats");
@@ -380,6 +396,7 @@ public final class RenderAccelState {
             + " map(hit=" + persistMapHits + ",miss=" + persistMapMisses + ")"
             + " emptyTransient=" + emptyTransientSkipped
             + " clearsSkip=" + clearsSkipped
+            + " mainLS(clr=" + mainColorClearsSkipped + ",depth=" + mainDepthStoresSkipped + ")"
             + " sky(hit=" + skyCacheHits + ",miss=" + skyCacheMisses + ")"
             + " uboSkip=" + uboWritesSkipped
             + " lmSkip=" + lightmapSkipped

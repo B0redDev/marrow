@@ -372,7 +372,8 @@ public final class RenderpearlVulkanAccel {
 
     /**
      * Polls {@code VulkanCommandEncoder.submitSemaphore} via {@code vkGetSemaphoreCounterValue}
-     * for {@code timeoutNs == 0L} checks, avoiding {@code vkWaitSemaphores} and
+     * before {@code vkWaitSemaphores} (for both {@code timeoutNs == 0L} polls and blocking waits),
+     * avoiding {@code vkWaitSemaphores} and
      * {@code VkSemaphoreWaitInfo} setup. Returns {@code -1L} when disabled so the caller falls
      * through to vanilla {@code vkWaitSemaphores}.
      */
@@ -1709,18 +1710,22 @@ public final class RenderpearlVulkanAccel {
     }
 
     private static void presentLoop() {
-        VkPresentInfoKHR info = VkPresentInfoKHR.calloc().sType$Default();
-        LongBuffer pWait = MemoryUtil.memAllocLong(1);
-        LongBuffer pSwap = MemoryUtil.memAllocLong(1);
-        IntBuffer pIdx = MemoryUtil.memAllocInt(1);
-        info.pWaitSemaphores(pWait);
-        info.swapchainCount(1);
-        info.pSwapchains(pSwap);
-        info.pImageIndices(pIdx);
+        VkPresentInfoKHR info = null;
+        LongBuffer pWait = null;
+        LongBuffer pSwap = null;
+        IntBuffer pIdx = null;
         try {
+            info = VkPresentInfoKHR.calloc().sType$Default();
+            pWait = MemoryUtil.memAllocLong(1);
+            pSwap = MemoryUtil.memAllocLong(1);
+            pIdx = MemoryUtil.memAllocInt(1);
+            info.pWaitSemaphores(pWait);
+            info.swapchainCount(1);
+            info.pSwapchains(pSwap);
+            info.pImageIndices(pIdx);
             while (true) {
                 if (!presentBusy) {
-                    for (int spin = 0; spin < 256 && !presentBusy && !presentStop; spin++) {
+                    for (int spin = 0; spin < RenderAccelState.ASYNC_PRESENT_WORKER_SPINS && !presentBusy && !presentStop; spin++) {
                         Thread.onSpinWait();
                     }
                     while (!presentBusy) {
@@ -1756,10 +1761,15 @@ public final class RenderpearlVulkanAccel {
                 }
             }
         } finally {
-            info.free();
-            MemoryUtil.memFree(pWait);
-            MemoryUtil.memFree(pSwap);
-            MemoryUtil.memFree(pIdx);
+            if (info != null) info.free();
+            if (pWait != null) MemoryUtil.memFree(pWait);
+            if (pSwap != null) MemoryUtil.memFree(pSwap);
+            if (pIdx != null) MemoryUtil.memFree(pIdx);
+            if (presentBusy) {
+                presentBusy = false;
+                Thread w = waitingThread;
+                if (w != null) LockSupport.unpark(w);
+            }
         }
     }
 
@@ -1775,16 +1785,30 @@ public final class RenderpearlVulkanAccel {
         synchronized (PRESENT_LOCK) {
             if (presentBusy) {
                 RenderAccelState.asyncPresentWaits++;
-                waitingThread = Thread.currentThread();
-                try {
-                    for (int i = 0; i < 512 && presentBusy; i++) {
-                        Thread.onSpinWait();
+                for (int i = 0; i < RenderAccelState.ASYNC_PRESENT_WAIT_SPINS && presentBusy; i++) {
+                    Thread.onSpinWait();
+                }
+                if (presentBusy) {
+                    boolean interrupted = false;
+                    waitingThread = Thread.currentThread();
+                    try {
+                        while (presentBusy) {
+                            Thread pt = presentThread;
+                            if (pt == null || !pt.isAlive()) {
+                                presentBusy = false;
+                                break;
+                            }
+                            LockSupport.parkNanos(PRESENT_LOCK, 100_000_000L);
+                            if (Thread.interrupted()) {
+                                interrupted = true;
+                            }
+                        }
+                    } finally {
+                        waitingThread = null;
+                        if (interrupted) {
+                            Thread.currentThread().interrupt();
+                        }
                     }
-                    while (presentBusy) {
-                        LockSupport.parkNanos(1_000_000L);
-                    }
-                } finally {
-                    waitingThread = null;
                 }
             }
             if (hasCompletedResult) {
@@ -1966,7 +1990,6 @@ public final class RenderpearlVulkanAccel {
 
     private static boolean asyncDxgiPresentEnabled() {
         return RenderAccelState.stateDedup
-            && !RenderAccelState.DISABLE_ASYNC_PRESENT
             && !RenderAccelState.DISABLE_ASYNC_DXGI_PRESENT;
     }
 
@@ -1992,7 +2015,7 @@ public final class RenderpearlVulkanAccel {
     private static void dxgiPresentLoop() {
         while (true) {
             if (!dxgiPresentBusy) {
-                for (int spin = 0; spin < 256 && !dxgiPresentBusy && !dxgiPresentStop; spin++) {
+                for (int spin = 0; spin < RenderAccelState.ASYNC_PRESENT_WORKER_SPINS && !dxgiPresentBusy && !dxgiPresentStop; spin++) {
                     Thread.onSpinWait();
                 }
                 while (!dxgiPresentBusy) {
@@ -2038,16 +2061,30 @@ public final class RenderpearlVulkanAccel {
         synchronized (DXGI_PRESENT_LOCK) {
             if (dxgiPresentBusy) {
                 RenderAccelState.asyncDxgiPresentWaits++;
-                dxgiWaitingThread = Thread.currentThread();
-                try {
-                    for (int i = 0; i < 512 && dxgiPresentBusy; i++) {
-                        Thread.onSpinWait();
+                for (int i = 0; i < RenderAccelState.ASYNC_PRESENT_WAIT_SPINS && dxgiPresentBusy; i++) {
+                    Thread.onSpinWait();
+                }
+                if (dxgiPresentBusy) {
+                    boolean interrupted = false;
+                    dxgiWaitingThread = Thread.currentThread();
+                    try {
+                        while (dxgiPresentBusy) {
+                            Thread pt = dxgiPresentThread;
+                            if (pt == null || !pt.isAlive()) {
+                                dxgiPresentBusy = false;
+                                break;
+                            }
+                            LockSupport.parkNanos(DXGI_PRESENT_LOCK, 100_000_000L);
+                            if (Thread.interrupted()) {
+                                interrupted = true;
+                            }
+                        }
+                    } finally {
+                        dxgiWaitingThread = null;
+                        if (interrupted) {
+                            Thread.currentThread().interrupt();
+                        }
                     }
-                    while (dxgiPresentBusy) {
-                        LockSupport.parkNanos(1_000_000L);
-                    }
-                } finally {
-                    dxgiWaitingThread = null;
                 }
             }
             if (dxgiHasCompletedResult) {
