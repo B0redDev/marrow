@@ -19,6 +19,7 @@ import org.lwjgl.openal.ALC11;
 import org.lwjgl.openal.ALCapabilities;
 import org.lwjgl.openal.ALUtil;
 import org.lwjgl.openal.EXTDisconnect;
+import org.lwjgl.openal.EXTSourceRadius;
 
 /**
  * Direct-typed OpenAL/ALC11 host bridge for client-only {@code marrow.Audio} and
@@ -53,6 +54,8 @@ final class MarrowOpenAlAudio {
         double z;
         float gain = 1.0f;
         boolean relative = true;
+        float spread;
+        float radius;
         long receivedTotal;
         long retiredTotal;
         long lastReportedPlayed;
@@ -69,6 +72,7 @@ final class MarrowOpenAlAudio {
     private final byte[] cmdBuf = new byte[AudioBridgeCodec.MAU1_MAX_RECORD_BYTES];
     private final byte[] mirrorBuf = new byte[AudioBridgeCodec.MAM1_MAX_RECORD_BYTES];
     private final short[] captureScratch = new short[CAPTURE_CHUNK_SAMPLES];
+    private final float[] listener = new float[3];
 
     private Object boundAlContext;
     private float lastVanillaVoiceVol = -1.0f;
@@ -137,7 +141,7 @@ final class MarrowOpenAlAudio {
             if (volChanged) {
                 lastVanillaVoiceVol = voiceVol;
             }
-            pollOpenAlStreams(voiceVol, volChanged);
+            pollOpenAlStreams(ctx, voiceVol, volChanged);
         }
         pollOpenAlCapture();
     }
@@ -156,6 +160,8 @@ final class MarrowOpenAlAudio {
         boolean real = allowRealAudio();
         Object ctx = null;
         boolean ctxChecked = false;
+        boolean canSpread = false;
+        boolean listenerLoaded = false;
         float voiceVol = -1.0f;
 
         for (int i = 0; i < MAX_CMDS_PER_DRAIN; i++) {
@@ -171,14 +177,16 @@ final class MarrowOpenAlAudio {
             if (real && !ctxChecked) {
                 ctx = currentAlContext();
                 handleContextChange(ctx);
+                canSpread = supportsSourceRadius(ctx);
                 voiceVol = readVanillaVoiceVolume(mc);
                 lastVanillaVoiceVol = voiceVol;
                 ctxChecked = true;
             }
             switch (cmd.op()) {
                 case AudioBridgeCodec.MAU1_OP_STREAM_OPEN -> handleStreamOpen(cmd.streamId(), real && ctx != null, voiceVol);
-                case AudioBridgeCodec.MAU1_OP_STREAM_WRITE -> handleStreamWrite(cmd.streamId(), cmd.pcm(), real, ctx != null, voiceVol);
-                case AudioBridgeCodec.MAU1_OP_STREAM_PLACE -> handleStreamPlace(cmd, real && ctx != null, voiceVol);
+                case AudioBridgeCodec.MAU1_OP_STREAM_WRITE -> listenerLoaded = handleStreamWrite(cmd.streamId(), cmd.pcm(), real, ctx != null, voiceVol, canSpread, listenerLoaded);
+                case AudioBridgeCodec.MAU1_OP_STREAM_PLACE -> listenerLoaded = handleStreamPlace(cmd, real && ctx != null, voiceVol, canSpread, listenerLoaded);
+                case AudioBridgeCodec.MAU1_OP_STREAM_SPREAD -> listenerLoaded = handleStreamSpread(cmd, real && ctx != null, canSpread, listenerLoaded);
                 case AudioBridgeCodec.MAU1_OP_STREAM_CLOSE -> handleStreamClose(cmd.streamId(), real && ctx != null);
                 case AudioBridgeCodec.MAU1_OP_MIC_OPEN -> handleMicOpen(cmd.device(), real);
                 case AudioBridgeCodec.MAU1_OP_MIC_CLOSE -> closeCapture("mod release");
@@ -240,6 +248,7 @@ final class MarrowOpenAlAudio {
         // discard stale source and buffer names without calling alDelete* on the dead context.
         for (StreamState st : streams.values()) {
             st.alSource = 0;
+            st.radius = 0.0f;
             for (QueuedBuf qb : st.queued) {
                 st.retiredTotal += qb.samples;
             }
@@ -272,6 +281,7 @@ final class MarrowOpenAlAudio {
             return;
         }
         st.alSource = src;
+        st.radius = 0.0f;
         AL10.alSourcei(src, AL10.AL_LOOPING, AL10.AL_FALSE);
         AL10.alSourcef(src, AL10.AL_PITCH, 1.0f);
         // Distance falloff is controlled by the mod through gain; OpenAL still pans via Listener.
@@ -290,10 +300,20 @@ final class MarrowOpenAlAudio {
         AL10.alSourcef(st.alSource, AL10.AL_GAIN, AudioBridgeCodec.effectiveGain(st.gain, voiceVol));
     }
 
-    private void handleStreamPlace(AudioBridgeCodec.Command cmd, boolean hasCtx, float voiceVol) {
+    private static boolean supportsSourceRadius(Object ctx) {
+        return ctx instanceof ALCapabilities caps && caps.AL_EXT_SOURCE_RADIUS;
+    }
+
+    private boolean handleStreamPlace(
+        AudioBridgeCodec.Command cmd,
+        boolean hasCtx,
+        float voiceVol,
+        boolean canSpread,
+        boolean listenerLoaded
+    ) {
         StreamState st = streams.get(cmd.streamId());
         if (st == null) {
-            return;
+            return listenerLoaded;
         }
         st.x = cmd.x();
         st.y = cmd.y();
@@ -303,35 +323,93 @@ final class MarrowOpenAlAudio {
         if (hasCtx) {
             ensureAlSource(st, voiceVol);
             applyPlacement(st, voiceVol);
+            return applySpread(st, canSpread, listenerLoaded);
         }
+        return listenerLoaded;
     }
 
-    private void handleStreamWrite(int streamId, short[] pcm, boolean real, boolean hasCtx, float voiceVol) {
+    private boolean handleStreamSpread(
+        AudioBridgeCodec.Command cmd,
+        boolean hasCtx,
+        boolean canSpread,
+        boolean listenerLoaded
+    ) {
+        StreamState st = streams.get(cmd.streamId());
+        if (st == null) {
+            return listenerLoaded;
+        }
+        st.spread = cmd.spread();
+        if (hasCtx) {
+            return applySpread(st, canSpread, listenerLoaded);
+        }
+        return listenerLoaded;
+    }
+
+    /**
+     * Keeps the width of {@code st} as the listener and the source move: OpenAL takes a radius in
+     * blocks, so the same radius is wide up close and a point far away. Reads the listener position
+     * lazily once per pass so streams without spread perform no extra OpenAL calls.
+     */
+    private boolean applySpread(StreamState st, boolean supported, boolean listenerLoaded) {
+        if (!supported || st.alSource == 0 || (st.spread <= 0.0f && st.radius == 0.0f)) {
+            return listenerLoaded;
+        }
+        float radius = 0.0f;
+        if (st.spread > 0.0f) {
+            if (!st.relative && !listenerLoaded) {
+                AL10.alGetListenerfv(AL10.AL_POSITION, listener);
+                listenerLoaded = true;
+            }
+            double dx = st.x - (st.relative ? 0.0 : listener[0]);
+            double dy = st.y - (st.relative ? 0.0 : listener[1]);
+            double dz = st.z - (st.relative ? 0.0 : listener[2]);
+            radius = AudioBridgeCodec.spreadRadius(st.spread, Math.sqrt(dx * dx + dy * dy + dz * dz));
+        }
+        if (radius != st.radius) {
+            st.radius = radius;
+            AL10.alSourcef(st.alSource, EXTSourceRadius.AL_SOURCE_RADIUS, radius);
+        }
+        return listenerLoaded;
+    }
+
+    private boolean handleStreamWrite(
+        int streamId,
+        short[] pcm,
+        boolean real,
+        boolean hasCtx,
+        float voiceVol,
+        boolean canSpread,
+        boolean listenerLoaded
+    ) {
         if (pcm == null || pcm.length == 0) {
-            return;
+            return listenerLoaded;
         }
         StreamState st = streams.get(streamId);
         if (st == null) {
-            return;
+            return listenerLoaded;
         }
         st.receivedTotal += pcm.length;
         if (!real) {
             if (st.silentLastNanos == 0L) {
                 st.silentLastNanos = System.nanoTime();
             }
-            return;
+            return listenerLoaded;
         }
         if (!hasCtx) {
             // No current OpenAL context yet; retire silently so mod queues do not deadlock.
             st.retiredTotal = st.receivedTotal;
             reportProgressIfChanged(st, st.retiredTotal);
-            return;
+            return listenerLoaded;
         }
+        boolean created = st.alSource == 0;
         ensureAlSource(st, voiceVol);
         if (st.alSource == 0) {
             st.retiredTotal = st.receivedTotal;
             reportProgressIfChanged(st, st.retiredTotal);
-            return;
+            return listenerLoaded;
+        }
+        if (created) {
+            listenerLoaded = applySpread(st, canSpread, listenerLoaded);
         }
         unqueueProcessed(st);
         AL10.alGetError();
@@ -339,27 +417,28 @@ final class MarrowOpenAlAudio {
         if (buf == 0 || AL10.alGetError() != AL10.AL_NO_ERROR) {
             st.retiredTotal += pcm.length;
             reportProgressIfChanged(st, st.retiredTotal);
-            return;
+            return listenerLoaded;
         }
         AL10.alBufferData(buf, AL10.AL_FORMAT_MONO16, pcm, AudioBridgeCodec.SAMPLE_RATE);
         if (AL10.alGetError() != AL10.AL_NO_ERROR) {
             AL10.alDeleteBuffers(buf);
             st.retiredTotal += pcm.length;
             reportProgressIfChanged(st, st.retiredTotal);
-            return;
+            return listenerLoaded;
         }
         AL10.alSourceQueueBuffers(st.alSource, buf);
         if (AL10.alGetError() != AL10.AL_NO_ERROR) {
             AL10.alDeleteBuffers(buf);
             st.retiredTotal += pcm.length;
             reportProgressIfChanged(st, st.retiredTotal);
-            return;
+            return listenerLoaded;
         }
         st.queued.addLast(new QueuedBuf(buf, pcm.length));
         int state = AL10.alGetSourcei(st.alSource, AL10.AL_SOURCE_STATE);
         if (state != AL10.AL_PLAYING) {
             AL10.alSourcePlay(st.alSource);
         }
+        return listenerLoaded;
     }
 
     private void handleStreamClose(int streamId, boolean hasCtx) {
@@ -383,6 +462,7 @@ final class MarrowOpenAlAudio {
             }
         }
         st.alSource = 0;
+        st.radius = 0.0f;
         st.queued.clear();
     }
 
@@ -403,11 +483,17 @@ final class MarrowOpenAlAudio {
         }
     }
 
-    private void pollOpenAlStreams(float voiceVol, boolean volChanged) {
+    private void pollOpenAlStreams(Object ctx, float voiceVol, boolean volChanged) {
+        if (streams.isEmpty()) {
+            return;
+        }
+        boolean canSpread = supportsSourceRadius(ctx);
+        boolean listenerLoaded = false;
         for (StreamState st : streams.values()) {
             if (st.alSource == 0) {
                 continue;
             }
+            listenerLoaded = applySpread(st, canSpread, listenerLoaded);
             if (volChanged) {
                 AL10.alSourcef(st.alSource, AL10.AL_GAIN, AudioBridgeCodec.effectiveGain(st.gain, voiceVol));
             }
