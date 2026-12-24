@@ -3178,72 +3178,6 @@ priv fn rt_bridge_screen_open(bh: u64) -> bool {
     open
 }
 
-priv fn rt_clear_bloodstream_ui_focus() needs { RtC } {
-    let uh: u64 = ui_handle()
-    if uh == 0u64 {
-        return
-    }
-    let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(uh)
-    if ctx.focused_id.starts_with("bloodstream.") {
-        ui.clear_focus(mut ctx)
-    }
-    std.hot.box_put<ui.UiContext>(uh, move ctx)
-}
-
-priv fn rt_pointer_hits_bloodstream_drawer(core: RuntimeCore, bh: u64) -> bool needs { RtC } {
-    let lmx: f32 = 0.0f32
-    let lmy: f32 = 0.0f32
-    if bh != 0u64 {
-        let b: HostBridge = std.hot.box_take<HostBridge>(bh)
-        lmx = b.mouse_x
-        lmy = b.mouse_y
-        std.hot.box_put<HostBridge>(bh, move b)
-    }
-    let uh: u64 = ui_handle()
-    if uh != 0u64 {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(uh)
-        let hit_ui: bool = ctx.active_id.len() > 0u64 || ctx.scroll_drag_key != 0u64
-        if !hit_ui {
-            let i: u64 = 0u64
-            while i < ctx.popover_rects.len() {
-                let r: marrow.Rect = ctx.popover_rects[i]
-                if lmx >= r.x && lmx < r.x + r.w && lmy >= r.y && lmy < r.y + r.h {
-                    hit_ui = true
-                    break
-                }
-                i += 1u64
-            }
-        }
-        if !hit_ui {
-            let j: u64 = 0u64
-            while j < ctx.prev_popover_rects.len() {
-                let r: marrow.Rect = ctx.prev_popover_rects[j]
-                if lmx >= r.x && lmx < r.x + r.w && lmy >= r.y && lmy < r.y + r.h {
-                    hit_ui = true
-                    break
-                }
-                j += 1u64
-            }
-        }
-        std.hot.box_put<ui.UiContext>(uh, move ctx)
-        if hit_ui {
-            return true
-        }
-    }
-    let fbw: i32 = wire.get_i32_le(core.frame.bytes, wire.HF_FB_WIDTH)
-    let fbh: i32 = wire.get_i32_le(core.frame.bytes, wire.HF_FB_HEIGHT)
-    let gs: f32 = wire.get_f32_le(core.frame.bytes, wire.HF_GUI_SCALE)
-    let (log_w, log_h, _sc): (i32, i32, i32) = compute_logical_gui_viewport(fbw, fbh, gs)
-    let vw: f32 = if log_w > 0i32 { log_w.to_f32() } else { 1280.0f32 }
-    let vh: f32 = if log_h > 0i32 { log_h.to_f32() } else { 720.0f32 }
-    let dw: f32 = 184.0f32
-    let margin: f32 = 5.0f32
-    let bottom_margin: f32 = 14.0f32
-    let px: f32 = if vw > dw + margin * 2.0f32 { std.f32.floor(vw - dw - margin) } else { margin }
-    let ph: f32 = if vh > 120.0f32 + margin + bottom_margin { std.f32.floor(vh - margin - bottom_margin) } else { 120.0f32 }
-    lmx >= px && lmx < px + dw && lmy >= margin && lmy < margin + ph
-}
-
 priv fn rt_bridge_active_screen_id() -> u32 needs { RtC } {
     let bh: u64 = bridge_handle()
     if bh == 0u64 {
@@ -6708,7 +6642,6 @@ priv fn rt_init_with_loader_dyn(frame_addr: u64, gl_loader: u64) -> i32 needs {
     core.active_hooks_mask = rt_compute_active_hooks(core, b.mods)
     core.active_caps_mask = compute_active_caps(core, b.mods)
     let shader_host_on: bool = rt_shader_host_active(core)
-    rt_sync_bloodstream_host_drawer_cfg(core, mut b)
     if core.game_dir.len() > 0u64
         && (core.host_flags & wire.HOST_FLAG_SERVER) == 0u32
         && shader_host_on
@@ -7131,54 +7064,8 @@ priv fn rt_dispatch_inner(frame_addr: u64, hook_bit: u64) -> u32 needs {
         out_flags = out_flags | step_bot_controller(mut core, frame_addr)
         sync_bridge_from_core(mut core, false, false, frame_addr)
 
-        rt_sync_bloodstream_host_drawer_cfg_locked(core, bh)
         if rt_shader_host_active(core) && (core.host_flags & wire.HOST_FLAG_SERVER) == 0u32 {
             rt_sync_shader_host_tick(mut core, bh)
-            let was_drawer_open: bool = core.shader_host.drawer_open
-            let focused_now: bool = ui_has_focused_input()
-            let allow_open: bool = !rt_bridge_screen_open(bh) && !focused_now
-            let allow_b_close: bool = !focused_now
-            let esc_was_tapped: bool = bitmap_get(core.keys_tapped_tick, marrow.KEY_ESCAPE)
-            let scan_gdir: str = core.game_dir.clone()
-            if scan_gdir.len() == 0u64 && bh != 0u64 {
-                let b_gd: HostBridge = std.hot.box_take<HostBridge>(bh)
-                if b_gd.config.lookup("game_dir") is .Some(v) {
-                    scan_gdir = v.trim().clone()
-                }
-                std.hot.box_put<HostBridge>(bh, move b_gd)
-            } else if core.game_dir.len() > 0u64 && bh != 0u64 {
-                let b_gd: HostBridge = std.hot.box_take<HostBridge>(bh)
-                if b_gd.config.lookup("game_dir").is_none() {
-                    b_gd.config.insert("game_dir", core.game_dir.clone())
-                }
-                std.hot.box_put<HostBridge>(bh, move b_gd)
-            }
-            set_active_mod_id("bloodstream")
-            provide { RuntimeHost(bh) } {
-                rt_shader_drawer_tick_keys(
-                    mut core.shader_host,
-                    allow_open,
-                    allow_b_close,
-                    std.sys.Clock.now(),
-                )
-            }
-            set_active_mod_id("runtime")
-            if !was_drawer_open && core.shader_host.drawer_open && scan_gdir.len() > 0u64 {
-                let _scanned_packs: u32 = gpu.sh_autoscan_shaderpacks(mut core.shader_host, scan_gdir, std.sys.Clock.now())
-                core.shader_host_scanned = true
-            }
-            if was_drawer_open && !core.shader_host.drawer_open {
-                rt_clear_bloodstream_ui_focus()
-                if esc_was_tapped {
-                    rt_clear_consumed_escape_keys(mut core)
-                    out_flags = out_flags | wire.OUT_CANCEL_EVENT
-                }
-            }
-            if bh != 0u64 {
-                let b_mir: HostBridge = std.hot.box_take<HostBridge>(bh)
-                rt_mirror_shader_host_cfg_from_bridge(mut core, b_mir)
-                std.hot.box_put<HostBridge>(bh, move b_mir)
-            }
             rt_flush_shader_host_logs(mut core)
         }
         out_flags = out_flags | dispatch_dynamic_mods_with(mut core, frame_addr, hook_bit)
@@ -7869,41 +7756,7 @@ priv fn rt_dispatch_inner(frame_addr: u64, hook_bit: u64) -> u32 needs {
                 b_vm.mouse_buttons = vmouse_buttons
                 std.hot.box_put<HostBridge>(bh, move b_vm)
             }
-            rt_sync_bloodstream_host_drawer_cfg_locked(core, bh)
             let overlay_open: bool = false
-            if !hud_hidden {
-                if rt_shader_host_active(core) && (core.host_flags & wire.HOST_FLAG_SERVER) == 0u32 {
-                    let was_open_hud: bool = core.shader_host.drawer_open
-                    let prev_zip: Option<u32> = core.shader_host.active_zip_pack
-                    let prev_czip: Option<u32> = core.shader_host.committed_zip_pack
-                    let prev_pack: u32 = core.shader_host.active_pack
-                    let prev_cpack: u32 = core.shader_host.committed_pack
-                    let prev_gb: bool = core.shader_host.pass_rt.gbuffers_enabled
-                    set_active_mod_id("bloodstream")
-                    set_ui_owner("bloodstream")
-                    let ctx_bs: ui.UiContext = std.hot.box_take<ui.UiContext>(uh)
-                    provide { RuntimeHost(bh), RuntimeGpu(bh) } {
-                        rt_shader_drawer_render_hud_ui(mut core.shader_host, mut ctx_bs)
-                    }
-                    std.hot.box_put<ui.UiContext>(uh, move ctx_bs)
-                    if was_open_hud && !core.shader_host.drawer_open {
-                        rt_clear_bloodstream_ui_focus()
-                    }
-                    if (core.shader_host.active_zip_pack != prev_zip
-                        || core.shader_host.committed_zip_pack != prev_czip
-                        || core.shader_host.active_pack != prev_pack
-                        || core.shader_host.committed_pack != prev_cpack
-                        || core.shader_host.pass_rt.gbuffers_enabled != prev_gb)
-                        && bh != 0u64
-                    {
-                        let b_mir: HostBridge = std.hot.box_take<HostBridge>(bh)
-                        rt_mirror_shader_host_cfg_from_bridge(mut core, b_mir)
-                        std.hot.box_put<HostBridge>(bh, move b_mir)
-                    }
-                    rt_flush_shader_host_logs(mut core)
-                }
-            }
-
             clear_dynamic_mod_context(hook_bit)
             out_flags = out_flags | dispatch_dynamic_mods(mut core, frame_addr, hook_bit)
             dyn_dispatched = true
@@ -8138,34 +7991,7 @@ priv fn rt_dispatch_inner(frame_addr: u64, hook_bit: u64) -> u32 needs {
         }
     } else if hook_bit == wire.HOOK_INPUT {
         sync_bridge_from_core(mut core, false, false, frame_addr)
-        rt_sync_bloodstream_host_drawer_cfg_locked(core, bh)
         let bs_consumed: bool = false
-        if core.shader_host.drawer_open
-            && (core.host_flags & wire.HOST_FLAG_SERVER) == 0u32
-            && rt_shader_host_active(core)
-        {
-            if bitmap_get(core.keys_tapped_tick, marrow.KEY_ESCAPE) {
-                let grab_after: bool = !rt_bridge_screen_open(bh)
-                set_active_mod_id("bloodstream")
-                provide { RuntimeHost(bh) } {
-                    rt_shader_drawer_dismiss(mut core.shader_host, grab_after)
-                }
-                set_active_mod_id("runtime")
-                rt_clear_bloodstream_ui_focus()
-                rt_clear_consumed_escape_keys(mut core)
-                out_flags = out_flags | wire.OUT_CANCEL_EVENT
-                bs_consumed = true
-            } else {
-                let mouse_ev: bool = (core.mouse_clicked && !prev_mouse_clicked)
-                    || (core.mouse_right_clicked && !prev_mouse_rclicked)
-                    || (core.prev_mouse_buttons != prev_mouse_btns)
-                    || (core.scroll_y != prev_scroll_y)
-                if mouse_ev && rt_pointer_hits_bloodstream_drawer(core, bh) {
-                    out_flags = out_flags | wire.OUT_CANCEL_EVENT
-                    bs_consumed = true
-                }
-            }
-        }
         if !bs_consumed {
             out_flags = out_flags | dispatch_dynamic_mods_with(mut core, frame_addr, hook_bit)
         }
@@ -8890,7 +8716,6 @@ priv fn apply_config_inner(
             let bh_bs: u64 = bridge_handle()
             let b_bs: HostBridge = std.hot.box_take<HostBridge>(bh_bs)
             sync_mod_tables(mut core, mut b_bs)
-            rt_sync_bloodstream_host_drawer_cfg(core, mut b_bs)
             core.active_hooks_mask = rt_compute_active_hooks(core, b_bs.mods)
             std.hot.box_put<HostBridge>(bh_bs, move b_bs)
             write_active_mask(core.frame_addr, core.active_hooks_mask)
@@ -9159,7 +8984,6 @@ priv fn apply_config_inner(
             } else {
                 rt_sync_shader_host_cfg(mut core, mut b)
                 if rt_shader_host_active(core) {
-                    rt_sync_bloodstream_host_drawer_cfg(core, mut b)
                     core.active_hooks_mask = rt_compute_active_hooks(core, b.mods)
                     if core.frame_addr != 0u64 {
                         write_active_mask(core.frame_addr, core.active_hooks_mask)
