@@ -59,7 +59,7 @@ Use the move to Minecraft `26.4.1` to remove five full problem classes before ex
   - Remove additive duplicates and signature mismatches: merge `tex_destroy` / `texture_delete`, align `player_selected_slot` to `u32`, drop `Core.cfg_get_str` in favor of `Save.cfg_get`, move client-only calls (`camera_pose`, `gui_screen_open`, `set_clipboard`, `send_chat`) out of `Core` into a `Client` service, and require explicit `player_id` on `player_pos`, `player_dim`, and `close_screen`.
   - Rename `UiV2`, `GpuV2`, `DataV2`, and `SimHostV2` to `Ui`, `Gpu`, `Data`, and `SimHost`; bump `SDK_VERSION` to `3`.
   - Exit check: `blood test` passes on `marrow` (SDK), `runtime`, and `examples/*`.
-- [ ] **M2.2 Fail loudly on denied or broken `.bmod` calls.**
+- [x] **M2.2 Fail loudly on denied or broken `.bmod` calls.**
   - Stop swallowing `SVC_ERR_DENIED`, `SVC_ERR_UNKNOWN_OP`, and `SVC_ERR_BAD_ARG` into `0` / `false` / `0.0` in `packages/sdk/bmod_layers.blood`.
   - Surface explicit error diagnostics / `SdkError` (trap or record and propagate on capability denial and ABI mismatch; return `Result` on recoverable host failures).
   - Exit check: SDK and loader tests prove denied and unknown opcodes fail loudly instead of returning silent defaults.

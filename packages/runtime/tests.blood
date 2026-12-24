@@ -11911,6 +11911,7 @@ priv struct CombatHookDynState {
 }
 
 priv layer ScratchZeroAllocInvoker(in_addr: u64, out_addr: u64): marrow.VtableInvoker needs { sys.SysC, RtC } {
+    fn on_error(_ctx: marrow.VtableCallCtx, _svc_id: u32, _op: u32, _code: i32) {}
     fn call(ctx: marrow.VtableCallCtx, svc_id: u32, op: u32, in_bytes: [u8], mut out_buf: [u8]) -> i32 {
         let in_ptr: u64 = if in_bytes.len() > 0u64 {
             sys.SysC.msys_mem_write(in_addr, in_bytes)

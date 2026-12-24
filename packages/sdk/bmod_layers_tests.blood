@@ -14,6 +14,7 @@ priv struct RecordedCall {
 
 priv struct MockInvokerState {
     priv calls: Vec<RecordedCall>
+    priv errors: Vec<SdkCallFailure>
     priv return_len_mode: bool
     priv force_rc: i32
     priv use_force_rc: bool
@@ -26,6 +27,7 @@ priv struct MockInvokerState {
 priv fn mock_invoker_new() -> std.sync.Shared<std.sync.Mutex<MockInvokerState>> {
     std.sync.Shared.new_mutex<MockInvokerState>(MockInvokerState {
         calls: Vec.new<RecordedCall>()
+        errors: Vec.new<SdkCallFailure>()
         return_len_mode: true
         force_rc: abi_vtable.SVC_ERR_OK
         use_force_rc: false
@@ -45,6 +47,19 @@ priv fn mock_call_count(s: std.sync.Shared<std.sync.Mutex<MockInvokerState>>) ->
 priv fn mock_clear(s: std.sync.Shared<std.sync.Mutex<MockInvokerState>>) {
     std.sync.Shared.with_mutex<MockInvokerState, ()>(s, |mut st: MockInvokerState| {
         st.calls.clear()
+        st.errors.clear()
+    })
+}
+
+priv fn mock_errors(s: std.sync.Shared<std.sync.Mutex<MockInvokerState>>) -> Vec<SdkCallFailure> {
+    std.sync.Shared.with_mutex<MockInvokerState, Vec<SdkCallFailure>>(s, |mut st: MockInvokerState| -> Vec<SdkCallFailure> {
+        let out: Vec<SdkCallFailure> = Vec.with_capacity<SdkCallFailure>(st.errors.len())
+        let i: u64 = 0u64
+        while i < st.errors.len() {
+            out.push(st.errors[i])
+            i += 1u64
+        }
+        out
     })
 }
 
@@ -615,6 +630,11 @@ priv layer MockVtableInvoker(s: std.sync.Shared<std.sync.Mutex<MockInvokerState>
         })
         let _w: u64 = copy_bytes_into(reply.view_of(), mut out_buf)
         rc
+    }
+    fn on_error(ctx: VtableCallCtx, svc_id: u32, op: u32, code: i32) {
+        std.sync.Shared.with_mutex<MockInvokerState, ()>(s, |mut st: MockInvokerState| {
+            st.errors.push(SdkCallFailure { mod_slot: ctx.mod_slot, svc_id, op, code })
+        })
     }
 }
 
@@ -1414,6 +1434,7 @@ test "a host reply that claims more than it sent is cut to what arrived" {
 // ---------------------------------------------------------------------------
 
 priv layer ZeroAllocInvoker(): VtableInvoker {
+    fn on_error(_ctx: VtableCallCtx, _svc_id: u32, _op: u32, _code: i32) {}
     fn call(_ctx: VtableCallCtx, _svc_id: u32, op: u32, _in_bytes: [u8], mut out: [u8]) -> i32 {
         match op {
             0x0001u32 => { let _ = encode_u64_resp(mut out, 77u64); 8i32 },
@@ -1658,6 +1679,7 @@ priv fn za_write_opt_str_bytes(data: [u8], mut out: [u8]) -> i32 {
 }
 
 priv layer ZeroAllocCfgInvoker(): VtableInvoker {
+    fn on_error(_ctx: VtableCallCtx, _svc_id: u32, _op: u32, _code: i32) {}
     fn call(_ctx: VtableCallCtx, _svc_id: u32, op: u32, in_bytes: [u8], mut out: [u8]) -> i32 {
         if op == OP_SAVE_CFG_SET || op == OP_UI_TOOLTIP {
             return abi_vtable.SVC_ERR_OK
@@ -1846,6 +1868,7 @@ priv struct ProbePlan {
 }
 
 priv layer ProbeInvoker(state: std.sync.Shared<std.sync.Mutex<ProbeState>>): VtableInvoker {
+    fn on_error(_ctx: VtableCallCtx, _svc_id: u32, _op: u32, _code: i32) {}
     fn call(_ctx: VtableCallCtx, _svc_id: u32, _op: u32, in_bytes: [u8], mut out: [u8]) -> i32 {
         let cap: u64 = out.len()
         let req_copy: Vec<u8> = copy_slice_to_vec(in_bytes)
@@ -2150,6 +2173,7 @@ priv struct DynRetryProbeState {
 }
 
 priv layer DynRetryProbeInvoker(state: std.sync.Shared<std.sync.Mutex<DynRetryProbeState>>): VtableInvoker {
+    fn on_error(_ctx: VtableCallCtx, _svc_id: u32, _op: u32, _code: i32) {}
     fn call(_ctx: VtableCallCtx, _svc_id: u32, _op: u32, _in_bytes: [u8], mut out: [u8]) -> i32 {
         let cap: u64 = out.len()
         let (rep, rc): (Vec<u8>, i32) = std.sync.Shared.with_mutex<DynRetryProbeState, (Vec<u8>, i32)>(
@@ -2988,6 +3012,7 @@ test "sdk_v2_suppress_vanilla_drops_and_component_intern_bmod_and_zero_alloc" {
 }
 
 priv layer ZeroAllocSelectedSlotInvoker(raw_slot: u32): VtableInvoker {
+    fn on_error(_ctx: VtableCallCtx, _svc_id: u32, _op: u32, _code: i32) {}
     fn call(_ctx: VtableCallCtx, _svc_id: u32, op: u32, _in_bytes: [u8], mut out: [u8]) -> i32 {
         if op == OP_WR_PLAYER_SELECTED_SLOT {
             let _ = encode_u32_resp(mut out, raw_slot)
@@ -3094,6 +3119,7 @@ priv struct TextEditOneShotState {
 }
 
 priv layer TextEditOneShotInvoker(state: std.sync.Shared<std.sync.Mutex<TextEditOneShotState>>): VtableInvoker {
+    fn on_error(_ctx: VtableCallCtx, _svc_id: u32, _op: u32, _code: i32) {}
     fn call(_ctx: VtableCallCtx, svc_id: u32, op: u32, in_bytes: [u8], mut out: [u8]) -> i32 {
         if svc_id != abi_vtable.SVC_UI || op != OP_UI_TEXT_EDIT {
             return abi_vtable.SVC_ERR_UNSUPPORTED
@@ -3212,4 +3238,52 @@ test "bmod_ui_text_edit_reserves_bounded_cap_and_invokes_once" {
     let (rover, cover) = text_edit_one_shot_run(ctx, "keep", 512u32, 0u8, s600)
     assert cover.len() == 1u64 && cover[0u64] == 517u64
     assert !rover.changed && rover.value == "keep"
+}
+
+test "bmod_layers_report_denied_and_host_errors_via_on_error" {
+    assert sdk_error_from_code(abi_vtable.SVC_ERR_DENIED) == .Denied
+    assert sdk_error_from_code(abi_vtable.SVC_ERR_UNKNOWN_OP) == .UnknownOp
+    assert sdk_error_from_code(abi_vtable.SVC_ERR_BAD_ARG) == .BadArg
+    assert sdk_error_from_code(abi_vtable.SVC_ERR_TOO_SMALL) == .TooSmall
+    assert sdk_error_from_code(abi_vtable.SVC_ERR_UNSUPPORTED) == .Unsupported
+    assert sdk_error_from_code(abi_vtable.SVC_ERR_TRAP) == .Trap
+    assert sdk_error_from_code(-99i32) == .Other
+    assert sdk_error_name(.Denied) == "SVC_ERR_DENIED"
+    assert sdk_error_name(.UnknownOp) == "SVC_ERR_UNKNOWN_OP"
+
+    let s = mock_invoker_new()
+    let denied: VtableCallCtx = mock_ctx(0u64)
+    provide { VtableInvoker = MockVtableInvoker(s) } {
+        provide { Core = BmodCoreLayer(denied) } {
+            let _t: u64 = Core.tick()
+        }
+        provide { Net = BmodNetLayer(denied) } {
+            let _ok: bool = Net.send_server(1u64, "hi")
+        }
+    }
+    let errs1: Vec<SdkCallFailure> = mock_errors(s)
+    assert errs1.len() == 2u64
+    assert errs1[0u64].svc_id == abi_vtable.SVC_CORE
+    assert errs1[0u64].code == abi_vtable.SVC_ERR_DENIED
+    assert errs1[1u64].svc_id == abi_vtable.SVC_NET
+    assert errs1[1u64].code == abi_vtable.SVC_ERR_DENIED
+    assert mock_call_count(s) == 0u64
+
+    mock_clear(s)
+    std.sync.Shared.with_mutex<MockInvokerState, ()>(s, |mut st: MockInvokerState| {
+        st.use_force_rc = true
+        st.force_rc = abi_vtable.SVC_ERR_UNKNOWN_OP
+    })
+    let allowed: VtableCallCtx = mock_ctx(abi_vtable.SVC_ALL_MASK)
+    provide { VtableInvoker = MockVtableInvoker(s) } {
+        provide { Core = BmodCoreLayer(allowed) } {
+            let _t: u64 = Core.tick()
+        }
+    }
+    let errs2: Vec<SdkCallFailure> = mock_errors(s)
+    assert errs2.len() == 1u64
+    assert errs2[0u64].svc_id == abi_vtable.SVC_CORE
+    assert errs2[0u64].op == OP_CORE_TICK
+    assert errs2[0u64].code == abi_vtable.SVC_ERR_UNKNOWN_OP
+    std.sync.Shared.release_mutex<MockInvokerState>(move s)
 }

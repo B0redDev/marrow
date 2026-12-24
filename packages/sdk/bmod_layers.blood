@@ -44,15 +44,88 @@ priv const ITEM_VIEW_FIXED_WIRE_BYTES: u64 = 46u64
 /// `ctx.vtable_addr + vtable_call_ctx_slot_offset(svc_id)` and forwarding
 /// `ctx.host_ctx` and `ctx.mod_slot`.
 ///
+/// Structured error category mapped from negative `abi_vtable.SVC_ERR_*` codes.
+@derive(Copy, Eq)
+pub enum SdkError {
+    /// Caller mod slot lacks the required service capability bit.
+    Denied
+    /// Service ID or opcode is not recognized by the host runtime.
+    UnknownOp
+    /// Unbound vtable context or malformed request payload.
+    BadArg
+    /// Response buffer was smaller than the reply (retried automatically for dynamic calls).
+    TooSmall
+    /// Host does not support this operation on the active side or target.
+    Unsupported
+    /// Host trapped or failed internally while handling the call.
+    Trap
+    /// Any other negative status code.
+    Other
+}
+
+/// Converts a negative `abi_vtable.SVC_ERR_*` status code into an `SdkError`.
+pub fn sdk_error_from_code(code: i32) -> SdkError {
+    if code == abi_vtable.SVC_ERR_DENIED {
+        .Denied
+    } else if code == abi_vtable.SVC_ERR_UNKNOWN_OP {
+        .UnknownOp
+    } else if code == abi_vtable.SVC_ERR_BAD_ARG {
+        .BadArg
+    } else if code == abi_vtable.SVC_ERR_TOO_SMALL {
+        .TooSmall
+    } else if code == abi_vtable.SVC_ERR_UNSUPPORTED {
+        .Unsupported
+    } else if code == abi_vtable.SVC_ERR_TRAP {
+        .Trap
+    } else {
+        .Other
+    }
+}
+
+/// Returns a short diagnostic label for an `SdkError`.
+pub fn sdk_error_name(err: SdkError) -> str {
+    match err {
+        .Denied => "SVC_ERR_DENIED",
+        .UnknownOp => "SVC_ERR_UNKNOWN_OP",
+        .BadArg => "SVC_ERR_BAD_ARG",
+        .TooSmall => "SVC_ERR_TOO_SMALL",
+        .Unsupported => "SVC_ERR_UNSUPPORTED",
+        .Trap => "SVC_ERR_TRAP",
+        .Other => "SVC_ERR_OTHER",
+    }
+}
+
+/// Diagnostic record describing a failed cross-library SDK call.
+@derive(Copy, Eq)
+pub struct SdkCallFailure {
+    /// Calling mod slot index.
+    pub mod_slot: u32
+    /// Target service ID (`abi_vtable.SVC_*`).
+    pub svc_id: u32
+    /// Target opcode (`OP_*`), or `0` when rejected during service-level preflight.
+    pub op: u32
+    /// Raw negative `abi_vtable.SVC_ERR_*` status code.
+    pub code: i32
+}
+
 /// Return value contract:
 /// - `0` (`abi_vtable.SVC_ERR_OK`): call succeeded; decode from the full `out_buf`.
 /// - `1..=out_buf.len()`: call succeeded and wrote that many bytes into `out_buf`.
-/// - `< 0` (`abi_vtable.SVC_ERR_*`): call failed; the proxy returns a safe default.
-///   For variable-length replies, `abi_vtable.SVC_ERR_TOO_SMALL` triggers bounded growth.
+/// - `abi_vtable.SVC_ERR_TOO_SMALL`: triggers bounded growth for variable-length replies.
+/// - Any other `< 0` (`abi_vtable.SVC_ERR_*`): invokes `on_error`, which traps loudly by
+///   default so denied capabilities and ABI mismatches never fail silently.
 pub shareable service VtableInvoker {
     /// Dispatches one encoded `(svc_id, op)` call for `ctx`, reading `in_bytes`
     /// and writing the response bytes into `out_buf`.
     fn call(ctx: VtableCallCtx, svc_id: u32, op: u32, in_bytes: [u8], mut out_buf: [u8]) -> i32
+
+    /// Handles a failed vtable call (any negative code other than `SVC_ERR_TOO_SMALL`).
+    /// Traps by default; tests may override this to record and assert failures.
+    fn on_error(_ctx: VtableCallCtx, _svc_id: u32, _op: u32, code: i32) {
+        if code < 0i32 && code != abi_vtable.SVC_ERR_TOO_SMALL {
+            assert false
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -607,8 +680,16 @@ pub fn decode_beam_batch_req(src: [u8]) -> Option<(Vec<BeamSegment>, bool)> {
 // Internal capability-checked dispatch and safe-default helpers
 // ---------------------------------------------------------------------------
 
-priv fn bmod_can_call(ctx: VtableCallCtx, svc_id: u32) -> bool {
-    ctx.vtable_addr != 0u64 && vtable_call_ctx_allows(ctx, svc_id)
+priv fn bmod_can_call(ctx: VtableCallCtx, svc_id: u32) -> bool needs { VtableInvoker } {
+    if !vtable_call_ctx_allows(ctx, svc_id) {
+        VtableInvoker.on_error(ctx, svc_id, 0u32, abi_vtable.SVC_ERR_DENIED)
+        return false
+    }
+    if ctx.vtable_addr == 0u64 {
+        VtableInvoker.on_error(ctx, svc_id, 0u32, abi_vtable.SVC_ERR_BAD_ARG)
+        return false
+    }
+    true
 }
 
 priv fn bmod_invoke(
@@ -619,13 +700,19 @@ priv fn bmod_invoke(
     mut out_buf: [u8],
 ) -> i32 needs { VtableInvoker } {
     if !vtable_call_ctx_allows(ctx, svc_id) {
+        VtableInvoker.on_error(ctx, svc_id, op, abi_vtable.SVC_ERR_DENIED)
         return abi_vtable.SVC_ERR_DENIED
     }
     let pre: i32 = vtable_call_ctx_check(ctx, svc_id, op)
     if pre != abi_vtable.SVC_ERR_OK {
+        VtableInvoker.on_error(ctx, svc_id, op, pre)
         return pre
     }
-    VtableInvoker.call(ctx, svc_id, op, in_bytes, mut out_buf)
+    let rc: i32 = VtableInvoker.call(ctx, svc_id, op, in_bytes, mut out_buf)
+    if rc < 0i32 && rc != abi_vtable.SVC_ERR_TOO_SMALL {
+        VtableInvoker.on_error(ctx, svc_id, op, rc)
+    }
+    rc
 }
 
 priv fn bmod_call_fixed(

@@ -121,6 +121,7 @@ test "showcase_v2_live_telemetry_zero_alloc_and_honest_static" {
 }
 
 priv layer V2tNoopInvoker: marrow.VtableInvoker {
+    fn on_error(_ctx: marrow.VtableCallCtx, _svc_id: u32, _op: u32, _code: i32) {}
     fn call(
         _ctx: marrow.VtableCallCtx,
         _svc_id: u32,

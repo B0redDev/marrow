@@ -608,6 +608,7 @@ test "world_live_hook_dispatch_save_and_load" {
     }
 }
 priv layer LiveMrtInvoker(seen: std.sync.Shared<std.sync.Mutex<Vec<u32>>>): marrow.VtableInvoker needs { sys.SysC, RtC } {
+    fn on_error(_ctx: marrow.VtableCallCtx, _svc_id: u32, _op: u32, _code: i32) {}
     fn call(ctx: marrow.VtableCallCtx, svc_id: u32, op: u32, in_bytes: [u8], mut out_buf: [u8]) -> i32 {
         let in_addr: u64 = if in_bytes.len() > 0u64 {
             let p: u64 = RtC.mrt_alloc_zero(in_bytes.len())

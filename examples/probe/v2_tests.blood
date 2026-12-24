@@ -128,6 +128,7 @@ test "probe_v2_hud_lists_builtin_vs_external_and_sharp_geometry" {
 }
 
 priv layer V2tNoopInvoker: marrow.VtableInvoker {
+    fn on_error(_ctx: marrow.VtableCallCtx, _svc_id: u32, _op: u32, _code: i32) {}
     fn call(
         _ctx: marrow.VtableCallCtx,
         _svc_id: u32,
