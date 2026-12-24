@@ -47,21 +47,53 @@ priv const PB_I32_MAX: i32 = 2147483647i32
 // Domain, access, endpoint key, and coordinate helpers
 // ---------------------------------------------------------------------------
 
-/// Canonical cross-mod resource transfer domain for a `PortBus` endpoint.
-@repr(u8)
+/// Open cross-mod resource transfer domain for a `PortBus` endpoint.
+///
+/// Built-in domains occupy `0..=3`; any third-party mod may pass a namespaced
+/// 64-bit hash (`marrow.port_domain_id("mymod:mana")`) represented as `Custom`.
 @derive(Copy, Eq)
 pub enum PortDomain {
-    /// Discrete item stacks (`PORT_KIND_ITEM`, discriminant `0`).
+    /// Discrete item stacks (`PORT_KIND_ITEM`, ID `0`).
     Item,
-    /// Fluids measured in canonical units (`PORT_KIND_FLUID`, discriminant `1`).
+    /// Fluids measured in canonical units (`PORT_KIND_FLUID`, ID `1`).
     Fluid,
-    /// Electrical or mechanical energy in FE (`PORT_KIND_ENERGY`, discriminant `2`).
+    /// Electrical or mechanical energy in FE (`PORT_KIND_ENERGY`, ID `2`).
     Energy,
-    /// Chemicals such as gases, slurries, pigments, or infuse types (`PORT_KIND_CHEMICAL`, discriminant `3`).
+    /// Chemicals such as gases, slurries, pigments, or infuse types (`PORT_KIND_CHEMICAL`, ID `3`).
     Chemical,
+    /// Third-party namespaced resource domain (`id >= 4`).
+    Custom { pub id: u64 },
 }
 
-/// Converts `domain` to its canonical wire discriminant (`0..=3`).
+/// Converts `domain` to its canonical 64-bit wire identifier.
+@budget(max_heap_allocs: 0)
+pub fn PortDomain.to_u64(domain: PortDomain) -> u64 {
+    match domain {
+        .Item => 0u64,
+        .Fluid => 1u64,
+        .Energy => 2u64,
+        .Chemical => 3u64,
+        .Custom { id } => id,
+    }
+}
+
+/// Converts any 64-bit wire identifier into a `PortDomain`.
+@budget(max_heap_allocs: 0)
+pub fn PortDomain.from_u64(raw: u64) -> PortDomain {
+    if raw == 0u64 {
+        PortDomain.Item
+    } else if raw == 1u64 {
+        PortDomain.Fluid
+    } else if raw == 2u64 {
+        PortDomain.Energy
+    } else if raw == 3u64 {
+        PortDomain.Chemical
+    } else {
+        PortDomain.Custom { id: raw }
+    }
+}
+
+/// Converts a built-in `domain` to its legacy compact discriminant (`0..=3`), or `0xFF` for `Custom`.
 @budget(max_heap_allocs: 0)
 pub fn PortDomain.to_u8(domain: PortDomain) -> u8 {
     match domain {
@@ -69,10 +101,11 @@ pub fn PortDomain.to_u8(domain: PortDomain) -> u8 {
         .Fluid => PORT_KIND_FLUID,
         .Energy => PORT_KIND_ENERGY,
         .Chemical => PORT_KIND_CHEMICAL,
+        .Custom { .. } => 0xFFu8,
     }
 }
 
-/// Converts a raw discriminant (`0..=3`) into `PortDomain`, or `.None` if out of range.
+/// Converts a built-in raw discriminant (`0..=3`) into `PortDomain`, or `.None` if out of range.
 @budget(max_heap_allocs: 0)
 pub fn PortDomain.from_u8(raw: u8) -> Option<PortDomain> {
     if raw == PORT_KIND_ITEM {
@@ -88,10 +121,13 @@ pub fn PortDomain.from_u8(raw: u8) -> Option<PortDomain> {
     }
 }
 
-/// Returns the single-bit `PORT_MASK_*` flag corresponding to `domain`.
+/// Returns the single-bit `PORT_MASK_*` flag for built-in domains, or `0` for `Custom`.
 @budget(max_heap_allocs: 0)
 pub fn PortDomain.mask(domain: PortDomain) -> u8 {
-    1u8 << PortDomain.to_u8(domain)
+    match domain {
+        .Custom { .. } => 0u8,
+        _ => 1u8 << PortDomain.to_u8(domain),
+    }
 }
 
 /// Transfer direction policy controlling external insertion and extraction on a `PortBus` endpoint.
@@ -193,7 +229,7 @@ pub fn PortEndpointKey.new(
 @budget(max_heap_allocs: 0)
 pub fn PortEndpointKey.hash(key: PortEndpointKey) -> u64 {
     let base: u64 = wm_hash5(key.dim, key.x, key.y, key.z, key.face)
-    std.rand.splitmix_mix(PortDomain.to_u8(key.domain).to_u64() ^ base)
+    std.rand.splitmix_mix(PortDomain.to_u64(key.domain) ^ base)
 }
 
 /// Packs `(x, y, z)` into the canonical Minecraft 26/26/12 signed `BlockPos` bit

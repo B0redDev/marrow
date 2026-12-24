@@ -813,8 +813,8 @@ priv fn spb_valid_face(face: u8) -> bool {
     face < prim.FACE_COUNT || face == mesh.FACE_NONE
 }
 
-priv fn spb_valid_domain(domain: u8) -> bool {
-    domain < PORT_DOMAIN_COUNT
+priv fn spb_valid_domain(_domain: u64) -> bool {
+    true
 }
 
 priv fn spb_valid_access(access: u8) -> bool {
@@ -833,8 +833,8 @@ priv fn spb_hash_key(key: PortEndpointKey) -> u64 {
     let h1: u64 = std.rand.splitmix_mix(key.x.to_i64().to_u64() ^ h0)
     let h2: u64 = std.rand.splitmix_mix(key.y.to_i64().to_u64() ^ h1)
     let h3: u64 = std.rand.splitmix_mix(key.z.to_i64().to_u64() ^ h2)
-    let fd: u64 = key.face.to_u64() | (key.domain.to_u64() << 8u64)
-    std.rand.splitmix_mix(fd ^ h3)
+    let h4: u64 = std.rand.splitmix_mix(key.face.to_u64() ^ h3)
+    std.rand.splitmix_mix(key.domain ^ h4)
 }
 
 priv fn spb_step_i32_checked(v: i32, delta: i32) -> Option<i32> {
@@ -1202,7 +1202,7 @@ pub fn SimPortBus.query_neighbor(
     y: i32,
     z: i32,
     face: u8,
-    domain: u8,
+    domain: u64,
 ) -> PortView {
     if !spb_valid_domain(domain) {
         return port_view_empty()

@@ -2654,7 +2654,7 @@ priv fn rtw_port_view_from_mirror(v: world_mirror.PortEndpointView) -> marrow.Po
         flags: v.flags
         owner_mod_slot: v.owner_mod_slot
         face: v.key.face
-        domain: world_mirror.PortDomain.to_u8(v.key.domain)
+        domain: world_mirror.PortDomain.to_u64(v.key.domain)
         access: world_mirror.PortAccess.to_u8(v.access)
         present: true
         pad0: 0u16
@@ -2693,11 +2693,9 @@ pub fn rtw_port_query_neighbor(
     y: i32,
     z: i32,
     face: u8,
-    domain: u8,
+    domain: u64,
 ) -> marrow.PortView {
-    let .Some(dom) = world_mirror.PortDomain.from_u8(domain) else {
-        return marrow.port_view_empty()
-    }
+    let dom: world_mirror.PortDomain = world_mirror.PortDomain.from_u64(domain)
     let .Some(v) = world_mirror.PortBus.query_neighbor_ports(b.port_bus, dim, x, y, z, face, dom) else {
         return marrow.port_view_empty()
     }
@@ -2772,14 +2770,12 @@ pub fn rtw_port_sync_state_for(
     y: i32,
     z: i32,
     face: u8,
-    domain: u8,
+    domain: u64,
     resource_hash: u64,
     meta_id: u32,
     amount: i64,
 ) -> bool {
-    let .Some(dom) = world_mirror.PortDomain.from_u8(domain) else {
-        return false
-    }
+    let dom: world_mirror.PortDomain = world_mirror.PortDomain.from_u64(domain)
     let key: world_mirror.PortEndpointKey = world_mirror.PortEndpointKey.new(dim, x, y, z, face, dom)
     let .Some(cur) = world_mirror.PortBus.get_port(b.port_bus, key) else {
         return false
@@ -2820,13 +2816,11 @@ pub fn rtw_port_register_for(
     y: i32,
     z: i32,
     face: u8,
-    domain: u8,
+    domain: u64,
     access: u8,
     capacity: i64,
 ) -> bool {
-    let .Some(dom) = world_mirror.PortDomain.from_u8(domain) else {
-        return false
-    }
+    let dom: world_mirror.PortDomain = world_mirror.PortDomain.from_u64(domain)
     let .Some(acc) = world_mirror.PortAccess.from_u8(access) else {
         return false
     }
@@ -2843,11 +2837,9 @@ pub fn rtw_port_unregister_for(
     y: i32,
     z: i32,
     face: u8,
-    domain: u8,
+    domain: u64,
 ) -> bool {
-    let .Some(dom) = world_mirror.PortDomain.from_u8(domain) else {
-        return false
-    }
+    let dom: world_mirror.PortDomain = world_mirror.PortDomain.from_u64(domain)
     let key: world_mirror.PortEndpointKey = world_mirror.PortEndpointKey.new(dim, x, y, z, face, dom)
     let .Some(cur) = world_mirror.PortBus.get_port(b.port_bus, key) else {
         return false
@@ -2877,15 +2869,13 @@ pub fn rtw_port_insert(
     y: i32,
     z: i32,
     face: u8,
-    domain: u8,
+    domain: u64,
     resource_hash: u64,
     meta_id: u32,
     amount: i64,
     simulate: bool,
 ) -> i64 {
-    let .Some(dom) = world_mirror.PortDomain.from_u8(domain) else {
-        return 0i64
-    }
+    let dom: world_mirror.PortDomain = world_mirror.PortDomain.from_u64(domain)
     let key: world_mirror.PortEndpointKey = world_mirror.PortEndpointKey.new(dim, x, y, z, face, dom)
     world_mirror.PortBus.insert(mut b.port_bus, key, resource_hash, meta_id, amount, simulate)
 }
@@ -2898,15 +2888,13 @@ pub fn rtw_port_extract(
     y: i32,
     z: i32,
     face: u8,
-    domain: u8,
+    domain: u64,
     resource_hash: u64,
     meta_id: u32,
     max_amount: i64,
     simulate: bool,
 ) -> i64 {
-    let .Some(dom) = world_mirror.PortDomain.from_u8(domain) else {
-        return 0i64
-    }
+    let dom: world_mirror.PortDomain = world_mirror.PortDomain.from_u64(domain)
     let key: world_mirror.PortEndpointKey = world_mirror.PortEndpointKey.new(dim, x, y, z, face, dom)
     world_mirror.PortBus.extract(mut b.port_bus, key, resource_hash, meta_id, max_amount, simulate)
 }
@@ -2924,14 +2912,12 @@ pub fn rtw_port_transfer(
     dy: i32,
     dz: i32,
     dface: u8,
-    domain: u8,
+    domain: u64,
     resource_hash: u64,
     meta_id: u32,
     max_amount: i64,
 ) -> i64 {
-    let .Some(dom) = world_mirror.PortDomain.from_u8(domain) else {
-        return 0i64
-    }
+    let dom: world_mirror.PortDomain = world_mirror.PortDomain.from_u64(domain)
     let src: world_mirror.PortEndpointKey = world_mirror.PortEndpointKey.new(src_dim, sx, sy, sz, sface, dom)
     let dst: world_mirror.PortEndpointKey = world_mirror.PortEndpointKey.new(dst_dim, dx, dy, dz, dface, dom)
     world_mirror.PortBus.transfer(mut b.port_bus, src, dst, resource_hash, meta_id, max_amount)
@@ -3282,7 +3268,7 @@ pub layer RuntimeWorldRead(h: u64): marrow.WorldRead needs { sys.SysC } {
         defer std.hot.box_put<HostBridge>(h, move b)
         rtw_player_dim(b)
     }
-    fn port_query_neighbor(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8) -> marrow.PortView {
+    fn port_query_neighbor(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> marrow.PortView {
         let b: HostBridge = std.hot.box_take<HostBridge>(h)
         defer std.hot.box_put<HostBridge>(h, move b)
         rtw_port_query_neighbor(b, dim, x, y, z, face, domain)
@@ -3437,7 +3423,7 @@ pub layer RuntimeWorldWrite(h: u64): marrow.WorldWrite needs { sys.SysC } {
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         access: u8,
         capacity: i64,
     ) -> bool {
@@ -3446,7 +3432,7 @@ pub layer RuntimeWorldWrite(h: u64): marrow.WorldWrite needs { sys.SysC } {
         let owner: u16 = rtw_active_port_owner(b)
         rtw_port_register_for(mut b, owner, dim, x, y, z, face, domain, access, capacity)
     }
-    fn port_unregister(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8) -> bool {
+    fn port_unregister(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> bool {
         let b: HostBridge = std.hot.box_take<HostBridge>(h)
         defer std.hot.box_put<HostBridge>(h, move b)
         let owner: u16 = rtw_active_port_owner(b)
@@ -3458,7 +3444,7 @@ pub layer RuntimeWorldWrite(h: u64): marrow.WorldWrite needs { sys.SysC } {
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         amount: i64,
@@ -3474,7 +3460,7 @@ pub layer RuntimeWorldWrite(h: u64): marrow.WorldWrite needs { sys.SysC } {
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         max_amount: i64,
@@ -3495,7 +3481,7 @@ pub layer RuntimeWorldWrite(h: u64): marrow.WorldWrite needs { sys.SysC } {
         dy: i32,
         dz: i32,
         dface: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         max_amount: i64,
@@ -3538,7 +3524,7 @@ pub layer RuntimeWorldWrite(h: u64): marrow.WorldWrite needs { sys.SysC } {
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         amount: i64,

@@ -1476,7 +1476,7 @@ priv layer ZeroAllocInvoker(): VtableInvoker {
             0x0701u32 => { let _ = encode_u32_resp(mut out, 4u32); 4i32 },
             0x070Cu32 => { let _ = encode_vec3d(mut out, Vec3d { x: 1.0f64, y: 2.0f64, z: 3.0f64 }); 24i32 },
             0x070Du32 => { let _ = encode_i32_resp(mut out, -1i32); 4i32 },
-            0x070Eu32 => { let _ = encode_port_view(mut out, port_view_empty()); 48i32 },
+            0x070Eu32 => { let _ = encode_port_view(mut out, port_view_empty()); 56i32 },
             0x070Fu32 => { let _ = encode_u32_resp(mut out, 6u32); 4i32 },
             0x080Cu32 => { let _ = encode_bool_resp(mut out, true); 1i32 },
             0x080Du32 => { let _ = encode_bool_resp(mut out, true); 1i32 },

@@ -2380,15 +2380,15 @@ pub layer BmodWorldReadLayer(ctx: VtableCallCtx): WorldRead needs { VtableInvoke
         }
         bmod_call_i32(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_PLAYER_DIM, "")
     }
-    fn port_query_neighbor(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8) -> PortView {
+    fn port_query_neighbor(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> PortView {
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_READ) {
             return port_view_empty()
         }
-        let req: [u8; 20] = [0u8; 20]
+        let req: [u8; 28] = [0u8; 28]
         if !encode_port_endpoint_key(mut req, port_endpoint_key(dim, x, y, z, face, domain)) {
             return port_view_empty()
         }
-        let out: [u8; 48] = [0u8; 48]
+        let out: [u8; 56] = [0u8; 56]
         let .Some(n) = bmod_call_fixed(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_PORT_QUERY_NEIGHBOR, req, mut out) else {
             return port_view_empty()
         }
@@ -2571,14 +2571,14 @@ pub layer BmodWorldWriteLayer(ctx: VtableCallCtx): WorldWrite needs { VtableInvo
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         access: u8,
         capacity: i64,
     ) -> bool {
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {
             return false
         }
-        let req: [u8; 32] = [0u8; 32]
+        let req: [u8; 40] = [0u8; 40]
         let payload: PortRegisterReq = PortRegisterReq {
             key: port_endpoint_key(dim, x, y, z, face, domain)
             access
@@ -2591,11 +2591,11 @@ pub layer BmodWorldWriteLayer(ctx: VtableCallCtx): WorldWrite needs { VtableInvo
         }
         bmod_call_bool(ctx, abi_vtable.SVC_WORLD_WRITE, OP_WW_PORT_REGISTER, req)
     }
-    fn port_unregister(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8) -> bool {
+    fn port_unregister(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> bool {
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {
             return false
         }
-        let req: [u8; 20] = [0u8; 20]
+        let req: [u8; 28] = [0u8; 28]
         if !encode_port_endpoint_key(mut req, port_endpoint_key(dim, x, y, z, face, domain)) {
             return false
         }
@@ -2607,7 +2607,7 @@ pub layer BmodWorldWriteLayer(ctx: VtableCallCtx): WorldWrite needs { VtableInvo
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         amount: i64,
@@ -2616,7 +2616,7 @@ pub layer BmodWorldWriteLayer(ctx: VtableCallCtx): WorldWrite needs { VtableInvo
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {
             return 0i64
         }
-        let req: [u8; 41] = [0u8; 41]
+        let req: [u8; 49] = [0u8; 49]
         let payload: PortIoReq = PortIoReq {
             key: port_endpoint_key(dim, x, y, z, face, domain)
             meta_id
@@ -2638,7 +2638,7 @@ pub layer BmodWorldWriteLayer(ctx: VtableCallCtx): WorldWrite needs { VtableInvo
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         max_amount: i64,
@@ -2647,7 +2647,7 @@ pub layer BmodWorldWriteLayer(ctx: VtableCallCtx): WorldWrite needs { VtableInvo
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {
             return 0i64
         }
-        let req: [u8; 41] = [0u8; 41]
+        let req: [u8; 49] = [0u8; 49]
         let payload: PortIoReq = PortIoReq {
             key: port_endpoint_key(dim, x, y, z, face, domain)
             meta_id
@@ -2674,7 +2674,7 @@ pub layer BmodWorldWriteLayer(ctx: VtableCallCtx): WorldWrite needs { VtableInvo
         dy: i32,
         dz: i32,
         dface: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         max_amount: i64,
@@ -2682,7 +2682,7 @@ pub layer BmodWorldWriteLayer(ctx: VtableCallCtx): WorldWrite needs { VtableInvo
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {
             return 0i64
         }
-        let req: [u8; 56] = [0u8; 56]
+        let req: [u8; 64] = [0u8; 64]
         let payload: PortTransferReq = PortTransferReq {
             src_dim
             sx
@@ -2737,7 +2737,7 @@ pub layer BmodWorldWriteLayer(ctx: VtableCallCtx): WorldWrite needs { VtableInvo
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         amount: i64,
@@ -2745,7 +2745,7 @@ pub layer BmodWorldWriteLayer(ctx: VtableCallCtx): WorldWrite needs { VtableInvo
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {
             return false
         }
-        let req: [u8; 40] = [0u8; 40]
+        let req: [u8; 48] = [0u8; 48]
         let payload: PortSyncStateReq = PortSyncStateReq {
             key: port_endpoint_key(dim, x, y, z, face, domain)
             meta_id

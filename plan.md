@@ -90,7 +90,7 @@ Use the move to Minecraft `26.4.1` to remove five full problem classes before ex
   - Replace JEI-specific `marrow:jei_utility` / `JUT1` / `JUT2` code in `hostcore` with a generic server-side container slot-transfer contract.
   - Add a first-class stateful / crafting-remainder recipe hook to the SDK so custom serializers do not stall in `VirtualPackV2.getRaw`.
   - Exit check: host and SDK tests pass; zero `jei` references remain in `host/src/main`.
-- [ ] **M3.3 Open `PortBus` to namespaced resource domains.**
+- [x] **M3.3 Open `PortBus` to namespaced resource domains.**
   - Replace the closed 4-value `u8` `PORT_DOMAIN_*` enum with namespaced `u64` domain hashes, keeping well-known constants for `marrow:item`, `marrow:fluid`, `marrow:energy`, and `marrow:chemical`.
   - Exit check: `sdk`, `world_mirror`, `runtime`, and `VanillaPortBusBridgeTest` pass, including a custom third-party domain test.
 - [ ] **M3.4 Evict `Vessel` and `Bloodstream` remnants from core.** *(in progress: `packages/runtime/shader_drawer.blood` and `bloodstream.host_drawer` IPC deleted; `Vessel*`, `Shader*`, and `packages/core/glsl` remain)*

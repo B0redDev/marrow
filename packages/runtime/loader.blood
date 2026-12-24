@@ -5133,7 +5133,7 @@ priv fn svc_dispatch_world_read(
         let pv: marrow.PortView = provide { RuntimeWorldRead(bh) } {
             marrow.WorldRead.port_query_neighbor(k.dim, k.x, k.y, k.z, k.face, k.domain)
         }
-        let out_buf: [u8; 48] = [0u8; 48]
+        let out_buf: [u8; 56] = [0u8; 56]
         let _ok: bool = marrow.encode_port_view(mut out_buf, pv)
         svc_reply_bytes(out_ptr, out_cap, out_buf)
     } else if op == marrow.OP_WR_PLAYER_SELECTED_SLOT {

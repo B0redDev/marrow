@@ -108,9 +108,14 @@ test "port_bus enum round-trips, faces, neighbor_pos, and pos64 parity" {
     let kp: PortEndpointKey = PortEndpointKey.new(DIM_OVERWORLD, 10i32, 70i32, -20i32, FACE_UP, PortDomain.Item)
     assert PortEndpointKey.pack_pos64(kp) == 0x2BFFFFEC046u64
 
-    // Single cache-line layout for Copy view and dense endpoint record.
-    assert std.mem.size_of<PortEndpointView>() <= 64u64
-    assert std.mem.size_of<PortEndpointRecord>() <= 64u64
+    // Compact bounded layout for Copy view and dense endpoint record (with open u64 PortDomain).
+    assert std.mem.size_of<PortEndpointView>() <= 96u64
+    assert std.mem.size_of<PortEndpointRecord>() <= 96u64
+    let mana_id: u64 = 0xDEAD_BEEF_CAFE_0001u64
+    let mana_dom: PortDomain = PortDomain.from_u64(mana_id)
+    assert PortDomain.to_u64(mana_dom) == mana_id
+    assert PortDomain.to_u64(PortDomain.from_u64(0u64)) == 0u64
+    assert PortDomain.to_u64(PortDomain.from_u64(3u64)) == 3u64
 }
 
 test "port_bus cross-mod FE chain: Mekanism -> Ender IO -> RS2" {

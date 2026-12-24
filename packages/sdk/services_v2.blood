@@ -142,15 +142,15 @@ pub fn drag_payload_is_empty(p: DragPayload) -> bool {
 // ---------------------------------------------------------------------------
 
 /// Canonical `PortBus` resource transfer domain: discrete item stacks (`0`).
-pub const PORT_DOMAIN_ITEM: u8 = 0u8
+pub const PORT_DOMAIN_ITEM: u64 = 0u64
 /// Canonical `PortBus` resource transfer domain: fluids (`1`).
-pub const PORT_DOMAIN_FLUID: u8 = 1u8
+pub const PORT_DOMAIN_FLUID: u64 = 1u64
 /// Canonical `PortBus` resource transfer domain: energy in FE (`2`).
-pub const PORT_DOMAIN_ENERGY: u8 = 2u8
+pub const PORT_DOMAIN_ENERGY: u64 = 2u64
 /// Canonical `PortBus` resource transfer domain: chemicals (`3`).
-pub const PORT_DOMAIN_CHEMICAL: u8 = 3u8
+pub const PORT_DOMAIN_CHEMICAL: u64 = 3u64
 /// Total number of canonical `PortBus` resource transfer domains (`4`).
-pub const PORT_DOMAIN_COUNT: u8 = 4u8
+pub const PORT_DOMAIN_COUNT: u64 = 4u64
 
 /// `PortBus` access mask denying both external insertion and extraction (`0`).
 pub const PORT_ACCESS_NONE: u8 = 0u8
@@ -167,7 +167,6 @@ pub const PORT_FLAG_FILTERED: u32 = 1u32 << 0u32
 pub const PORT_FLAG_LOCKED: u32 = 1u32 << 1u32
 
 /// Canonical lookup key for one sided cross-mod `PortBus` endpoint (`20` bytes, `@repr(C)`).
-@repr(C)
 @derive(Copy, Eq)
 pub struct PortEndpointKey {
     /// Dimension identifier (`0` Overworld, `-1` Nether, `1` End, or custom).
@@ -181,18 +180,17 @@ pub struct PortEndpointKey {
     /// Exposed block face (`mesh.FACE_DOWN..mesh.FACE_EAST`, or `mesh.FACE_NONE` for un-sided).
     pub face: u8
     /// Resource transfer domain (`PORT_DOMAIN_*`).
-    pub domain: u8
+    pub domain: u64
     /// Explicit alignment padding; must be `0`.
     pub pad0: u16
 }
 
 /// Constructs a canonical `PortEndpointKey` with zeroed padding.
-pub fn port_endpoint_key(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8) -> PortEndpointKey {
+pub fn port_endpoint_key(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> PortEndpointKey {
     PortEndpointKey { dim, x, y, z, face, domain, pad0: 0u16 }
 }
 
 /// Read-only by-value snapshot of one registered `PortBus` endpoint (`48` bytes, `@repr(C)`).
-@repr(C)
 @derive(Copy, Eq)
 pub struct PortView {
     /// Canonical resource hash currently stored (or filtered when empty), or `0`.
@@ -212,7 +210,7 @@ pub struct PortView {
     /// Resolved endpoint face (`mesh.FACE_DOWN..mesh.FACE_EAST`, or `mesh.FACE_NONE` if un-sided or absent).
     pub face: u8
     /// Resource transfer domain (`PORT_DOMAIN_*`).
-    pub domain: u8
+    pub domain: u64
     /// Transfer direction bitmask (`PORT_ACCESS_*`).
     pub access: u8
     /// True when a matching endpoint exists; `false` when absent, invalid, or denied.
@@ -700,7 +698,7 @@ pub shareable service WorldRead {
     /// Queries the adjacent block reached from `(dim, x, y, z)` along `face` for a `PortBus` endpoint
     /// matching `domain` (`PORT_DOMAIN_*`). Checks `opposite_face(face)` first, then `mesh.FACE_NONE`,
     /// returning `port_view_empty()` when absent, out of range, or denied.
-    fn port_query_neighbor(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8) -> PortView
+    fn port_query_neighbor(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> PortView
     /// Returns the clamped selected hotbar slot index (`0..=8`) for `player_id`,
     /// or `0` when the player is absent, invalid, denied, or unimplemented.
     fn player_selected_slot(_player_id: u64) -> u32 {
@@ -784,13 +782,13 @@ pub shareable service WorldWrite {
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         access: u8,
         capacity: i64,
     ) -> bool
     /// Unregisters the `PortBus` endpoint at `(dim, x, y, z, face, domain)` and drops what it holds.
     /// Returns `true` if removed.
-    fn port_unregister(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8) -> bool
+    fn port_unregister(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> bool
     /// Inserts up to `amount` units of `(resource_hash, meta_id)` into the `PortBus` endpoint at
     /// `(dim, x, y, z, face, domain)`. When `simulate` is `true`, leaves state untouched.
     fn port_insert(
@@ -799,7 +797,7 @@ pub shareable service WorldWrite {
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         amount: i64,
@@ -813,7 +811,7 @@ pub shareable service WorldWrite {
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         max_amount: i64,
@@ -832,7 +830,7 @@ pub shareable service WorldWrite {
         dy: i32,
         dz: i32,
         dface: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         max_amount: i64,
@@ -857,7 +855,7 @@ pub shareable service WorldWrite {
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         amount: i64,

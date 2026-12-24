@@ -817,7 +817,11 @@ test "sdk_v2_cfg_pos_dim_port_bus_effects" {
     provide { SimHost(s) } {
         // Invalid registrations rejected.
         assert !WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, 6u8, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, 1000i64)
-        assert !WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, 4u8, PORT_ACCESS_BOTH, 1000i64)
+        // Open namespaced u64 domains (e.g. third-party mana) register cleanly and stay isolated from energy.
+        let mana_dom: u64 = port_domain_id("mymod:mana")
+        assert WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, mana_dom, PORT_ACCESS_BOTH, 1000i64)
+        assert WorldWrite.port_insert(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, mana_dom, 0x777u64, 0u32, 250i64, false) == 250i64
+        assert WorldWrite.port_unregister(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, mana_dom)
         assert !WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, 4u8, 1000i64)
         assert !WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, -1i64)
         assert WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, 10_000i64)

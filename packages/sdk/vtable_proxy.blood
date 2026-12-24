@@ -157,21 +157,21 @@ pub const UI_NINE_SLICE_REQ_WIRE_BYTES: u64 = 32u64
 /// Encoded byte length of a `Ui.tiled_sprite` request (`36` bytes).
 pub const UI_TILED_REQ_WIRE_BYTES: u64 = 36u64
 /// Encoded byte length of `PortEndpointKey` (`20` bytes; used by `port_query_neighbor` and `port_unregister`).
-pub const PORT_ENDPOINT_KEY_WIRE_BYTES: u64 = 20u64
+pub const PORT_ENDPOINT_KEY_WIRE_BYTES: u64 = 28u64
 /// Encoded byte length of `PortView` (`48` bytes).
-pub const PORT_VIEW_WIRE_BYTES: u64 = 48u64
+pub const PORT_VIEW_WIRE_BYTES: u64 = 56u64
 /// Encoded byte length of a `WorldWrite.port_register` request (`32` bytes).
-pub const PORT_REGISTER_REQ_WIRE_BYTES: u64 = 32u64
+pub const PORT_REGISTER_REQ_WIRE_BYTES: u64 = 40u64
 /// Encoded byte length of a `WorldWrite.port_insert` or `port_extract` request (`41` bytes).
-pub const PORT_IO_REQ_WIRE_BYTES: u64 = 41u64
+pub const PORT_IO_REQ_WIRE_BYTES: u64 = 49u64
 /// Encoded byte length of a `WorldWrite.port_transfer` request (`56` bytes).
-pub const PORT_TRANSFER_REQ_WIRE_BYTES: u64 = 56u64
+pub const PORT_TRANSFER_REQ_WIRE_BYTES: u64 = 64u64
 /// Encoded byte length of a `WorldRead.player_selected_slot` request (`8` bytes: `player_id: u64`).
 pub const PLAYER_SELECTED_SLOT_REQ_WIRE_BYTES: u64 = 8u64
 /// Encoded byte length of a `WorldWrite.player_effect` request (`24` bytes).
 pub const PLAYER_EFFECT_REQ_WIRE_BYTES: u64 = 24u64
 /// Encoded byte length of a `WorldWrite.port_sync_state` request (`40` bytes).
-pub const PORT_SYNC_STATE_REQ_WIRE_BYTES: u64 = 40u64
+pub const PORT_SYNC_STATE_REQ_WIRE_BYTES: u64 = 48u64
 /// Encoded byte length of a `Data.read_clot_section` request (`8` bytes).
 pub const READ_CLOT_SECTION_REQ_WIRE_BYTES: u64 = 8u64
 /// Encoded header byte length of a `Gpu.mesh_upload_v32` request (`20` bytes:
@@ -1735,8 +1735,9 @@ priv fn wr_port_endpoint_key_at(mut out: [u8], at: u64, key: PortEndpointKey) ->
     wire.put_i32_le(mut out, at + 8u64, key.y)
     wire.put_i32_le(mut out, at + 12u64, key.z)
     out[at + 16u64] = key.face
-    out[at + 17u64] = key.domain
+    out[at + 17u64] = 0u8
     wire.put_u16_le(mut out, at + 18u64, 0u16)
+    wire.put_u64_le(mut out, at + 20u64, key.domain)
     true
 }
 
@@ -1750,7 +1751,7 @@ priv fn rd_port_endpoint_key_at(src: [u8], at: u64) -> Option<PortEndpointKey> {
         y: wire.get_i32_le(src, at + 8u64)
         z: wire.get_i32_le(src, at + 12u64)
         face: src[at + 16u64]
-        domain: src[at + 17u64]
+        domain: wire.get_u64_le(src, at + 20u64)
         pad0: 0u16
     })
 }
@@ -1778,10 +1779,11 @@ pub fn encode_port_view(mut out: [u8], view: PortView) -> bool {
     wire.put_u32_le(mut out, 36u64, view.flags)
     wire.put_u16_le(mut out, 40u64, view.owner_mod_slot)
     out[42u64] = view.face
-    out[43u64] = view.domain
+    out[43u64] = 0u8
     out[44u64] = view.access
     out[45u64] = bool_byte(view.present)
     wire.put_u16_le(mut out, 46u64, 0u16)
+    wire.put_u64_le(mut out, 48u64, view.domain)
     true
 }
 
@@ -1799,7 +1801,7 @@ pub fn decode_port_view(src: [u8]) -> Option<PortView> {
         flags: wire.get_u32_le(src, 36u64)
         owner_mod_slot: wire.get_u16_le(src, 40u64)
         face: src[42u64]
-        domain: src[43u64]
+        domain: wire.get_u64_le(src, 48u64)
         access: src[44u64]
         present: byte_bool(src[45u64])
         pad0: 0u16
@@ -1807,7 +1809,6 @@ pub fn decode_port_view(src: [u8]) -> Option<PortView> {
 }
 
 /// Decoded `WorldWrite.port_register` request payload (`32` bytes, `@repr(C)`).
-@repr(C)
 @derive(Copy, Eq)
 pub struct PortRegisterReq {
     /// Target endpoint coordinate, face, and domain.
@@ -1830,10 +1831,10 @@ pub fn encode_port_register_req(mut out: [u8], req: PortRegisterReq) -> bool {
     if !wr_port_endpoint_key_at(mut out, 0u64, req.key) {
         return false
     }
-    out[20u64] = req.access
-    out[21u64] = 0u8
-    wire.put_u16_le(mut out, 22u64, 0u16)
-    wire.put_i64_le(mut out, 24u64, req.capacity)
+    out[28u64] = req.access
+    out[29u64] = 0u8
+    wire.put_u16_le(mut out, 30u64, 0u16)
+    wire.put_i64_le(mut out, 32u64, req.capacity)
     true
 }
 
@@ -1845,15 +1846,14 @@ pub fn decode_port_register_req(src: [u8]) -> Option<PortRegisterReq> {
     let .Some(key) = rd_port_endpoint_key_at(src, 0u64) else { return .None }
     .Some(PortRegisterReq {
         key
-        access: src[20u64]
+        access: src[28u64]
         pad0: 0u8
         pad1: 0u16
-        capacity: wire.get_i64_le(src, 24u64)
+        capacity: wire.get_i64_le(src, 32u64)
     })
 }
 
 /// Decoded `WorldWrite.port_insert` or `port_extract` request payload (`48` bytes, `@repr(C)`).
-@repr(C)
 @derive(Copy, Eq)
 pub struct PortIoReq {
     /// Target endpoint coordinate, face, and domain.
@@ -1882,10 +1882,10 @@ pub fn encode_port_io_req(mut out: [u8], req: PortIoReq) -> bool {
     if !wr_port_endpoint_key_at(mut out, 0u64, req.key) {
         return false
     }
-    wire.put_u32_le(mut out, 20u64, req.meta_id)
-    wire.put_u64_le(mut out, 24u64, req.resource_hash)
-    wire.put_i64_le(mut out, 32u64, req.amount)
-    out[40u64] = bool_byte(req.simulate)
+    wire.put_u32_le(mut out, 28u64, req.meta_id)
+    wire.put_u64_le(mut out, 32u64, req.resource_hash)
+    wire.put_i64_le(mut out, 40u64, req.amount)
+    out[48u64] = bool_byte(req.simulate)
     true
 }
 
@@ -1897,10 +1897,10 @@ pub fn decode_port_io_req(src: [u8]) -> Option<PortIoReq> {
     let .Some(key) = rd_port_endpoint_key_at(src, 0u64) else { return .None }
     .Some(PortIoReq {
         key
-        meta_id: wire.get_u32_le(src, 20u64)
-        resource_hash: wire.get_u64_le(src, 24u64)
-        amount: wire.get_i64_le(src, 32u64)
-        simulate: byte_bool(src[40u64])
+        meta_id: wire.get_u32_le(src, 28u64)
+        resource_hash: wire.get_u64_le(src, 32u64)
+        amount: wire.get_i64_le(src, 40u64)
+        simulate: byte_bool(src[48u64])
         pad0: 0u8
         pad1: 0u16
         pad2: 0u32
@@ -1908,7 +1908,6 @@ pub fn decode_port_io_req(src: [u8]) -> Option<PortIoReq> {
 }
 
 /// Decoded `WorldWrite.port_transfer` request payload (`56` bytes, `@repr(C)`).
-@repr(C)
 @derive(Copy, Eq)
 pub struct PortTransferReq {
     /// Source dimension identifier.
@@ -1934,7 +1933,7 @@ pub struct PortTransferReq {
     /// Destination endpoint face (`mesh.FACE_*` or `mesh.FACE_NONE`).
     pub dface: u8
     /// Shared resource transfer domain (`PORT_DOMAIN_*`).
-    pub domain: u8
+    pub domain: u64
     /// Explicit alignment padding; must be `0`.
     pub pad0: u8
     /// Canonical resource hash to transfer.
@@ -1959,10 +1958,11 @@ pub fn encode_port_transfer_req(mut out: [u8], req: PortTransferReq) -> bool {
     wire.put_u32_le(mut out, 32u64, req.meta_id)
     out[36u64] = req.sface
     out[37u64] = req.dface
-    out[38u64] = req.domain
+    out[38u64] = 0u8
     out[39u64] = 0u8
     wire.put_u64_le(mut out, 40u64, req.resource_hash)
     wire.put_i64_le(mut out, 48u64, req.max_amount)
+    wire.put_u64_le(mut out, 56u64, req.domain)
     true
 }
 
@@ -1983,7 +1983,7 @@ pub fn decode_port_transfer_req(src: [u8]) -> Option<PortTransferReq> {
         meta_id: wire.get_u32_le(src, 32u64)
         sface: src[36u64]
         dface: src[37u64]
-        domain: src[38u64]
+        domain: wire.get_u64_le(src, 56u64)
         pad0: 0u8
         resource_hash: wire.get_u64_le(src, 40u64)
         max_amount: wire.get_i64_le(src, 48u64)
@@ -2042,7 +2042,6 @@ pub fn decode_player_effect_req(src: [u8]) -> Option<PlayerEffectReq> {
 }
 
 /// Decoded `WorldWrite.port_sync_state` request payload (`40` bytes, `@repr(C)`).
-@repr(C)
 @derive(Copy, Eq)
 pub struct PortSyncStateReq {
     /// Target endpoint coordinate, face, and domain.
@@ -2063,9 +2062,9 @@ pub fn encode_port_sync_state_req(mut out: [u8], req: PortSyncStateReq) -> bool 
     if !wr_port_endpoint_key_at(mut out, 0u64, req.key) {
         return false
     }
-    wire.put_u32_le(mut out, 20u64, req.meta_id)
-    wire.put_u64_le(mut out, 24u64, req.resource_hash)
-    wire.put_i64_le(mut out, 32u64, req.amount)
+    wire.put_u32_le(mut out, 28u64, req.meta_id)
+    wire.put_u64_le(mut out, 32u64, req.resource_hash)
+    wire.put_i64_le(mut out, 40u64, req.amount)
     true
 }
 
@@ -2077,9 +2076,9 @@ pub fn decode_port_sync_state_req(src: [u8]) -> Option<PortSyncStateReq> {
     let .Some(key) = rd_port_endpoint_key_at(src, 0u64) else { return .None }
     .Some(PortSyncStateReq {
         key
-        meta_id: wire.get_u32_le(src, 20u64)
-        resource_hash: wire.get_u64_le(src, 24u64)
-        amount: wire.get_i64_le(src, 32u64)
+        meta_id: wire.get_u32_le(src, 28u64)
+        resource_hash: wire.get_u64_le(src, 32u64)
+        amount: wire.get_i64_le(src, 40u64)
     })
 }
 
@@ -3308,7 +3307,7 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
     fn player_dim() -> i32 {
         std.sync.Shared.with_mutex<SimState, i32>(s, |mut st: SimState| -> i32 { st.dim })
     }
-    fn port_query_neighbor(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8) -> PortView {
+    fn port_query_neighbor(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> PortView {
         std.sync.Shared.with_mutex<SimState, PortView>(s, |mut st: SimState| -> PortView {
             SimPortBus.query_neighbor(st.port_bus, dim, x, y, z, face, domain)
         })
@@ -3543,7 +3542,7 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         access: u8,
         capacity: i64,
     ) -> bool {
@@ -3553,7 +3552,7 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
             SimPortBus.register(mut st.port_bus, key, owner, access, capacity)
         })
     }
-    fn port_unregister(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u8) -> bool {
+    fn port_unregister(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> bool {
         let key: PortEndpointKey = port_endpoint_key(dim, x, y, z, face, domain)
         std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool {
             let owner: u16 = st.active_mod_slot
@@ -3572,7 +3571,7 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         amount: i64,
@@ -3589,7 +3588,7 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         max_amount: i64,
@@ -3611,7 +3610,7 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
         dy: i32,
         dz: i32,
         dface: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         max_amount: i64,
@@ -3709,7 +3708,7 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
         y: i32,
         z: i32,
         face: u8,
-        domain: u8,
+        domain: u64,
         resource_hash: u64,
         meta_id: u32,
         amount: i64,

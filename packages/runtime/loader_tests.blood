@@ -1508,7 +1508,7 @@ test "mrt_svc_dispatch_cross_mod_portbus_state_handles_cfg_pose_and_mesh_v32" {
         }
         // Raw mrt_svc_dispatch enforces capability denial on WorldWrite without SVC_BIT_WORLD_WRITE.
         let dummy_out: [u8; 8] = [0u8; 8]
-        let reg_req: [u8; 32] = [0u8; 32]
+        let reg_req: [u8; 40] = [0u8; 40]
         assert marrow.encode_port_register_req(mut reg_req, marrow.PortRegisterReq {
             key: marrow.port_endpoint_key(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM),
             access: marrow.PORT_ACCESS_BOTH,
@@ -2317,11 +2317,11 @@ priv fn lt_zero_alloc_w7_sdk_data(
     )
     let r_sync_ok: i32 = svc_dispatch_with_handles(
         abi_vtable.SVC_WORLD_WRITE, caps, flags, 0u64, slot_owner,
-        marrow.OP_WW_PORT_SYNC_STATE, req_sync_addr, 40u32, out_addr, 1u32, 0u64, bh,
+        marrow.OP_WW_PORT_SYNC_STATE, req_sync_addr, 48u32, out_addr, 1u32, 0u64, bh,
     )
     let r_sync_no: i32 = svc_dispatch_with_handles(
         abi_vtable.SVC_WORLD_WRITE, caps, flags, 0u64, slot_other,
-        marrow.OP_WW_PORT_SYNC_STATE, req_sync_addr, 40u32, out_addr, 1u32, 0u64, bh,
+        marrow.OP_WW_PORT_SYNC_STATE, req_sync_addr, 48u32, out_addr, 1u32, 0u64, bh,
     )
     let r_close: i32 = svc_dispatch_with_handles(
         abi_vtable.SVC_WORLD_WRITE, caps, flags, 0u64, slot_owner,
@@ -2367,7 +2367,7 @@ test "mrt_svc_dispatch_read_clot_section_port_sync_state_and_close_screen" {
         assert marrow.encode_read_clot_section_req(mut probe_req, 10u8, 0u32)
         let small_out: [u8; 32] = [0u8; 32]
         assert lt_raw_mrt_call(abi_vtable.SVC_DATA, slot_a, marrow.OP_DATA_READ_CLOT_SECTION, probe_req, mut small_out) == abi_vtable.SVC_ERR_DENIED
-        let sync_req_init: [u8; 40] = [0u8; 40]
+        let sync_req_init: [u8; 48] = [0u8; 48]
         let dust: u64 = 0x4455_5354_0000_0001u64
         assert marrow.encode_port_sync_state_req(mut sync_req_init, marrow.PortSyncStateReq {
             key: marrow.port_endpoint_key(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM)
@@ -2522,7 +2522,7 @@ test "mrt_svc_dispatch_read_clot_section_port_sync_state_and_close_screen" {
         // @budget(max_heap_allocs: 0) dispatch probe across all 3 new opcodes (probe, small copy, sync ok/denied, close_screen).
         let req_probe_addr: u64 = RtC.mrt_alloc_zero(8u64)
         let req_small_addr: u64 = RtC.mrt_alloc_zero(8u64)
-        let req_sync_addr: u64 = RtC.mrt_alloc_zero(40u64)
+        let req_sync_addr: u64 = RtC.mrt_alloc_zero(48u64)
         let za_out_addr: u64 = RtC.mrt_alloc_zero(268u64)
         defer RtC.mrt_free(req_probe_addr)
         defer RtC.mrt_free(req_small_addr)
@@ -4230,7 +4230,7 @@ priv fn lt_zero_alloc_hot_vtable_dispatch(
     let r_open: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, flags, 0u64, slot_diff, marrow.OP_CORE_GUI_SCREEN_OPEN, 0u64, 0u32, out_addr, 1u32, uh, bh)
     // WorldRead / WorldWrite hot fixed-size calls (12 B and 40 B via svc_read_in_stack).
     let r_loaded: i32 = svc_dispatch_with_handles(abi_vtable.SVC_WORLD_READ, caps, flags, 0u64, slot_diff, marrow.OP_WR_IS_LOADED, in_chunk, 12u32, out_addr, 1u32, uh, bh)
-    let r_sync: i32 = svc_dispatch_with_handles(abi_vtable.SVC_WORLD_WRITE, caps, flags, 0u64, slot_diff, marrow.OP_WW_PORT_SYNC_STATE, in_sync, 40u32, out_addr, 1u32, uh, bh)
+    let r_sync: i32 = svc_dispatch_with_handles(abi_vtable.SVC_WORLD_WRITE, caps, flags, 0u64, slot_diff, marrow.OP_WW_PORT_SYNC_STATE, in_sync, 48u32, out_addr, 1u32, uh, bh)
     // Read-only SVC_UI queries skip active_mod_id and owner_mod swap completely.
     let r_vp: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, flags, 0u64, slot_diff, marrow.OP_UI_VIEWPORT, 0u64, 0u32, out_addr, 8u32, uh, bh)
     let r_lh: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, flags, 0u64, slot_diff, marrow.OP_UI_LINE_HEIGHT, in_lh, 8u32, out_addr, 4u32, uh, bh)
@@ -4366,7 +4366,7 @@ test "svc_dispatch_hot_zero_alloc_ui_owner_swap_and_spill" {
 
         let in_u64: u64 = RtC.mrt_alloc_zero(8u64)
         let in_chunk: u64 = RtC.mrt_alloc_zero(12u64)
-        let in_sync: u64 = RtC.mrt_alloc_zero(40u64)
+        let in_sync: u64 = RtC.mrt_alloc_zero(48u64)
         let in_lh: u64 = RtC.mrt_alloc_zero(8u64)
         let in_rect: u64 = RtC.mrt_alloc_zero(16u64)
         let in_u32: u64 = RtC.mrt_alloc_zero(4u64)
@@ -4391,7 +4391,7 @@ test "svc_dispatch_hot_zero_alloc_ui_owner_swap_and_spill" {
         assert marrow.encode_chunk_pos_req(mut b_chunk, 0i32, 4i32, -7i32)
         sys.SysC.msys_mem_write(in_chunk, b_chunk)
 
-        let b_sync: [u8; 40] = [0u8; 40]
+        let b_sync: [u8; 48] = [0u8; 48]
         assert marrow.encode_port_sync_state_req(mut b_sync, marrow.PortSyncStateReq {
             key: marrow.port_endpoint_key(0i32, 1i32, 65i32, 2i32, mesh.FACE_UP, marrow.PORT_DOMAIN_ITEM),
             resource_hash: 0x1122_3344u64,
