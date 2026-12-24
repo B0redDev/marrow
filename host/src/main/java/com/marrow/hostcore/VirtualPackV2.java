@@ -7750,7 +7750,25 @@ public final class VirtualPackV2 {
             && path.endsWith(SFX_JSON)) {
             return maybeAdaptBlockstate(pub, namespace, path, raw);
         }
+        if (mcVersion >= HostAbi.MC_26_4_1 && path.endsWith(SFX_PNG_MCMETA)) {
+            return dropEmptyAnimationFramesFor264(raw);
+        }
         return maybeNormalizeClientModel(pub, mcVersion, namespace, path, raw);
+    }
+
+    /** An empty {@code frames} list aborts resource loading on 26.4+; without it every frame plays. */
+    private static byte[] dropEmptyAnimationFramesFor264(byte[] raw) {
+        if (raw == null || !containsAscii(raw, "\"frames\"")) {
+            return raw;
+        }
+        JsonObj root = parseJsonObj(raw);
+        JsonObj animation = root != null ? root.getObject("animation") : null;
+        JsonArr frames = animation != null ? animation.getArray("frames") : null;
+        if (frames == null || !frames.items.isEmpty()) {
+            return raw;
+        }
+        animation.fields.remove("frames");
+        return serializeJson(root);
     }
 
     private static final Set<String> PROP_BOOL = Set.of("false", "true");
