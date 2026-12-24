@@ -125,10 +125,111 @@ const shaders: any[] = useExternal
       ],
     }));
 
+const SEED_RUNTIME = {
+  schema: 1,
+  mc: CATALOG_MC_VERSION,
+  mc_code: 260401,
+  world_data_version: 5141,
+  lwjgl: "3.4.3-mojang",
+  jdk: 25,
+  blood: "0.0.19",
+  marrow_abi: 3,
+  host_abi: 1,
+  net_abi: 1,
+  sdk_version: 3,
+  sdk_schema_hash: "0x8609CD4896C848AF",
+  latest: { stable: "0.3.2" },
+  tracks: { latest: CATALOG_MC_VERSION, lts: null },
+  releases: [
+    {
+      tag: "v0.3.2",
+      version: "0.3.2",
+      channel: "stable",
+      mc: CATALOG_MC_VERSION,
+      host: "26.4.1+1",
+      blood: "0.0.19",
+      jdk: 25,
+      marrow_abi: 3,
+      host_abi: 1,
+      net_abi: 1,
+      sdk_schema_hash: "0x8609CD4896C848AF",
+      released: "2026-12-24",
+      url: "https://github.com/MarrowMC/marrow/releases/tag/v0.3.2",
+    },
+  ],
+};
+
 const runtime: any =
   useExternal && existsSync(join(REGISTRY_DIR, "runtime.json"))
     ? JSON.parse(readFileSync(join(REGISTRY_DIR, "runtime.json"), "utf8"))
-    : { schema: 1, mc: CATALOG_MC_VERSION, blood: "0.0.19", marrow_abi: 3, releases: [] };
+    : SEED_RUNTIME;
+
+interface ParsedHighlight {
+  title: string;
+  body: string;
+}
+
+interface ParsedChangelogEntry {
+  date: string;
+  anchor: string;
+  highlights: ParsedHighlight[];
+}
+
+function cleanHighlightBody(raw: string): string {
+  return raw
+    // Drop trailing parenthesized PR/commit citation groups, e.g. ([#117](...), [`abc1234`](...))
+    .replace(/\s*\((?:\[[^\]]+\]\([^)]+\)(?:,\s*)?)+\)\s*$/, "")
+    // Unwrap any remaining inline Markdown links [label](url) -> label
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .trim();
+}
+
+function parseChangelogHighlights(changelogPath: string): Record<string, ParsedChangelogEntry> {
+  if (!existsSync(changelogPath)) return {};
+  const lines = readFileSync(changelogPath, "utf8").replace(/\r\n/g, "\n").split("\n");
+  const out: Record<string, ParsedChangelogEntry> = {};
+  let curTag: string | null = null;
+  let inHighlights = false;
+
+  for (const line of lines) {
+    const h2 = line.match(/^##\s+(\d{4}-\d{2}-\d{2})\s+(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:\s|:|$)/);
+    if (h2) {
+      const date = h2[1];
+      const tag = h2[2];
+      const slug = `${date}-${tag}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      curTag = tag;
+      inHighlights = false;
+      out[tag] = { date, anchor: slug, highlights: [] };
+      continue;
+    }
+    if (line.startsWith("## ")) {
+      curTag = null;
+      inHighlights = false;
+      continue;
+    }
+    if (!curTag) continue;
+    if (/^###\s+Highlights\s*$/i.test(line)) {
+      inHighlights = true;
+      continue;
+    }
+    if (line.startsWith("### ")) {
+      inHighlights = false;
+      continue;
+    }
+    if (inHighlights && line.startsWith("- ")) {
+      const m = line.match(/^-\s+\*\*([^*]+)\*\*:\s*(.+)$/);
+      if (m && out[curTag].highlights.length < 5) {
+        out[curTag].highlights.push({
+          title: m[1].trim(),
+          body: cleanHighlightBody(m[2]),
+        });
+      }
+    }
+  }
+  return out;
+}
+
+const releaseHighlights = parseChangelogHighlights(join(SITE_DIR, "content", "docs", "changelog.md"));
 
 const index = {
   schema: 1,
@@ -201,6 +302,8 @@ const genTs = [
   `export const REGISTRY_MODS = ${JSON.stringify(mods)} as const;`,
   `export const REGISTRY_PACKS = ${JSON.stringify(packs)} as const;`,
   `export const REGISTRY_SHADERS = ${JSON.stringify(shaders)} as const;`,
+  `export const REGISTRY_RUNTIME = ${JSON.stringify(runtime)} as const;`,
+  `export const RELEASE_HIGHLIGHTS = ${JSON.stringify(releaseHighlights)} as const;`,
   "",
 ].join("\n");
 writeFileSync(GEN_TS_PATH, genTs, "utf8");

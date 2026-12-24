@@ -1260,7 +1260,7 @@ html:has(body.has-topnav) {
   display: none;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1040px) {
   .topnav .nav-right {
     gap: 8px;
   }
@@ -1289,7 +1289,7 @@ html:has(body.has-topnav) {
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 780px) {
   .topnav .nav-social {
     display: none;
   }
@@ -1307,7 +1307,7 @@ html:has(body.has-topnav) {
   }
 }
 
-@media (max-width: 580px) {
+@media (max-width: 640px) {
   .topnav .topnav-inner {
     padding-inline: 16px;
     gap: 8px;

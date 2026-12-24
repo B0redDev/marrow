@@ -37,6 +37,7 @@ export function TopNav() {
   const isShaders = cleanPath === "/shaders" || cleanPath.startsWith("/shaders/");
   const isDocs = cleanPath === "/docs" || cleanPath.startsWith("/docs/");
   const isApi = cleanPath === "/api";
+  const isDownload = cleanPath === "/download";
 
   return (
     <header className="topnav" data-menu-open={menuOpen || undefined}>
@@ -98,6 +99,14 @@ export function TopNav() {
               aria-current={isApi ? "page" : undefined}
             >
               API
+            </Link>
+            <Link
+              href="/download/"
+              className="nav-link"
+              data-active={isDownload || undefined}
+              aria-current={isDownload ? "page" : undefined}
+            >
+              Download
             </Link>
             <div className="nav-social">
               <a

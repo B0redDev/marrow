@@ -78,6 +78,14 @@ export function PxBook({ size = 48, className }: PxProps) {
   );
 }
 
+export function PxDownload({ size = 12, className }: PxProps) {
+  return (
+    <svg className={cx(className)} width={size} height={size} viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+      <path d="M5 1h2v5H5zM3 5h1v1H3zm5 0h1v1H8zM4 6h4v1H4zm1 1h2v1H5zM1 8h2v2H1zm8 0h2v2H9zM1 10h10v1H1z" />
+    </svg>
+  );
+}
+
 export function PxArrowRight({ size = 12, className }: PxProps) {
   return (
     <svg className={cx(className)} width={size} height={size} viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">

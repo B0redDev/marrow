@@ -210,6 +210,13 @@ const ROUTES: RouteSpec[] = [
     noSitemap: true,
   },
   {
+    url: "/download",
+    outFile: "download/index.html",
+    title: "Download | Marrow",
+    description: "Download Marrow for Minecraft 26.4.1. CLI and agent quickstart, launcher status, releases, changelog, and supported Minecraft versions.",
+    ogImage: DEFAULT_OG_IMAGE,
+  },
+  {
     url: "/submit",
     outFile: "submit/index.html",
     title: "Submit | Marrow",
@@ -312,25 +319,33 @@ function buildLlmsTxt(): string {
 
   return `# Marrow (${ORIGIN})
 
-> Standalone native mod loader for unmodified vanilla Minecraft 26.1.2 and 1.21.1 (1.7.10 standalone Java 8 host live). No Forge, Fabric, NeoForge, ASM, or Mixin required. Mods are written in Blood with deny-by-default capabilities, packed into BLAKE3-256 verified \`.clot\` images (integrity hash, not an asymmetric signature), and quarantined automatically after 3 traps in 60 seconds.
+> Standalone native mod loader for unmodified vanilla Minecraft 26.4.1 (JDK 25 FFM only; legacy 1.7.10, 1.21.1, and 26.1.2 are archived on \`archive/legacy-multi-version\`). No Forge, Fabric, NeoForge, ASM, or Mixin required. Mods are written in Blood with deny-by-default capabilities, packed into BLAKE3-256 verified \`.clot\` images (integrity hash, not an asymmetric signature), and quarantined automatically after 3 traps in 60 seconds.
 
-## Public SDK v2 (\`packages/sdk\`, package \`marrow\`)
-11-service capability-split mod SDK v2 plus the \`marrow.SimHostV2\` test layer (legacy wrappers \`Host\`, \`Ui\`, \`Gpu\`, \`World\`, \`Data\` and \`marrow.SimHost\` remain while mods migrate):
+## Install (stable, SHA-256 verified)
+- Windows (PowerShell): \`irm ${ORIGIN}/install.ps1 | iex\`
+- macOS / Linux: \`curl -fsSL ${ORIGIN}/install.sh | sh\`
+- Attach to PrismLauncher: \`marrow install --prism <instance-dir> --mc 26.4.1\`
+- Verify & print agent skill guide: \`marrow doctor && marrow skill\`
+- Pin a version with \`MARROW_VERSION=vX.Y.Z\`, or opt into source builds from \`main\` with \`MARROW_CHANNEL=nightly\`.
+- Runtime metadata & release list: ${ORIGIN}/registry/v1/runtime.json
+
+## Public SDK v3 (\`packages/sdk\`, package \`marrow\`)
+11-service capability-split, side-scoped mod SDK v3 (\`.bmod\` ABI v3, declare \`sdk: "^0.3.1"\` and \`mc: ["26.4.1"]\` in \`marrow.blood\`) plus the \`marrow.SimHost\` test layer:
 1. \`marrow.Core\`: timing, Minecraft version, host capabilities, logging, mod metadata, and deterministic RNG seed queries.
 2. \`marrow.Input\`: keyboard, pointer, buttons, scroll, typed characters, and active modifier keys.
 3. \`marrow.Assets\`: read-only pack assets, localization lookup, and asset existence probes.
 4. \`marrow.Net\`: framed channel messaging across server, player, and chunk-tracking scopes.
 5. \`marrow.Admin\`: privileged host commands, weather, world time, and server broadcasts.
-6. \`marrow.UiV2\`: immediate-mode kit primitives, clipping, layers, tooltips, and composition for Minecraft-native, integer-snapped UIs emitting a semantic UI tree.
-7. \`marrow.GpuV2\`: meshes, skeletal bones, particles, camera overrides, FOV, textures, lines, and volumetric beams.
+6. \`marrow.Ui\`: immediate-mode kit primitives, clipping, layers, tooltips, local screen close, clipboard, chat, and composition for Minecraft-native, integer-snapped UIs emitting a semantic UI tree.
+7. \`marrow.Gpu\`: meshes, skeletal bones, particles, VFX, camera overrides, FOV, textures, lines, and volumetric beams.
 8. \`marrow.WorldRead\`: read-only dimension-aware blocks, chunk load state, raycasts, lighting, biomes, redstone, entities, players, and inventory slot reads.
 9. \`marrow.WorldWrite\`: mutating blocks, fills, entities, damage, audio, player inventory, storage transfers, dirty chunk sections, and screens.
 10. \`marrow.Save\`: per-world opaque blob persistence, dirty flags, and string config key/value storage.
-11. \`marrow.DataV2\`: tag checks, recipe counts, definition IDs, and canonical hashes.
-12. \`marrow.SimHostV2\`: deterministic in-memory test layer providing all 11 SDK v2 services without a JVM.
+11. \`marrow.Data\`: tag checks, recipe counts, definition IDs, and canonical hashes.
+12. \`marrow.SimHost\`: deterministic in-memory test layer providing all 11 SDK v3 services without a JVM.
 
 ## Platform & Bundled Modules
-- **Minecraft 1.7.10, 1.21.1, and 26.1.2:** attach directly to unmodified vanilla via \`marrow-agent-core.jar\` (Java 8 JNI base + Java 25 FFM overlay, zero Forge, Fabric, Mixin, or ASM).
+- **Minecraft 26.4.1 (JDK 25 FFM):** attach directly to unmodified vanilla via \`marrow-agent-core.jar\` (typed \`com.marrow.mc264\` + \`java.lang.classfile\` hooks, zero Forge, Fabric, Mixin, ASM, or JNI).
 - **CLI (\`cli\`, ${CLI_COMMAND_COUNT} commands):** ${CLI_COMMANDS.map((c) => `\`${c}\``).join(", ")}.
 - **Bloodstream ([MarrowMC/bloodstream](https://github.com/MarrowMC/bloodstream)):** ${SITE_COUNTS.gradingPresets} built-in instant-swap grading presets plus a GLSL \`330\`/\`410\` Core compiler for external OptiFine and Iris \`.zip\` shaderpacks.
 - **Vessel & Mod Ports:** performance modules ([MarrowMC/vessel](https://github.com/MarrowMC/vessel)) and five unofficial ports (\`LaserIO\`, \`JEI\`, \`Refined Storage 2\`, \`Ender IO\`, \`Mekanism\`) live under https://github.com/MarrowMC.
@@ -352,6 +367,8 @@ Derived directly from \`tests/bench/receipts/*.json\`.
 - Standalone Minecraft 1.21.1 FPS (\`RD=12\`, Java 21, LWJGL 3.3.3, preliminary 10 s unified \`bench-probe.jar\`, 3-trial receipts pending): RTX 3080 Ti Laptop 482.8 med FPS (+31.2% vs Vanilla 368.1, -71.1% vs Sodium stack 1,672.5); Apple M4 552.0 med FPS (+9.9% vs Vanilla 502.2, -23.8% vs Sodium stack 724.0). Earlier asymmetric-timer receipts were retracted.
 ## Routes
 - ${ORIGIN}/
+- ${ORIGIN}/download/ (launcher status, CLI/agent quickstart, releases, and Minecraft compatibility)
+- ${ORIGIN}/docs/changelog/ (release notes)
 - ${ORIGIN}/docs/ (all guides in one file: ${ORIGIN}/docs/llms-full.txt)
 - ${ORIGIN}/api/
 - ${ORIGIN}/playground/

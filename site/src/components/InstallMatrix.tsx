@@ -170,8 +170,8 @@ export function InstallMatrix() {
           Installs the latest SHA-256-verified stable release (JDK 25 required). Building mods also needs Blood and git.
         </span>
 
-        <Link href="/docs/quickstart/" className="text-link">
-          <span>Read the quickstart</span>
+        <Link href="/download/" className="text-link">
+          <span>All downloads &amp; versions</span>
           <PxArrowRight size={10} />
         </Link>
       </div>

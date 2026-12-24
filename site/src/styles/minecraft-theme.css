@@ -135,7 +135,7 @@
 }
 
 /* Mojangles is ~15% wider than Geist: collapse search to icon-only earlier so nav never overlaps. */
-@media (max-width: 960px) {
+@media (max-width: 1040px) {
   .topnav .nav-right {
     gap: 8px;
   }
@@ -169,7 +169,7 @@
   display: none;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 780px) {
   .topnav .nav-social {
     display: none;
   }
@@ -182,7 +182,7 @@
 }
 
 /* Collapse primary links into a beveled menu drawer on phones (matches /docs/ mobile bar). */
-@media (max-width: 580px) {
+@media (max-width: 640px) {
   .topnav .topnav-inner {
     padding-inline: 16px;
     gap: 8px;

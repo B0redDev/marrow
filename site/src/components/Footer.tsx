@@ -11,11 +11,13 @@ export function Footer() {
           <span>MIT</span>
         </div>
         <nav className="footer-links" aria-label="Footer">
+          <Link href="/download/">Download</Link>
           <Link href="/mods/">Mods</Link>
           <Link href="/packs/">Packs</Link>
           <Link href="/shaders/">Shaders</Link>
           <Link href="/submit/">Submit</Link>
           <Link href="/docs/">Docs</Link>
+          <Link href="/docs/changelog/">Changelog</Link>
           <Link href="/api/">API</Link>
           <Link href="/playground/">Playground</Link>
           <a href="https://discord.gg/Pjcg2AEC5M" target="_blank" rel="noopener noreferrer">

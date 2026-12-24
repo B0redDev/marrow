@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "../lib/router";
 import { MOD_BY_ID } from "../data/catalogData";
 import { PxCheck, PxClose, PxCopy } from "./PixelIcons";
 
@@ -114,9 +115,9 @@ export function InstallModal({
 
         <div className="mc-modal-foot">
           <span>Nothing installs until you confirm.</span>
-          <a href="https://github.com/MarrowMC/marrow" target="_blank" rel="noopener noreferrer">
+          <Link href="/download/" onClick={onClose}>
             Get Marrow
-          </a>
+          </Link>
         </div>
       </div>
     </div>
