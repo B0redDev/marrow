@@ -191,7 +191,7 @@ pub fn ember_fluid_port_hash() -> u64 {
     content.id_hash(MOD_ID, FLUID_MOLTEN_EMBER)
 }
 
-/// Compact SDK v2 runtime state for the Ember `F10` panel and `/ember color` setting.
+/// Compact SDK v3 runtime state for the Ember `F10` panel and `/ember color` setting.
 @derive(Copy, Eq)
 pub struct EmberV2State {
     /// Whether the `F10` Ember panel is currently open.
@@ -4386,7 +4386,7 @@ priv fn ehk_pop_next_toast_node(tree: progress.AdvTree, mut prog: progress.Playe
 // O(1) `std.hot` shared-box resident state (`marrow.Core.state_handle_*`)
 // ---------------------------------------------------------------------------
 
-/// Resident O(1) RAM state shared across standalone SDK v2 Ember hooks via a
+/// Resident O(1) RAM state shared across standalone SDK v3 Ember hooks via a
 /// type- and generation-tagged `std.hot` shared box anchored in `marrow.Core`.
 pub struct EmberLiveState {
     /// Core `F10` panel toggle, slash color, and server tick counter.
@@ -5802,7 +5802,7 @@ pub fn live_state_snapshot() -> EmberLiveSnapshot needs { marrow.Core } {
 // 0-arg SDK v2 lifecycle entrypoints
 // ---------------------------------------------------------------------------
 
-/// Standalone 0-argument `.Init` body for SDK v2 (forwarded by `on_init`).
+/// Standalone 0-argument `.Init` body for SDK v3 (forwarded by `on_init`).
 /// Hydrates the resident `std.hot` `EmberLiveState` from `marrow.Save` once.
 pub fn on_init_v2() needs { marrow.Core, marrow.Save } {
     match ehk_acquire_live_box() {
@@ -6909,7 +6909,7 @@ pub fn on_world_render_v2() -> u32 needs { marrow.Core, marrow.Gpu } {
     }
 }
 
-/// Standalone 0-argument `.ServerTick` body for SDK v2 (forwarded by `on_server_tick`).
+/// Standalone 0-argument `.ServerTick` body for SDK v3 (forwarded by `on_server_tick`).
 /// Advances `server_ticks`, synchronizes `EmberForge` `PortBus` IO when placed, burns
 /// fuel or Molten Ember when needed, steps `EmberForge.tick`, and unlocks
 /// `ADV_FIRST_SPARK` (queueing its toast) on the first completed smelt.
@@ -7016,7 +7016,7 @@ pub fn on_server_tick_v2() -> u64 needs { marrow.Core, marrow.WorldRead, marrow.
     tick
 }
 
-/// Standalone 0-argument `.ClientTick` body for SDK v2 (forwarded by `on_client_tick`).
+/// Standalone 0-argument `.ClientTick` body for SDK v3 (forwarded by `on_client_tick`).
 /// Toggles `hud_open` on `KEY_F10_V2` rising edge, dismisses an open `EmberForge`
 /// screen on `marrow.KEY_ESCAPE` rising edge or short tap (notifying `marrow.WorldWrite.close_screen`),
 /// steps live slash particles, samples `marrow.Gpu.camera_pose()`, and returns

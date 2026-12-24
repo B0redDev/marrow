@@ -1,6 +1,6 @@
 namespace input
 
-/// 0-based mouse button index for primary / left click (matches `marrow.Host.mouse_down`).
+/// 0-based mouse button index for primary / left click (matches `marrow.Input.mouse_buttons` bit `0`).
 pub const MOUSE_BTN_LEFT: u32 = 0u32
 /// 0-based mouse button index for secondary / right click.
 pub const MOUSE_BTN_RIGHT: u32 = 1u32

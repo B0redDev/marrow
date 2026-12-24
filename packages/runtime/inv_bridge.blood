@@ -404,7 +404,7 @@ pub fn rt_inv_draw_carried_cursor(mut ctx: ui.UiContext, carried: RtInvSlot) {
     ui.pop_layer(mut ctx)
 }
 
-/// Explicitly clones `src` (portable across `blood 0.0.12` and `0.0.13` without `@derive(Clone)`).
+/// Explicitly clones `src` without `@derive(Clone)`.
 pub fn rt_inv_state_clone(src: RtInvState) -> RtInvState {
     RtInvState {
         slots: src.slots,

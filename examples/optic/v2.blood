@@ -186,7 +186,7 @@ pub fn camera_out_flags(st: OpticState) -> u32 {
     }
 }
 
-/// Advances stateful optic zoom and detached freecam over SDK v2 services
+/// Advances stateful optic zoom and detached freecam over SDK v3 services
 /// (`Core`, `Input`, `Gpu`), returning `wire.OUT_CAMERA_OVERRIDE` whenever
 /// a camera or FOV override is active.
 ///

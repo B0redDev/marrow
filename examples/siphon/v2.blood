@@ -485,7 +485,7 @@ pub fn siphon_step_link(link: SiphonLink) -> i64 needs { marrow.WorldRead, marro
 // O(1) `std.hot` shared-box resident state (`marrow.Core.state_handle_*`)
 // ---------------------------------------------------------------------------
 
-/// Resident O(1) RAM state shared across standalone SDK v2 Siphon hooks via a
+/// Resident O(1) RAM state shared across standalone SDK v3 Siphon hooks via a
 /// type- and generation-tagged `std.hot` shared box anchored in `marrow.Core`.
 @derive(Eq)
 pub struct SiphonLiveState {
@@ -851,7 +851,7 @@ pub fn live_state_snapshot() -> SiphonLiveSnapshot needs { marrow.Core } {
 // Stateful helpers and 0-arg SDK v2 lifecycle entrypoints
 // ---------------------------------------------------------------------------
 
-/// Stateful SDK v2 `.ClientTick` helper: drains queued `SYNC_CHANNEL` packets into
+/// Stateful SDK v3 `.ClientTick` helper: drains queued `SYNC_CHANNEL` packets into
 /// `st`, samples `marrow.Gpu.camera_pose()`, updates `prev_f9`, and returns `true`
 /// while `KEY_F9` is held. Performs zero heap allocations when the inbox is empty.
 pub fn client_tick_v2(mut st: SiphonLiveState) -> bool needs { marrow.Core, marrow.Input, marrow.Net, marrow.Gpu } {
@@ -878,7 +878,7 @@ pub fn client_tick_v2(mut st: SiphonLiveState) -> bool needs { marrow.Core, marr
     f9
 }
 
-/// Stateful SDK v2 `.NetS2c` helper: reads one 24-byte `SiphonSyncMsg` from
+/// Stateful SDK v3 `.NetS2c` helper: reads one 24-byte `SiphonSyncMsg` from
 /// `SYNC_CHANNEL`, updates `st` counters, and returns `true` when valid.
 pub fn net_s2c_v2(mut st: SiphonLiveState) -> bool needs { marrow.Core, marrow.Net } {
     let _tick: u64 = marrow.Core.tick()
@@ -898,7 +898,7 @@ pub fn net_s2c_v2(mut st: SiphonLiveState) -> bool needs { marrow.Core, marrow.N
     }
 }
 
-/// Standalone 0-argument `.Init` body for SDK v2: anchors `SiphonLiveState` in
+/// Standalone 0-argument `.Init` body for SDK v3: anchors `SiphonLiveState` in
 /// `marrow.Core.state_handle_set` and hydrates `DEFAULT_SIPHON_SAVE_KEY` once.
 pub fn on_init_v2() needs { marrow.Core, marrow.Save } {
     match shk_acquire_live_box() {
@@ -1088,7 +1088,7 @@ pub fn on_block_interact_v2() -> bool needs { marrow.Core } {
     }
 }
 
-/// Standalone 0-argument `.ServerTick` body for SDK v2 (forwarded by `on_server_tick`).
+/// Standalone 0-argument `.ServerTick` body for SDK v3 (forwarded by `on_server_tick`).
 ///
 /// Hydrates the resident `std.hot` `SiphonLiveState` once from `DEFAULT_SIPHON_SAVE_KEY`,
 /// runs atomic `PortBus` transfers (`PORT_DOMAIN_ITEM` + `PORT_DOMAIN_ENERGY`) when a
@@ -1175,7 +1175,7 @@ pub fn on_server_tick_v2() -> i64 needs {
     }
 }
 
-/// Standalone 0-argument `.ClientTick` body for SDK v2 (forwarded by `on_client_tick`).
+/// Standalone 0-argument `.ClientTick` body for SDK v3 (forwarded by `on_client_tick`).
 /// Samples `marrow.Gpu.camera_pose()`, drains queued `SYNC_CHANNEL` packets into
 /// the resident `std.hot` `SiphonLiveState`, and returns `true` while `KEY_F9` is held.
 pub fn on_client_tick_v2() -> bool needs { marrow.Core, marrow.Input, marrow.Net, marrow.Gpu } {
@@ -1189,7 +1189,7 @@ pub fn on_client_tick_v2() -> bool needs { marrow.Core, marrow.Input, marrow.Net
     }
 }
 
-/// Standalone 0-argument `.ChunkGen` body for SDK v2 reading `(cx, cz)` from
+/// Standalone 0-argument `.ChunkGen` body for SDK v3 reading `(cx, cz)` from
 /// `marrow.Core.event_context()`. Records the generated chunk in resident state and
 /// returns the resolved deterministic world seed (`DEFAULT_SEED` when host seed is `0`).
 pub fn on_chunk_gen_v2() -> u64 needs { marrow.Core, marrow.Data } {

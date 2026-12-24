@@ -995,7 +995,7 @@ pub fn emit_blood_abi(schema: AbiSchema) -> str {
 // Java 8 HostAbi emitter
 // ---------------------------------------------------------------------------
 
-/// Emits a deterministic, valid Java 8 `public final class HostAbi` matching
+/// Emits a deterministic, valid Java 25 `public final class HostAbi` matching
 /// `emit_blood_abi` bit-for-bit, including `ABI_SCHEMA_HASH` and `verifySchemaHash`.
 pub fn emit_java_host_abi(schema: AbiSchema) -> str {
     let hash: u64 = compute_abi_schema_hash(schema)

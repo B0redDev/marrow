@@ -466,7 +466,7 @@ pub fn normalize_include_path(current_file: str, raw_target: str, line: u32) -> 
     .Ok(bytes_buf_to_str(out))
 }
 
-/// Drops the last string from `v` when non-empty (portable across `blood 0.0.12` and `0.0.13`).
+/// Drops the last string from `v` when non-empty.
 priv fn drop_last_str(mut v: Vec<str>) {
     let n: u64 = v.len()
     if n > 0u64 {

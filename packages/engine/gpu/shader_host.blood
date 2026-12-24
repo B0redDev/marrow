@@ -2925,7 +2925,7 @@ pub fn sh_collect_lighting_sync(mut st: ShaderHostState, mut out: ShaderHostSync
     }
 }
 
-/// Synchronizes a `ShaderHostConfigIn` snapshot into `st` without invoking `marrow.Host`
+/// Synchronizes a `ShaderHostConfigIn` snapshot into `st` without invoking `marrow.Core`
 /// or performing filesystem I/O, returning outbound config mutations in `ShaderHostSyncOut`.
 pub fn sh_sync_config_inputs(mut st: ShaderHostState, cfg: ShaderHostConfigIn) -> ShaderHostSyncOut {
     let out: ShaderHostSyncOut = ShaderHostSyncOut.empty()
@@ -3058,7 +3058,7 @@ pub fn sh_sync_config_inputs(mut st: ShaderHostState, cfg: ShaderHostConfigIn) -
 }
 
 /// Advances scan throttle timing, schedules the boot shaderpacks scan, syncs `cfg`, and
-/// steps any active transition without invoking `marrow.Host`, `ui`, or `std.sys.Fs`.
+/// steps any active transition without invoking `marrow.Core`, `ui`, or `std.sys.Fs`.
 pub fn sh_step_shader_tick(mut st: ShaderHostState, cfg: ShaderHostConfigIn) -> ShaderHostSyncOut {
     if !std.f32.is_finite(st.last_scan_elapsed_sec) || st.last_scan_elapsed_sec < 0.0f32 {
         st.last_scan_elapsed_sec = 0.0f32
@@ -3106,7 +3106,7 @@ pub fn sh_take_pending_logs(mut st: ShaderHostState) -> Vec<(u8, str)> {
 }
 
 /// Releases all GPU resources owned by `st` via `destroy` and returns the cleared lighting
-/// flag updates without invoking `marrow.Host`.
+/// flag updates without invoking `marrow.Core`.
 pub fn sh_destroy_and_reset_lighting(mut st: ShaderHostState) -> ShaderHostSyncOut needs { gl_api.GlDispatch } {
     destroy(mut st)
     let out: ShaderHostSyncOut = ShaderHostSyncOut.empty()

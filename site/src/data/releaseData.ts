@@ -37,7 +37,6 @@ export interface RuntimeRelease {
   readonly changelogHref: string;
 }
 
-export const ARCHIVE_BRANCH_URL = "https://github.com/MarrowMC/marrow/tree/archive/legacy-multi-version";
 export const RELEASES_PAGE_URL = "https://github.com/MarrowMC/marrow/releases";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;

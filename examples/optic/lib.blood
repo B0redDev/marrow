@@ -42,7 +42,7 @@ pub struct OpticState {
     /// Base freecam flight speed in blocks per second.
     pub fc_speed: f32 = 12.0f32
     /// `true` while freecam is active and vanilla player-body movement should be blocked.
-    /// Derived from `freecam` during `on_frame` and `deserialize` (`marrow.Host` does not
+    /// Derived from `freecam` during `on_frame` and `deserialize` (`marrow.Input` does not
     /// expose an input-suppression setter yet; dispatchers inspect `input_flags` to block movement).
     pub block_player_move: bool = false
 }

@@ -314,7 +314,7 @@ pub struct VitalsState {
     pub show_coords: bool = false
     /// Whether `last_pos` reflects an active in-world player position (`false` on menus).
     pub in_world: bool = false
-    /// Most recent world-space player position supplied via `set_coords` for SDK v2 HUD rendering.
+    /// Most recent world-space player position supplied via `set_coords` for SDK v3 HUD rendering.
     pub last_pos: marrow.Vec3d
     priv hud_cache: VitalsHudCache = VitalsHudCache.new()
 }

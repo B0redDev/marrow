@@ -309,7 +309,7 @@ pub shareable extern service RtC {
     fn mrt_svc_trampoline_addr(svc_id: u32) -> u64 = "mrt_svc_trampoline_addr"
 }
 
-/// Compact per-mod metadata snapshot exposed to `marrow.Host` and `QUERY_MOD_LIST_JSON`.
+/// Compact per-mod metadata snapshot exposed to `marrow.Core` and `QUERY_MOD_LIST_JSON`.
 pub struct ModMeta {
     /// Zero-based slot index.
     pub slot: u32
@@ -329,7 +329,7 @@ pub struct ModMeta {
     pub last_us: u32
 }
 
-/// Queued log entry emitted by a mod via `marrow.Host.log`.
+/// Queued log entry emitted by a mod via `marrow.Core.log`.
 pub struct PendingLog {
     /// Numeric log severity (`0=Info`, `1=Warn`, `2=Error`).
     pub level: u8
@@ -491,9 +491,9 @@ pub struct HostBridge {
     pub pending_toggles: Vec<(u32, bool)>
     /// Slots whose module a mod asked to start again from its current file.
     pub pending_reloads: Vec<u32>
-    /// SDK v2 world, GPU resource, and data-cache backing state.
+    /// SDK v3 world, GPU resource, and data-cache backing state.
     pub sim: marrow.SimState
-    /// Map from SDK v2 texture handle to live OpenGL texture name (when `gl_ready`).
+    /// Map from SDK v3 texture handle to live texture name (unused without OpenGL).
     pub gpu_gl_textures: Map<u32, u32>
     /// Mounted `.clot` base address matching `sim.content_pack` cache (slot 0 mirror).
     pub cached_clot_addr: u64
@@ -7605,7 +7605,7 @@ pub fn compute_active_hooks(
     mask
 }
 
-/// Clones `ModMeta` explicitly (portable across `blood 0.0.12` and `0.0.13`).
+/// Clones `ModMeta` explicitly.
 pub fn clone_mod_meta(m: ModMeta) -> ModMeta {
     ModMeta {
         slot: m.slot,

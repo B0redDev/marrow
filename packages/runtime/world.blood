@@ -2447,7 +2447,7 @@ priv fn rtw_load_blob(b: HostBridge, key: u64, mut out: [u8]) -> i64 {
     }
 }
 
-/// Live implementation of `marrow.World` (41 dimension-aware methods).
+/// Live implementation of `RtWorld` backing `marrow.WorldRead` and `marrow.WorldWrite`.
 priv layer RuntimeWorld(h: u64): RtWorld needs { sys.SysC } {
     fn seed() -> u64 {
         let b_bx1: std.Box<HostBridge> = rt_box_take<HostBridge>(h)

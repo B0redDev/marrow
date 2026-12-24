@@ -17,7 +17,7 @@ namespace vitals
 /// Upper bound of loaded mod slots scanned via `marrow.Core.mod_meta` (matching runtime `MAX_MOD_SLOTS`).
 pub const V2_MAX_MOD_SLOTS: u32 = 256u32
 
-/// Configuration key enabling or disabling the SDK v2 Vitals HUD (`"0"` / `"false"` /
+/// Configuration key enabling or disabling the SDK v3 Vitals HUD (`"0"` / `"false"` /
 /// `"off"` / `"no"` disables all sampling and rendering; default `true`).
 pub const ENABLED_CFG_KEY: str = "vitals.enabled"
 
@@ -44,7 +44,7 @@ priv const V2_MOD_SCAN_INTERVAL_MS: f32 = 250.0f32
 priv const V2_MOD_SCAN_EXPANDED_MS: f32 = 100.0f32
 priv const V2_MOD_SCAN_ZERO_DT_FRAMES: u32 = 16u32
 
-/// Screen corner anchor for the SDK v2 Vitals HUD plate (`vitals.position`).
+/// Screen corner anchor for the SDK v3 Vitals HUD plate (`vitals.position`).
 @derive(Copy, Eq)
 pub enum VitalsPosition {
     /// Top-left corner with an 8 px margin (default).
@@ -57,7 +57,7 @@ pub enum VitalsPosition {
     BottomRight,
 }
 
-/// Cached sandboxed configuration for the SDK v2 Vitals HUD.
+/// Cached sandboxed configuration for the SDK v3 Vitals HUD.
 ///
 /// Populated via `marrow.Core.cfg_get_str` on `.Init` and `.ConfigReload`
 /// (and once when a resident box is first created lazily) so `on_hud_2d` performs
@@ -132,7 +132,7 @@ pub fn parse_vitals_position_v2(raw: str) -> VitalsPosition {
     }
 }
 
-/// Reads all sandboxed SDK v2 Vitals config keys through `marrow.Core.cfg_get_str`
+/// Reads all sandboxed SDK v3 Vitals config keys through `marrow.Core.cfg_get_str`
 /// without accessing `marrow.WorldRead`, `marrow.Ui`, or `marrow.Save`.
 pub fn read_vitals_config_v2() -> VitalsV2Config needs { marrow.Core } {
     VitalsV2Config {
