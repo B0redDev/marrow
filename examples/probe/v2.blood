@@ -2,7 +2,7 @@ namespace probe
 
 // Standalone SDK v2 entrypoints for Probe (`caps: [.Host, .Hud, .Input]`, `hooks: [.Shutdown, .ClientTick, .Hud2d]`).
 //
-// Depends strictly on `marrow` and renders directly through `marrow.UiV2` on the
+// Depends strictly on `marrow` and renders directly through `marrow.Ui` on the
 // integer pixel grid with `radius_px == 0` (no `ui` or `manifest` dependency).
 // Persistent toggle and edge-latch state lives in a private type- and generation-tagged
 // `std.hot` shared box anchored via `marrow.Core.state_handle_get` / `state_handle_set`.
@@ -91,8 +91,8 @@ priv fn v2_caps_summary(mask: u64) -> str {
     }
 }
 
-priv fn v2_measure_px(s: str) -> f32 needs { marrow.UiV2 } {
-    let w: f32 = marrow.UiV2.measure_text(s, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW)
+priv fn v2_measure_px(s: str) -> f32 needs { marrow.Ui } {
+    let w: f32 = marrow.Ui.measure_text(s, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW)
     if std.f32.is_finite(w) && w > 0.0f32 { w } else { 0.0f32 }
 }
 
@@ -107,7 +107,7 @@ priv fn v2_with_ellipsis(raw: [u8], cut: u64) -> str {
     try { out.to_str()? } catch { std.Malformed { .. } => "..." }
 }
 
-priv fn v2_truncate_text(s: str, max_w: f32) -> str needs { marrow.UiV2 } {
+priv fn v2_truncate_text(s: str, max_w: f32) -> str needs { marrow.Ui } {
     if !std.f32.is_finite(max_w) || max_w <= 0.0f32 {
         return ""
     }
@@ -175,21 +175,21 @@ pub fn tick_v2(mut st: ProbeState, mut inp: ProbeV2Input) needs { marrow.Core, m
     inp.prev_esc = esc
 }
 
-/// Renders the sharp right-docked Probe mod inspector drawer via `marrow.UiV2`
+/// Renders the sharp right-docked Probe mod inspector drawer via `marrow.Ui`
 /// when `st.open` is `true`, labeling every populated slot honestly as
 /// `Built-in` or `External` with live `last_us`, `traps`, and capability tags.
-pub fn render_hud_v2(st: ProbeState) needs { marrow.Core, marrow.UiV2 } {
+pub fn render_hud_v2(st: ProbeState) needs { marrow.Core, marrow.Ui } {
     if !st.open || v2_hud_suppressed() {
         return
     }
-    let (raw_vw, raw_vh): (f32, f32) = marrow.UiV2.viewport()
+    let (raw_vw, raw_vh): (f32, f32) = marrow.Ui.viewport()
     let vw: f32 = if std.f32.is_finite(raw_vw) && raw_vw > 0.0f32 { raw_vw } else { DEFAULT_VIEW_W }
     let vh: f32 = if std.f32.is_finite(raw_vh) && raw_vh > 0.0f32 { raw_vh } else { DEFAULT_VIEW_H }
     let pw: f32 = V2_PANEL_W
     let px: f32 = snap_px(if vw > pw + V2_MARGIN * 2.0f32 { vw - pw - V2_MARGIN } else { V2_MARGIN })
     let ph: f32 = snap_px(if vh > 160.0f32 { vh - V2_MARGIN - V2_BOTTOM_MARGIN } else { 160.0f32 })
     let panel_r: marrow.Rect = marrow.rect(px, V2_MARGIN, pw, ph)
-    marrow.UiV2.surface(panel_r, v2_style(V2_COL_BG, V2_COL_BORDER))
+    marrow.Ui.surface(panel_r, v2_style(V2_COL_BG, V2_COL_BORDER))
 
     let count: u32 = 0u32
     let host_caps: u32 = 0u32
@@ -209,14 +209,14 @@ pub fn render_hud_v2(st: ProbeState) needs { marrow.Core, marrow.UiV2 } {
 
     let ix: f32 = px + 8.0f32
     let iw: f32 = pw - 16.0f32
-    marrow.UiV2.glyph_run("probe.title", "Probe", ix, V2_MARGIN + 6.0f32, 0u8, 1.0f32, COL_TEXT, marrow.GLYPH_FLAG_SHADOW)
+    marrow.Ui.glyph_run("probe.title", "Probe", ix, V2_MARGIN + 6.0f32, 0u8, 1.0f32, COL_TEXT, marrow.GLYPH_FLAG_SHADOW)
     let summary: str = "${count} loaded \u{00B7} ${host_caps} host \u{00B7} ${traps} traps"
-    marrow.UiV2.glyph_run("probe.summary", summary, ix, V2_MARGIN + 20.0f32, 0u8, 1.0f32, COL_TEXT_SEC, marrow.GLYPH_FLAG_SHADOW)
+    marrow.Ui.glyph_run("probe.summary", summary, ix, V2_MARGIN + 20.0f32, 0u8, 1.0f32, COL_TEXT_SEC, marrow.GLYPH_FLAG_SHADOW)
 
     let well_y: f32 = V2_MARGIN + 34.0f32
     let well_h: f32 = snap_px(if ph > 42.0f32 { ph - 42.0f32 } else { 24.0f32 })
     let well_r: marrow.Rect = marrow.rect(ix, well_y, iw, well_h)
-    marrow.UiV2.surface(well_r, v2_style(V2_COL_WELL_BG, V2_COL_WELL_BORDER))
+    marrow.Ui.surface(well_r, v2_style(V2_COL_WELL_BG, V2_COL_WELL_BORDER))
 
     let row_h: f32 = 28.0f32
     let badge_w: f32 = 62.0f32
@@ -246,18 +246,18 @@ pub fn render_hud_v2(st: ProbeState) needs { marrow.Core, marrow.UiV2 } {
             let caps_max_w: f32 = if us_x > caps_x + 6.0f32 { us_x - caps_x - 6.0f32 } else { 0.0f32 }
             let caps_shown: str = v2_truncate_text(caps_txt, caps_max_w)
 
-            marrow.UiV2.glyph_run("probe.slot.${slot}.id", "slot ${slot}", caps_x, ry + 3.0f32, 0u8, 1.0f32, name_col, marrow.GLYPH_FLAG_SHADOW)
-            marrow.UiV2.glyph_run("probe.slot.${slot}.caps", caps_shown, caps_x, ry + 15.0f32, 0u8, 1.0f32, caps_col, marrow.GLYPH_FLAG_SHADOW)
+            marrow.Ui.glyph_run("probe.slot.${slot}.id", "slot ${slot}", caps_x, ry + 3.0f32, 0u8, 1.0f32, name_col, marrow.GLYPH_FLAG_SHADOW)
+            marrow.Ui.glyph_run("probe.slot.${slot}.caps", caps_shown, caps_x, ry + 15.0f32, 0u8, 1.0f32, caps_col, marrow.GLYPH_FLAG_SHADOW)
 
             let badge_r: marrow.Rect = marrow.rect(badge_x, ry + 2.0f32, badge_w, badge_h)
-            marrow.UiV2.surface(
+            marrow.Ui.surface(
                 badge_r,
                 v2_style(
                     if is_bi { V2_COL_BADGE_BUILTIN_BG } else { V2_COL_BADGE_EXT_BG },
                     if is_bi { V2_COL_BADGE_BUILTIN_BD } else { V2_COL_BADGE_EXT_BD },
                 ),
             )
-            marrow.UiV2.glyph_run(
+            marrow.Ui.glyph_run(
                 "probe.slot.${slot}.origin",
                 origin,
                 badge_x + 6.0f32,
@@ -267,10 +267,10 @@ pub fn render_hud_v2(st: ProbeState) needs { marrow.Core, marrow.UiV2 } {
                 if is_bi { COL_TEXT_MUTED } else { COL_HEALTHY },
                 marrow.GLYPH_FLAG_SHADOW,
             )
-            marrow.UiV2.glyph_run("probe.slot.${slot}.us", timing, us_x, ry + 15.0f32, 0u8, 1.0f32, timing_col, marrow.GLYPH_FLAG_SHADOW)
+            marrow.Ui.glyph_run("probe.slot.${slot}.us", timing, us_x, ry + 15.0f32, 0u8, 1.0f32, timing_col, marrow.GLYPH_FLAG_SHADOW)
 
             if ry + row_h < bottom {
-                marrow.UiV2.surface(marrow.rect(ix + 4.0f32, ry + row_h - 1.0f32, iw - 8.0f32, 1.0f32), v2_style(V2_COL_DIVIDER, 0u32))
+                marrow.Ui.surface(marrow.rect(ix + 4.0f32, ry + row_h - 1.0f32, iw - 8.0f32, 1.0f32), v2_style(V2_COL_DIVIDER, 0u32))
             }
             ry += row_h
             shown += 1u32
@@ -278,9 +278,9 @@ pub fn render_hud_v2(st: ProbeState) needs { marrow.Core, marrow.UiV2 } {
         slot += 1u32
     }
     if shown == 0u32 {
-        marrow.UiV2.glyph_run("probe.empty", "No mods loaded", ix + 6.0f32, well_y + 8.0f32, 0u8, 1.0f32, COL_TEXT_MUTED, marrow.GLYPH_FLAG_SHADOW)
+        marrow.Ui.glyph_run("probe.empty", "No mods loaded", ix + 6.0f32, well_y + 8.0f32, 0u8, 1.0f32, COL_TEXT_MUTED, marrow.GLYPH_FLAG_SHADOW)
     }
-    marrow.UiV2.r#region("probe.drawer", panel_r, true)
+    marrow.Ui.r#region("probe.drawer", panel_r, true)
 }
 
 priv const PHK_LIVE_BOX_TAG: u64 = 0x5052_4F42_4C49_5631u64
@@ -399,7 +399,7 @@ pub fn on_client_tick() -> u64 needs { marrow.Core, marrow.Input } {
 }
 
 /// Standalone 0-argument `.Hud2d` entrypoint invoked by fused `.bmod` shims.
-pub fn on_hud_2d() needs { marrow.Core, marrow.UiV2, marrow.Input } {
+pub fn on_hud_2d() needs { marrow.Core, marrow.Ui, marrow.Input } {
     if v2_hud_suppressed() {
         return
     }

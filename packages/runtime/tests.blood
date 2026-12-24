@@ -12440,7 +12440,7 @@ test "v85_rt_terrain_host_pass_inactive_shutdown_and_tex_draw" {
 
             rt_shutdown()
             ensure_slots()
-            // Offline reset during rt_init clears any stale GpuV2 queues.
+            // Offline reset during rt_init clears any stale Gpu queues.
             let bh: u64 = bridge_handle()
             let b_pre: HostBridge = std.hot.box_take<HostBridge>(bh)
             v85_stage_all_gpu_v2_queues(mut b_pre)

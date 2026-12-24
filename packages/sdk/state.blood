@@ -160,7 +160,7 @@ priv struct StateTestOther {
 
 test "state_claim_persists_isolates_types_and_drops" {
     let sim = std.sync.Shared.new_mutex<SimState>(SimState.new())
-    provide { SimHostV2(sim) } {
+    provide { SimHost(sim) } {
         assert state_try_claim<StateTestBox>() is .Missing
 
         let .Some(l1) = state_claim<StateTestBox>(|| StateTestBox { count: 10u32, label_id: 7u64 }) else {

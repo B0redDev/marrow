@@ -12,7 +12,7 @@ namespace marrow
 // For fast deterministic zero-JVM unit tests, wrap mod calls in `provide { marrow.SimHost(sim) } { ... }`.
 
 /// Current Marrow SDK API version (`2` for Wave 6 five-service contract).
-pub const SDK_VERSION: u32 = 2u32
+pub const SDK_VERSION: u32 = 3u32
 
 // ---------------------------------------------------------------------------
 // Surface modes, texture formats, and movement override flags

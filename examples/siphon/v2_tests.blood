@@ -101,7 +101,7 @@ test "siphon_v2_hopper_transfers_with_chunk_and_redstone_guards" {
     marrow.sim_add_storage_port(sim, 0i32, 0i32, 65i32, 0i32, 0x3Fu8, item_mask, 4u64, 64i64)
     marrow.sim_add_storage_port(sim, 0i32, 0i32, 64i32, 0i32, 0x3Fu8, item_mask, 1u64, 5i64)
 
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         let seed: marrow.TransferResult = marrow.WorldWrite.storage_transfer(0i32, 0i32, 65i32, 0i32, FACE_DOWN, iron, 10i64, false)
         assert seed.moved == 10i64
     }
@@ -122,7 +122,7 @@ test "siphon_v2_hopper_transfers_with_chunk_and_redstone_guards" {
 
     // Unloaded chunk blocks transfer without touching inventories.
     marrow.sim_set_chunk_loaded(sim, 0i32, 0i32, 0i32, false)
-    let m_unloaded: i64 = provide { marrow.SimHostV2(sim) } { v2t_budget_step_link(link) }
+    let m_unloaded: i64 = provide { marrow.SimHost(sim) } { v2t_budget_step_link(link) }
     assert m_unloaded == 0i64
 
     // Powered redstone signal locks the hopper/siphon.
@@ -130,19 +130,19 @@ test "siphon_v2_hopper_transfers_with_chunk_and_redstone_guards" {
     std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
         s.dims[0u64].redstone.insert(marrow.pack_block_pos(0i32, 65i32, 0i32), 15u8)
     })
-    let m_locked: i64 = provide { marrow.SimHostV2(sim) } { v2t_budget_step_link(link) }
+    let m_locked: i64 = provide { marrow.SimHost(sim) } { v2t_budget_step_link(link) }
     assert m_locked == 0i64
 
     // Clearing redstone allows transfer clamped to max_per_tick (3), then remaining dest cap (2), then 0.
     std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
         s.dims[0u64].redstone.insert(marrow.pack_block_pos(0i32, 65i32, 0i32), 0u8)
     })
-    let m1: i64 = provide { marrow.SimHostV2(sim) } { v2t_budget_step_link(link) }
-    let m2: i64 = provide { marrow.SimHostV2(sim) } { v2t_budget_step_link(link) }
-    let m3: i64 = provide { marrow.SimHostV2(sim) } { v2t_budget_step_link(link) }
+    let m1: i64 = provide { marrow.SimHost(sim) } { v2t_budget_step_link(link) }
+    let m2: i64 = provide { marrow.SimHost(sim) } { v2t_budget_step_link(link) }
+    let m3: i64 = provide { marrow.SimHost(sim) } { v2t_budget_step_link(link) }
     assert m1 == 3i64 && m2 == 2i64 && m3 == 0i64
 
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         let src_after: marrow.StackHandle = marrow.WorldRead.port_slot_get(0i32, 0i32, 65i32, 0i32, FACE_DOWN, 0u16)
         let dst_after: marrow.StackHandle = marrow.WorldRead.port_slot_get(0i32, 0i32, 64i32, 0i32, FACE_UP, 0u16)
         assert src_after.amount == 5i64 && dst_after.amount == 5i64
@@ -187,7 +187,7 @@ test "siphon_v2_blob_codec_server_tick_net_and_hud" {
         s.mc_version = 12101u32
         s.loopback = true
     })
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         let _ = marrow.WorldWrite.storage_transfer(0i32, 0i32, 65i32, 0i32, FACE_DOWN, ore, 4i64, false)
         assert on_server_tick_v2() == 1i64
         let out: [u8; 48] = [0u8; 48]
@@ -204,7 +204,7 @@ test "siphon_v2_blob_codec_server_tick_net_and_hud" {
     let pkt: [u8; 24] = [0u8; 24]
     assert encode_sync_msg(SiphonSyncMsg { tick: 20u64, node_count: 1u32, total_energy: 1u64, throughput: 1u32 }, mut pkt)
     marrow.sim_push_packet(sim, marrow.channel_hash(SYNC_CHANNEL), 0u32, pkt)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_net_s2c()
         assert !v2t_budget_net_s2c()
         assert !v2t_budget_client_tick()
@@ -212,7 +212,7 @@ test "siphon_v2_blob_codec_server_tick_net_and_hud" {
 
     // Holding F9 renders the sharp Siphon HUD card with Mojangles shadow glyphs and 0px corners.
     marrow.sim_set_key(sim, marrow.KEY_F9, true)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert v2t_budget_client_tick()
         on_hud_2d()
         on_shutdown()
@@ -274,7 +274,7 @@ test "siphon_v2_codec_zero_alloc_self_link_and_saturation" {
         slots_to_scan: 4u16
         max_per_tick: 4u32
     }
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         let _ = marrow.WorldWrite.storage_transfer(0i32, 0i32, 65i32, 0i32, FACE_DOWN, iron, 8i64, false)
         assert v2t_budget_step_link(self_link) == 0i64
         assert marrow.WorldRead.port_slot_get(0i32, 0i32, 65i32, 0i32, FACE_DOWN, 0u16).amount == 8i64
@@ -308,14 +308,14 @@ test "siphon_v2_portbus_item_energy_event_context_and_camera" {
 
     // Register peer mod endpoints under distinct owning mod slots.
     marrow.sim_set_active_mod_slot(sim, 11u16)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert marrow.WorldWrite.port_register(0i32, 4i32, 65i32, 4i32, FACE_DOWN, marrow.PORT_DOMAIN_ITEM, marrow.PORT_ACCESS_BOTH, 64i64)
         assert marrow.WorldWrite.port_insert(0i32, 4i32, 65i32, 4i32, FACE_DOWN, marrow.PORT_DOMAIN_ITEM, h_item, 77u32, 10i64, false) == 10i64
         assert marrow.WorldWrite.port_register(0i32, 4i32, 65i32, 4i32, FACE_DOWN, marrow.PORT_DOMAIN_ENERGY, marrow.PORT_ACCESS_BOTH, 10000i64)
         assert marrow.WorldWrite.port_insert(0i32, 4i32, 65i32, 4i32, FACE_DOWN, marrow.PORT_DOMAIN_ENERGY, h_fe, 0u32, 1000i64, false) == 1000i64
     }
     marrow.sim_set_active_mod_slot(sim, 12u16)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert marrow.WorldWrite.port_register(0i32, 4i32, 63i32, 4i32, FACE_UP, marrow.PORT_DOMAIN_ITEM, marrow.PORT_ACCESS_INSERT, 64i64)
         assert marrow.WorldWrite.port_register(0i32, 4i32, 63i32, 4i32, SIPHON_FACE_NONE, marrow.PORT_DOMAIN_ENERGY, marrow.PORT_ACCESS_INSERT, 10000i64)
     }
@@ -324,7 +324,7 @@ test "siphon_v2_portbus_item_energy_event_context_and_camera" {
     marrow.sim_set_active_mod_slot(sim, 5u16)
     let ev_empty: marrow.EventContext = marrow.event_context_empty()
     marrow.sim_set_event_context(sim, ev_empty)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         on_init_v2()
         assert !on_block_place_v2()
         assert !on_block_break_v2()
@@ -341,14 +341,14 @@ test "siphon_v2_portbus_item_energy_event_context_and_camera" {
     ev_place.player_id = 9u32
     ev_place.block_hash = siphon_block_hash()
     marrow.sim_set_event_context(sim, ev_place)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_block_place_v2()
     }
     assert marrow.sim_port_get(sim, k_self_item).is_some()
     assert marrow.sim_port_get(sim, k_self_fe).is_some()
 
     // Direct zero-alloc PortBus transfer moves both items (preserving meta_id=77) and FE.
-    let (mi, me): (i64, i64) = provide { marrow.SimHostV2(sim) } {
+    let (mi, me): (i64, i64) = provide { marrow.SimHost(sim) } {
         v2t_budget_step_portbus(0i32, 4i32, 64i32, 4i32, FACE_DOWN, SIPHON_DOMAIN_MASK_BOTH, 3i64, 256i64)
     }
     assert mi == 3i64 && me == 256i64
@@ -363,7 +363,7 @@ test "siphon_v2_portbus_item_energy_event_context_and_camera" {
     std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
         s.frame = 1u64
     })
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_server_tick_v2() == 1i64
         let snap: SiphonLiveSnapshot = live_state_snapshot()
         assert snap.link_active && snap.moved_total == 1u64 && snap.energy_moved_total == 256u64
@@ -373,7 +373,7 @@ test "siphon_v2_portbus_item_energy_event_context_and_camera" {
     let ev_use: marrow.EventContext = ev_place
     ev_use.hook_id = 22u16
     marrow.sim_set_event_context(sim, ev_use)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert v2t_budget_block_interact()
         assert live_state_snapshot().transfer_domain_mask == SIPHON_DOMAIN_BIT_ITEM
         assert v2t_budget_block_interact()
@@ -384,7 +384,7 @@ test "siphon_v2_portbus_item_energy_event_context_and_camera" {
     let ev_sneak: marrow.EventContext = ev_use
     ev_sneak.flags = SIPHON_EVENT_FLAG_SNEAKING
     marrow.sim_set_event_context(sim, ev_sneak)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert v2t_budget_block_interact()
         assert live_state_snapshot().locked
         // Locked steady-state server tick executes with zero heap allocations and moves 0.
@@ -400,7 +400,7 @@ test "siphon_v2_portbus_item_energy_event_context_and_camera" {
     ev_cg.cx = -3i32
     ev_cg.cz = 7i32
     marrow.sim_set_event_context(sim, ev_cg)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_chunk_gen_v2() == 0x1234_5678u64
         let snap: SiphonLiveSnapshot = live_state_snapshot()
         assert snap.chunks_generated == 1u64 && snap.last_chunk_cx == -3i32 && snap.last_chunk_cz == 7i32
@@ -420,7 +420,7 @@ test "siphon_v2_portbus_item_energy_event_context_and_camera" {
     }
     marrow.sim_set_camera_pose(sim, pose)
     marrow.sim_set_key(sim, marrow.KEY_F9, true)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert v2t_budget_client_tick()
         assert live_state_snapshot().cam_pose == pose
         on_hud_2d()
@@ -441,7 +441,7 @@ test "siphon_v2_portbus_item_energy_event_context_and_camera" {
     let ev_break: marrow.EventContext = ev_place
     ev_break.hook_id = 21u16
     marrow.sim_set_event_context(sim, ev_break)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_block_break_v2()
         assert !live_state_snapshot().link_active
         assert live_state_snapshot().blocks_broken == 1u64
@@ -469,7 +469,7 @@ test "siphon_v2_core_state_handle_stability_foreign_safety_and_reset" {
         let _: bool = std.hot.try_box_drop<SiphonForeignBox>(foreign_h)
     }
 
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         let _ = marrow.WorldWrite.storage_transfer(0i32, 0i32, 65i32, 0i32, FACE_DOWN, iron, 5i64, false)
 
         // Fresh host has no live box; idle HUD and reset leave handle 0 without writing Save config.
@@ -543,7 +543,7 @@ test "siphon_v2_core_state_handle_stability_foreign_safety_and_reset" {
     }
 
     // Stub Core dropping state_handle_set falls back cleanly via try_box_into_inner.
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         provide { SiphonDropHandleCore } {
             assert !on_client_tick_v2()
             assert marrow.Core.state_handle_get() == 0u64
@@ -552,7 +552,7 @@ test "siphon_v2_core_state_handle_stability_foreign_safety_and_reset" {
 }
 
 @budget(max_heap_allocs: 0)
-priv fn v2t_budget_hud_2d_suppressed() needs { marrow.Core, marrow.UiV2, marrow.Input } {
+priv fn v2t_budget_hud_2d_suppressed() needs { marrow.Core, marrow.Ui, marrow.Input } {
     on_hud_2d()
 }
 
@@ -570,21 +570,21 @@ test "siphon_v2_hud_hidden_zero_alloc_nan_guards_and_canonical_hooks" {
 
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { on_shutdown() }
+        provide { marrow.SimHost(sim) } { on_shutdown() }
         marrow.sim_close(move sim)
     }
 
     // Idle HUD with F9 released, and F9 held while hud.hidden is active before init, stay zero-alloc and empty.
-    provide { marrow.SimHostV2(sim) } { v2t_budget_hud_2d_suppressed() }
+    provide { marrow.SimHost(sim) } { v2t_budget_hud_2d_suppressed() }
     marrow.sim_set_key(sim, marrow.KEY_F9, true)
     std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
         let _ = s.config.insert(HUD_HIDDEN_CFG_KEY.clone(), "yes")
     })
-    provide { marrow.SimHostV2(sim) } { v2t_budget_hud_2d_suppressed() }
+    provide { marrow.SimHost(sim) } { v2t_budget_hud_2d_suppressed() }
     let empty_pre: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
         s.surfaces.len() == 0u64 && s.glyphs.len() == 0u64 && s.tree.len() == 0u64
     })
-    assert empty_pre && !(provide { marrow.SimHostV2(sim) } { live_state_snapshot().present })
+    assert empty_pre && !(provide { marrow.SimHost(sim) } { live_state_snapshot().present })
     marrow.sim_set_key(sim, marrow.KEY_F9, false)
     std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
         let _ = s.config.insert(HUD_HIDDEN_CFG_KEY.clone(), "0")
@@ -600,7 +600,7 @@ test "siphon_v2_hud_hidden_zero_alloc_nan_guards_and_canonical_hooks" {
     ev_p.face = FACE_DOWN
     ev_p.block_hash = siphon_block_hash()
     marrow.sim_set_event_context(sim, ev_p)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         on_init()
         assert on_block_place()
         let ev_i: marrow.EventContext = ev_p
@@ -620,7 +620,7 @@ test "siphon_v2_hud_hidden_zero_alloc_nan_guards_and_canonical_hooks" {
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
             let _ = s.config.insert(HUD_HIDDEN_CFG_KEY.clone(), tv.clone())
         })
-        provide { marrow.SimHostV2(sim) } { v2t_budget_hud_2d_suppressed() }
+        provide { marrow.SimHost(sim) } { v2t_budget_hud_2d_suppressed() }
         let empty: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
             s.surfaces.len() == 0u64 && s.glyphs.len() == 0u64 && s.tree.len() == 0u64
         })
@@ -636,7 +636,7 @@ test "siphon_v2_hud_hidden_zero_alloc_nan_guards_and_canonical_hooks" {
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
             let _ = s.config.insert(HUD_HIDDEN_CFG_KEY.clone(), fv.clone())
         })
-        provide { marrow.SimHostV2(sim) } { on_hud_2d() }
+        provide { marrow.SimHost(sim) } { on_hud_2d() }
         let drawn: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
             s.surfaces.len() > 0u64 && s.glyphs.len() > 0u64 && s.tree.len() > 0u64
         })
@@ -644,7 +644,7 @@ test "siphon_v2_hud_hidden_zero_alloc_nan_guards_and_canonical_hooks" {
     }
 
     // Canonical on_server_tick, on_client_tick, and on_chunk_gen delegate cleanly.
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_server_tick() == 0i64
         assert on_client_tick()
         assert on_chunk_gen() == DEFAULT_SEED
@@ -654,7 +654,7 @@ test "siphon_v2_hud_hidden_zero_alloc_nan_guards_and_canonical_hooks" {
     let ev_b: marrow.EventContext = ev_p
     ev_b.hook_id = 21u16
     marrow.sim_set_event_context(sim, ev_b)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_block_break()
         assert !live_state_snapshot().link_active
     }
@@ -663,7 +663,7 @@ test "siphon_v2_hud_hidden_zero_alloc_nan_guards_and_canonical_hooks" {
 test "siphon_v2_break_stops_vanilla_transfer_and_persists_across_reload" {
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { on_shutdown() }
+        provide { marrow.SimHost(sim) } { on_shutdown() }
         marrow.sim_close(move sim)
     }
 
@@ -673,7 +673,7 @@ test "siphon_v2_break_stops_vanilla_transfer_and_persists_across_reload" {
     marrow.sim_add_storage_port(sim, 0i32, 4i32, 65i32, 4i32, 0x3Fu8, item_mask, 4u64, 64i64)
     marrow.sim_add_storage_port(sim, 0i32, 4i32, 63i32, 4i32, 0x3Fu8, item_mask, 4u64, 64i64)
 
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         let seeded: marrow.TransferResult = marrow.WorldWrite.storage_transfer(0i32, 4i32, 65i32, 4i32, FACE_DOWN, iron, 10i64, false)
         assert seeded.moved == 10i64
     }
@@ -687,7 +687,7 @@ test "siphon_v2_break_stops_vanilla_transfer_and_persists_across_reload" {
     ev_place.face = FACE_DOWN
     ev_place.block_hash = siphon_block_hash()
     marrow.sim_set_event_context(sim, ev_place)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_block_place_v2()
         assert on_server_tick_v2() == 1i64
         assert marrow.WorldRead.port_slot_get(0i32, 4i32, 65i32, 4i32, FACE_DOWN, 0u16).amount == 9i64
@@ -699,7 +699,7 @@ test "siphon_v2_break_stops_vanilla_transfer_and_persists_across_reload" {
     ev_other.hook_id = 21u16
     ev_other.x = 5i32
     marrow.sim_set_event_context(sim, ev_other)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert !on_block_break_v2()
         assert live_state_snapshot().link_active
     }
@@ -708,7 +708,7 @@ test "siphon_v2_break_stops_vanilla_transfer_and_persists_across_reload" {
     let ev_break: marrow.EventContext = ev_place
     ev_break.hook_id = 21u16
     marrow.sim_set_event_context(sim, ev_break)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_block_break_v2()
         let snap: SiphonLiveSnapshot = live_state_snapshot()
         assert !snap.link_active
@@ -725,7 +725,7 @@ test "siphon_v2_break_stops_vanilla_transfer_and_persists_across_reload" {
     }
 
     // Reload hydration cannot restore the broken placed link.
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         reset_live_state()
         on_init_v2()
         assert on_server_tick_v2() == 0i64
@@ -738,16 +738,16 @@ test "siphon_v2_break_stops_vanilla_transfer_and_persists_across_reload" {
     // Breaking immediately after reload and placement preserves prior moved_total and blocks restore.
     let prior_blob: [u8; 48] = [0u8; 48]
     assert encode_siphon_link_blob(SiphonLink.default_vertical(), 42u64, mut prior_blob)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert marrow.Save.save_blob(DEFAULT_SIPHON_SAVE_KEY, prior_blob)
         reset_live_state()
     }
     marrow.sim_set_event_context(sim, ev_place)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_block_place_v2()
     }
     marrow.sim_set_event_context(sim, ev_break)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_block_break_v2()
         reset_live_state()
         assert on_server_tick_v2() == 0i64
@@ -756,7 +756,7 @@ test "siphon_v2_break_stops_vanilla_transfer_and_persists_across_reload" {
 
     // Re-placing a siphon after break resumes transfers cleanly.
     marrow.sim_set_event_context(sim, ev_place)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_block_place_v2()
         assert on_server_tick_v2() == 1i64
         assert marrow.WorldRead.port_slot_get(0i32, 4i32, 65i32, 4i32, FACE_DOWN, 0u16).amount == 8i64
@@ -767,7 +767,7 @@ test "siphon_v2_break_stops_vanilla_transfer_and_persists_across_reload" {
 test "siphon_v2_powered_placed_siphon_pauses_portbus_and_vanilla" {
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { on_shutdown() }
+        provide { marrow.SimHost(sim) } { on_shutdown() }
         marrow.sim_close(move sim)
     }
 
@@ -779,7 +779,7 @@ test "siphon_v2_powered_placed_siphon_pauses_portbus_and_vanilla" {
     marrow.sim_add_storage_port(sim, 0i32, 6i32, 65i32, 6i32, 0x3Fu8, item_mask, 4u64, 64i64)
     marrow.sim_add_storage_port(sim, 0i32, 6i32, 63i32, 6i32, 0x3Fu8, item_mask, 4u64, 64i64)
 
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         let seeded: marrow.TransferResult = marrow.WorldWrite.storage_transfer(0i32, 6i32, 65i32, 6i32, FACE_DOWN, iron, 10i64, false)
         assert seeded.moved == 10i64
         assert marrow.WorldWrite.port_register(0i32, 6i32, 65i32, 6i32, FACE_DOWN, marrow.PORT_DOMAIN_ENERGY, marrow.PORT_ACCESS_BOTH, 10000i64)
@@ -796,7 +796,7 @@ test "siphon_v2_powered_placed_siphon_pauses_portbus_and_vanilla" {
     ev_place.face = FACE_DOWN
     ev_place.block_hash = siphon_block_hash()
     marrow.sim_set_event_context(sim, ev_place)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         on_init_v2()
         assert on_block_place_v2()
     }
@@ -807,7 +807,7 @@ test "siphon_v2_powered_placed_siphon_pauses_portbus_and_vanilla" {
         s.dims[0u64].redstone.insert(marrow.pack_block_pos(6i32, 65i32, 6i32), 0u8)
         s.dims[0u64].redstone.insert(marrow.pack_block_pos(6i32, 63i32, 6i32), 0u8)
     })
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert v2t_budget_server_tick() == 0i64
         let snap: SiphonLiveSnapshot = live_state_snapshot()
         assert snap.moved_total == 0u64 && snap.energy_moved_total == 0u64
@@ -824,7 +824,7 @@ test "siphon_v2_powered_placed_siphon_pauses_portbus_and_vanilla" {
     std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
         s.dims[0u64].redstone.insert(marrow.pack_block_pos(6i32, 64i32, 6i32), 1u8)
     })
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert v2t_budget_server_tick() == 0i64
     }
 
@@ -832,7 +832,7 @@ test "siphon_v2_powered_placed_siphon_pauses_portbus_and_vanilla" {
     std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
         s.dims[0u64].redstone.insert(marrow.pack_block_pos(6i32, 64i32, 6i32), 0u8)
     })
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         assert on_server_tick_v2() == 1i64
         let snap: SiphonLiveSnapshot = live_state_snapshot()
         assert snap.moved_total == 1u64 && snap.energy_moved_total == SIPHON_DEFAULT_ENERGY_RATE.to_u64()
@@ -859,7 +859,7 @@ priv fn v2t_siphon_event(hook_id: u16, x: i32, y: i32, z: i32) -> marrow.EventCo
 
 priv fn v2t_place(sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>>, x: i32, y: i32, z: i32) needs { std.test.Asserts } {
     marrow.sim_set_event_context(sim, v2t_siphon_event(SHK_HOOK_BLOCK_PLACE, x, y, z))
-    provide { marrow.SimHostV2(sim) } { assert on_block_place_v2() }
+    provide { marrow.SimHost(sim) } { assert on_block_place_v2() }
 }
 
 priv fn v2t_port_count(sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>>) -> u64 {
@@ -880,19 +880,19 @@ test "nothing moves into an unloaded chunk west of the origin" {
         dim: 0i32, src_x: 0i32, src_y: 64i32, src_z: 0i32, src_face: FACE_WEST,
         dst_x: -1i32, dst_y: 64i32, dst_z: 0i32, dst_face: FACE_EAST, slots_to_scan: 1u16, max_per_tick: 4u32,
     }
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         let _: marrow.TransferResult = marrow.WorldWrite.storage_transfer(0i32, 0i32, 64i32, 0i32, FACE_WEST, iron, 10i64, false)
         assert siphon_step_link(link) == 0i64
         assert marrow.WorldRead.port_slot_get(0i32, 0i32, 64i32, 0i32, FACE_WEST, 0u16).amount == 10i64
     }
     marrow.sim_set_chunk_loaded(sim, 0i32, -1i32, 0i32, true)
-    provide { marrow.SimHostV2(sim) } { assert siphon_step_link(link) == 4i64 }
+    provide { marrow.SimHost(sim) } { assert siphon_step_link(link) == 4i64 }
 }
 
 test "placing a second siphon takes the ports of the first away" {
     let sim = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { reset_live_state() }
+        provide { marrow.SimHost(sim) } { reset_live_state() }
         marrow.sim_close(move sim)
     }
     v2t_place(sim, 4i32, 64i32, 4i32)
@@ -900,21 +900,21 @@ test "placing a second siphon takes the ports of the first away" {
     v2t_place(sim, 9i32, 64i32, 9i32)
     assert v2t_port_count(sim) == 2u64
     marrow.sim_set_event_context(sim, v2t_siphon_event(SHK_HOOK_BLOCK_BREAK, 9i32, 64i32, 9i32))
-    provide { marrow.SimHostV2(sim) } { assert on_block_break_v2() }
+    provide { marrow.SimHost(sim) } { assert on_block_break_v2() }
     assert v2t_port_count(sim) == 0u64
 }
 
 test "loading an old save keeps the siphon that was just placed" {
     let sim = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { reset_live_state() }
+        provide { marrow.SimHost(sim) } { reset_live_state() }
         marrow.sim_close(move sim)
     }
     let saved: [u8; 48] = [0u8; 48]
     assert encode_siphon_link_blob(SiphonLink.default_vertical(), 42u64, mut saved)
-    provide { marrow.SimHostV2(sim) } { assert marrow.Save.save_blob(DEFAULT_SIPHON_SAVE_KEY, saved) }
+    provide { marrow.SimHost(sim) } { assert marrow.Save.save_blob(DEFAULT_SIPHON_SAVE_KEY, saved) }
     v2t_place(sim, 4i32, 64i32, 4i32)
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         let _: i64 = on_server_tick_v2()
         let now: SiphonLiveSnapshot = live_state_snapshot()
         assert now.link.src_x == 4i32 && now.link.src_y == 65i32 && now.link.src_z == 4i32
@@ -925,14 +925,14 @@ test "loading an old save keeps the siphon that was just placed" {
 test "players near the siphon get one update every second" {
     let sim = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { reset_live_state() }
+        provide { marrow.SimHost(sim) } { reset_live_state() }
         marrow.sim_close(move sim)
     }
     v2t_place(sim, 17i32, 64i32, -5i32)
     let tick: u32 = 0u32
     while tick < 40u32 {
         marrow.sim_advance_frame(sim)
-        provide { marrow.SimHostV2(sim) } { let _: i64 = on_server_tick_v2() }
+        provide { marrow.SimHost(sim) } { let _: i64 = on_server_tick_v2() }
         tick += 1u32
     }
     std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {

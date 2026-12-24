@@ -821,7 +821,7 @@ pub fn drain_bridge_beams(mut core: RuntimeCore) needs { RtC } {
     }
 }
 
-/// Drains queued `marrow.BoneUpload` records from `HostBridge` (`GpuV2.bones_upload`)
+/// Drains queued `marrow.BoneUpload` records from `HostBridge` (`Gpu.bones_upload`)
 /// and uploads the packed `mat3x4` bone palette into `meshes.bone_ubo` when `upload` is `true`.
 /// Returns `true` when at least one bone matrix was uploaded, or `false` when the queue was
 /// empty, discarded, or `meshes` is not ready.

@@ -431,10 +431,10 @@ priv fn push_bmod_provide_list(mut b: std.bytes.Bytes, caps_mask: u64) {
         push_provide_binding(mut b, mut first, "marrow.Admin = marrow.BmodAdminLayer(ctx)")
     }
     if (svc & SVC_BIT_UI) != 0u64 {
-        push_provide_binding(mut b, mut first, "marrow.UiV2 = marrow.BmodUiLayer(ctx)")
+        push_provide_binding(mut b, mut first, "marrow.Ui = marrow.BmodUiLayer(ctx)")
     }
     if (svc & SVC_BIT_GPU) != 0u64 {
-        push_provide_binding(mut b, mut first, "marrow.GpuV2 = marrow.BmodGpuLayer(ctx)")
+        push_provide_binding(mut b, mut first, "marrow.Gpu = marrow.BmodGpuLayer(ctx)")
     }
     if (svc & SVC_BIT_WORLD_READ) != 0u64 {
         push_provide_binding(mut b, mut first, "marrow.WorldRead = marrow.BmodWorldReadLayer(ctx)")
@@ -446,7 +446,7 @@ priv fn push_bmod_provide_list(mut b: std.bytes.Bytes, caps_mask: u64) {
         push_provide_binding(mut b, mut first, "marrow.Save = marrow.BmodSaveLayer(ctx)")
     }
     if (svc & SVC_BIT_DATA) != 0u64 {
-        push_provide_binding(mut b, mut first, "marrow.DataV2 = marrow.BmodDataLayer(ctx)")
+        push_provide_binding(mut b, mut first, "marrow.Data = marrow.BmodDataLayer(ctx)")
     }
 }
 

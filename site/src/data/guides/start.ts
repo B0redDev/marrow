@@ -83,7 +83,7 @@ marrow install --prism /path/to/instance --mc 26.1.2 --build-pack ./mods --asset
       { type: "h2", id: "scaffold", text: "4. Scaffold, test, and fuse a mod" },
       {
         type: "p",
-        text: "Create a starter mod with `marrow new`, test it directly in memory with `SimHostV2` and `@budget(max_heap_allocs: 0)` (no Minecraft launch required), and compile it into a BLAKE3-verified `.clot` image. Both `marrow test` and `marrow fuse --compile` work out-of-tree by passing `--sdk <dir>` or setting `MARROW_SDK` (they also check `$LOCALAPPDATA\\marrow\\sdk` on Windows, `$HOME/.local/share/marrow/sdk` on macOS/Linux, or an enclosing workspace checkout).",
+        text: "Create a starter mod with `marrow new`, test it directly in memory with `SimHost` and `@budget(max_heap_allocs: 0)` (no Minecraft launch required), and compile it into a BLAKE3-verified `.clot` image. Both `marrow test` and `marrow fuse --compile` work out-of-tree by passing `--sdk <dir>` or setting `MARROW_SDK` (they also check `$LOCALAPPDATA\\marrow\\sdk` on Windows, `$HOME/.local/share/marrow/sdk` on macOS/Linux, or an enclosing workspace checkout).",
       },
       {
         type: "code",
@@ -101,7 +101,7 @@ marrow inspect pack.clot --json`,
           { path: "marrow.blood", note: "Mod manifest (id, side, Minecraft versions, caps, hooks)" },
           { path: "package.blood", note: "Blood package descriptor (`caps: []`, `unloaded: [\"marrow.blood\"]`)" },
           { path: "lib.blood", note: "SDK v2 0-arg `needs { marrow.Core, ... }` entry hooks" },
-          { path: "tests.blood", note: "In-memory `SimHostV2` test with `@budget(max_heap_allocs: 0)`" },
+          { path: "tests.blood", note: "In-memory `SimHost` test with `@budget(max_heap_allocs: 0)`" },
         ],
       },
       { type: "h2", id: "verify-headless", text: "5. Capture a first frame headlessly" },
@@ -187,7 +187,7 @@ marrow inspect pack.clot --json`,
     title: "Your first mod",
     short: "Your first mod",
     readTime: "4 min",
-    summary: "Scaffold an SDK v2 HUD mod with marrow new, test it in memory with SimHostV2 and @budget, fuse and compile it into pack.clot, and inspect every section.",
+    summary: "Scaffold an SDK v2 HUD mod with marrow new, test it in memory with SimHost and @budget, fuse and compile it into pack.clot, and inspect every section.",
     blocks: [
       {
         type: "callout",
@@ -202,7 +202,7 @@ marrow inspect pack.clot --json`,
       { type: "h2", id: "layout", text: "1. Scaffold with marrow new" },
       {
         type: "p",
-        text: "A Marrow mod needs four files. Run `marrow new coords --ui` anywhere on disk (add `--gpu` for `marrow.GpuV2` or `--world` for `marrow.WorldRead` / `marrow.WorldWrite`):",
+        text: "A Marrow mod needs four files. Run `marrow new coords --ui` anywhere on disk (add `--gpu` for `marrow.Gpu` or `--world` for `marrow.WorldRead` / `marrow.WorldWrite`):",
       },
       {
         type: "files",
@@ -211,13 +211,13 @@ marrow inspect pack.clot --json`,
           { path: "marrow.blood", note: "Declares id, Minecraft versions, caps, and hooks" },
           { path: "package.blood", note: "Lists dependencies (`caps: []`, `unloaded: [\"marrow.blood\"]`)" },
           { path: "lib.blood", note: "SDK v2 0-arg `needs { marrow.Core, ... }` hooks" },
-          { path: "tests.blood", note: "In-memory `SimHostV2` test with `@budget(max_heap_allocs: 0)`" },
+          { path: "tests.blood", note: "In-memory `SimHost` test with `@budget(max_heap_allocs: 0)`" },
         ],
       },
       { type: "h2", id: "code", text: "2. Inspect lib.blood (SDK v2 hooks)" },
       {
         type: "p",
-        text: "SDK v2 hooks take **zero arguments** and declare only the split services they touch inside `needs { ... }`. The compiler provides those services inside a strict lexical `provide { ... }` sandbox derived from `marrow.blood`. Here `on_client_tick` needs only `marrow.Core`, and `on_hud_2d` draws a crisp `radius_px: 0` HUD plate with `marrow.UiV2`.",
+        text: "SDK v2 hooks take **zero arguments** and declare only the split services they touch inside `needs { ... }`. The compiler provides those services inside a strict lexical `provide { ... }` sandbox derived from `marrow.blood`. Here `on_client_tick` needs only `marrow.Core`, and `on_hud_2d` draws a crisp `radius_px: 0` HUD plate with `marrow.Ui`.",
       },
       {
         type: "code",
@@ -236,10 +236,10 @@ pub fn on_client_tick() -> bool needs { marrow.Core } {
 }
 
 /// Draws a sharp Minecraft-style HUD plate and label.
-pub fn on_hud_2d() needs { marrow.Core, marrow.UiV2 } {
+pub fn on_hud_2d() needs { marrow.Core, marrow.Ui } {
     let _tick: u64 = marrow.Core.tick()
     let panel: marrow.Rect = marrow.rect(16.0f32, 16.0f32, 160.0f32, 32.0f32)
-    marrow.UiV2.surface(panel, marrow.SurfaceStyle {
+    marrow.Ui.surface(panel, marrow.SurfaceStyle {
         mode: marrow.SURF_SOLID_RECT
         rgba0: 0x100A12D8u32
         rgba1: 0x100A12D8u32
@@ -249,7 +249,7 @@ pub fn on_hud_2d() needs { marrow.Core, marrow.UiV2 } {
         aux: (0u8, 0u8, 0u8, 0u8)
         flags: marrow.SURF_FLAG_BORDER
     })
-    marrow.UiV2.glyph_run("coords.lbl", "ready", 24.0f32, 26.0f32, 0u8, 1.0f32, 0xFAFAFAFFu32, marrow.GLYPH_FLAG_SHADOW)
+    marrow.Ui.glyph_run("coords.lbl", "ready", 24.0f32, 26.0f32, 0u8, 1.0f32, 0xFAFAFAFFu32, marrow.GLYPH_FLAG_SHADOW)
 }`,
         disclosureLabel: "Show marrow.blood and package.blood",
         disclosureCode: {
@@ -293,7 +293,7 @@ Package {
       { type: "h3", id: "cap-service-map", text: "Capability to SDK v2 service" },
       {
         type: "p",
-        text: "Every mod receives `marrow.Core` automatically. Each of the other 10 SDK v2 services requires the matching capability in `marrow.blood` (`.Host` unlocks `marrow.Admin`, `.WorldWrite` unlocks both `marrow.WorldWrite` and `marrow.Save`, and any one of four capabilities unlocks `marrow.DataV2`):",
+        text: "Every mod receives `marrow.Core` automatically. Each of the other 10 SDK v2 services requires the matching capability in `marrow.blood` (`.Host` unlocks `marrow.Admin`, `.WorldWrite` unlocks both `marrow.WorldWrite` and `marrow.Save`, and any one of four capabilities unlocks `marrow.Data`):",
       },
       {
         type: "table",
@@ -304,18 +304,18 @@ Package {
           ["`marrow.Assets`", "`.Assets`", "Read-only packaged asset slices, localization lookups, existence probes"],
           ["`marrow.Net`", "`.Net`", "Framed custom channel packets (`send_server`, `send_player`, `send_tracking`, `recv`)"],
           ["`marrow.Admin`", "`.Host`", "Server commands (`exec_cmd`), weather, time, broadcast chat"],
-          ["`marrow.UiV2`", "`.Hud`", "2D HUD surfaces, glyph runs, 9-slice sprites, slots, inputs, tooltips, semantic UI tree"],
-          ["`marrow.GpuV2`", "`.Render`", "FOV, camera override, meshes, instanced draws, lines, beams, particles, textures"],
+          ["`marrow.Ui`", "`.Hud`", "2D HUD surfaces, glyph runs, 9-slice sprites, slots, inputs, tooltips, semantic UI tree"],
+          ["`marrow.Gpu`", "`.Render`", "FOV, camera override, meshes, instanced draws, lines, beams, particles, textures"],
           ["`marrow.WorldRead`", "`.WorldRead`", "Read blocks, raycasts, light, biomes, redstone, entities, players, storage ports"],
           ["`marrow.WorldWrite`", "`.WorldWrite`", "Mutate blocks, spawn entities, damage, sound, drops, inventories, storage ports"],
           ["`marrow.Save`", "`.WorldWrite`", "Per-world binary blobs (`save_blob`, `load_blob`), dirty mark, config writes"],
-          ["`marrow.DataV2`", "Any of `.WorldRead`, `.Assets`, `.Gen`, `.Machine`", "Tags, recipe counts, definition IDs, canonical hashes, packed `.clot` sections"],
+          ["`marrow.Data`", "Any of `.WorldRead`, `.Assets`, `.Gen`, `.Machine`", "Tags, recipe counts, definition IDs, canonical hashes, packed `.clot` sections"],
         ],
       },
-      { type: "h2", id: "test", text: "3. Test in memory with SimHostV2" },
+      { type: "h2", id: "test", text: "3. Test in memory with SimHost" },
       {
         type: "p",
-        text: "`marrow.SimHostV2` implements all 136 opcodes across the 11 capability-split SDK v2 services in memory (`Core`, `Input`, `Assets`, `Net`, `Admin`, `UiV2`, `GpuV2`, `WorldRead`, `WorldWrite`, `Save`, `DataV2`, including `PortBus`) with no JVM or window needed. Wrapping the idle tick check in `@budget(max_heap_allocs: 0)` proves it allocates zero heap bytes.",
+        text: "`marrow.SimHost` implements all 136 opcodes across the 11 capability-split SDK v2 services in memory (`Core`, `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`, `Save`, `Data`, including `PortBus`) with no JVM or window needed. Wrapping the idle tick check in `@budget(max_heap_allocs: 0)` proves it allocates zero heap bytes.",
       },
       {
         type: "code",
@@ -330,13 +330,13 @@ priv fn idle_tick_zero_alloc() -> bool needs { marrow.Core } {
 
 test "coords_smoke" {
     let s: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         assert !idle_tick_zero_alloc()
     }
     std.sync.Shared.with_mutex<marrow.SimState, ()>(s, |mut st: marrow.SimState| {
         st.frame = 1u64
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         assert on_client_tick()
         on_hud_2d()
     }

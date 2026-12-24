@@ -1,7 +1,7 @@
 namespace kit_studio
 
 // Capability-safe dark-slate Minecraft-native widget implementations backed
-// strictly by `needs { marrow.UiV2 }` (zero `ui.UiContext` or `text` references,
+// strictly by `needs { marrow.Ui }` (zero `ui.UiContext` or `text` references,
 // `caps: []`). Added alongside `widgets.blood` so all existing `pub` signatures
 // remain intact until Wave 3 flips callers off `ui.UiContext`.
 
@@ -12,19 +12,19 @@ priv const SDK_CHECK_SHADOW: u32 = 0x0A1A0EFFu32
 priv const SDK_MOD_ORIGIN_W: f32 = 54.0f32
 
 // ---------------------------------------------------------------------------
-// Internal UiV2 drawing, measurement, and UTF-8 truncation helpers
+// Internal Ui drawing, measurement, and UTF-8 truncation helpers
 // ---------------------------------------------------------------------------
 
-priv fn sdk_line_h() -> f32 needs { marrow.UiV2 } {
-    let h: f32 = marrow.UiV2.line_height(0u8, 1.0f32)
+priv fn sdk_line_h() -> f32 needs { marrow.Ui } {
+    let h: f32 = marrow.Ui.line_height(0u8, 1.0f32)
     if std.f32.is_finite(h) && h > 0.0f32 { h } else { 9.0f32 }
 }
 
-priv fn sdk_measure_text(s: str) -> f32 needs { marrow.UiV2 } {
+priv fn sdk_measure_text(s: str) -> f32 needs { marrow.Ui } {
     if s.len() == 0u64 {
         return 0.0f32
     }
-    let w: f32 = marrow.UiV2.measure_text(s, 0u8, 1.0f32, 0u8)
+    let w: f32 = marrow.Ui.measure_text(s, 0u8, 1.0f32, 0u8)
     if std.f32.is_finite(w) && w > 0.0f32 { w } else { 0.0f32 }
 }
 
@@ -48,7 +48,7 @@ priv fn sdk_utf8_next_boundary(raw: [u8], pos: u64) -> u64 {
     p
 }
 
-priv fn sdk_truncate_head(s: str, max_w: f32) -> str needs { marrow.UiV2 } {
+priv fn sdk_truncate_head(s: str, max_w: f32) -> str needs { marrow.Ui } {
     if !(max_w > 0.0f32) || !std.f32.is_finite(max_w) || s.len() == 0u64 {
         return ""
     }
@@ -81,14 +81,14 @@ priv fn sdk_truncate_head(s: str, max_w: f32) -> str needs { marrow.UiV2 } {
     bytes_to_str(out)
 }
 
-priv fn sdk_fill_sharp(x: f32, y: f32, w: f32, h: f32, rgba: u32) needs { marrow.UiV2 } {
+priv fn sdk_fill_sharp(x: f32, y: f32, w: f32, h: f32, rgba: u32) needs { marrow.Ui } {
     if !std.f32.is_finite(x) || !std.f32.is_finite(y) || !std.f32.is_finite(w) || !std.f32.is_finite(h) {
         return
     }
     if !(w > 0.0f32) || !(h > 0.0f32) || (rgba & 0xFFu32) == 0u32 {
         return
     }
-    marrow.UiV2.surface(
+    marrow.Ui.surface(
         marrow.Rect { x, y, w, h },
         marrow.SurfaceStyle {
             mode: marrow.SURF_SOLID_RECT
@@ -103,16 +103,16 @@ priv fn sdk_fill_sharp(x: f32, y: f32, w: f32, h: f32, rgba: u32) needs { marrow
     )
 }
 
-// Draws a crisp 1px perimeter border in a single `UiV2.surface` call using
+// Draws a crisp 1px perimeter border in a single `Ui.surface` call using
 // `SURF_FLAG_BORDER | SURF_FLAG_BORDER_ONLY` so the interior stays untouched.
-priv fn sdk_frame_1px(r: layout.Rect, rgba: u32) needs { marrow.UiV2 } {
+priv fn sdk_frame_1px(r: layout.Rect, rgba: u32) needs { marrow.Ui } {
     if !std.f32.is_finite(r.x) || !std.f32.is_finite(r.y) || !std.f32.is_finite(r.w) || !std.f32.is_finite(r.h) {
         return
     }
     if !(r.w >= 1.0f32) || !(r.h >= 1.0f32) || (rgba & 0xFFu32) == 0u32 {
         return
     }
-    marrow.UiV2.surface(
+    marrow.Ui.surface(
         to_mrect(r),
         marrow.SurfaceStyle {
             mode: marrow.SURF_SOLID_RECT
@@ -127,7 +127,7 @@ priv fn sdk_frame_1px(r: layout.Rect, rgba: u32) needs { marrow.UiV2 } {
     )
 }
 
-priv fn sdk_bevel_1px(r: layout.Rect, fill: u32, tl: u32, br: u32) needs { marrow.UiV2 } {
+priv fn sdk_bevel_1px(r: layout.Rect, fill: u32, tl: u32, br: u32) needs { marrow.Ui } {
     if !(r.w >= 1.0f32) || !(r.h >= 1.0f32) {
         return
     }
@@ -148,26 +148,26 @@ priv fn sdk_bevel_1px(r: layout.Rect, fill: u32, tl: u32, br: u32) needs { marro
     }
 }
 
-priv fn sdk_draw_text_shadowed(content: str, x: f32, y: f32, rgba: u32) needs { marrow.UiV2 } {
+priv fn sdk_draw_text_shadowed(content: str, x: f32, y: f32, rgba: u32) needs { marrow.Ui } {
     if content.len() == 0u64 || (rgba & 0xFFu32) == 0u32 {
         return
     }
     let flags: u8 = marrow.GLYPH_FLAG_RICH | marrow.GLYPH_FLAG_SHADOW | marrow.GLYPH_FLAG_NO_NODE
-    marrow.UiV2.glyph_run("", content, snap_f32(x), snap_f32(y), 0u8, 1.0f32, rgba, flags)
+    marrow.Ui.glyph_run("", content, snap_f32(x), snap_f32(y), 0u8, 1.0f32, rgba, flags)
 }
 
-priv fn sdk_draw_slate_panel(th: StudioTheme, r: layout.Rect) needs { marrow.UiV2 } {
+priv fn sdk_draw_slate_panel(th: StudioTheme, r: layout.Rect) needs { marrow.Ui } {
     let sr: layout.Rect = snap_lrect(r)
     if layout.rect_is_empty(sr) {
         return
     }
-    marrow.UiV2.nine_slice(theme.SPR_PANEL_DARK, to_mrect(sr), 1.0f32, false, COL_WHITE)
+    marrow.Ui.nine_slice(theme.SPR_PANEL_DARK, to_mrect(sr), 1.0f32, false, COL_WHITE)
     if is_high_contrast(th) {
         sdk_frame_1px(sr, th.tokens.border_outer)
     }
 }
 
-priv fn sdk_draw_pixel_checkmark(x: f32, y: f32, rgba: u32) needs { marrow.UiV2 } {
+priv fn sdk_draw_pixel_checkmark(x: f32, y: f32, rgba: u32) needs { marrow.Ui } {
     sdk_fill_sharp(x + 2.0f32, y + 6.0f32, 1.0f32, 1.0f32, SDK_CHECK_SHADOW)
     sdk_fill_sharp(x + 3.0f32, y + 7.0f32, 1.0f32, 1.0f32, SDK_CHECK_SHADOW)
     sdk_fill_sharp(x + 4.0f32, y + 6.0f32, 1.0f32, 1.0f32, SDK_CHECK_SHADOW)
@@ -183,7 +183,7 @@ priv fn sdk_draw_pixel_checkmark(x: f32, y: f32, rgba: u32) needs { marrow.UiV2 
     sdk_fill_sharp(x + 7.0f32, y + 2.0f32, 1.0f32, 1.0f32, rgba)
 }
 
-priv fn sdk_draw_search_icon(x: f32, y: f32, rgba: u32) needs { marrow.UiV2 } {
+priv fn sdk_draw_search_icon(x: f32, y: f32, rgba: u32) needs { marrow.Ui } {
     sdk_fill_sharp(x + 1.0f32, y, 3.0f32, 1.0f32, rgba)
     sdk_fill_sharp(x + 1.0f32, y + 4.0f32, 3.0f32, 1.0f32, rgba)
     sdk_fill_sharp(x, y + 1.0f32, 1.0f32, 3.0f32, rgba)
@@ -201,7 +201,7 @@ priv fn sdk_badge_fixed(
     x: f32,
     y: f32,
     fixed_w: f32,
-) -> f32 needs { marrow.UiV2 } {
+) -> f32 needs { marrow.Ui } {
     if label.len() == 0u64 {
         return 0.0f32
     }
@@ -249,7 +249,7 @@ priv fn sdk_badge_fixed(
     }
     let ty: f32 = r.y + floor_f32((r.h - sdk_line_h()) * 0.5f32)
     sdk_draw_text_shadowed(shown, tx, ty, ink)
-    let _: marrow.Interaction = marrow.UiV2.sense_ex(id, marrow.UiRole.Text, label, 0.0f32, false, true, to_mrect(r))
+    let _: marrow.Interaction = marrow.Ui.sense_ex(id, marrow.UiRole.Text, label, 0.0f32, false, true, to_mrect(r))
     w
 }
 
@@ -259,7 +259,7 @@ priv fn sdk_badge_fixed(
 
 /// Draws a dark-slate recessed inset well at `r` with a 1px top-left inner shadow
 /// and 1px bottom-right inner highlight (for lists, search fields, and gauges).
-pub fn inset_well_sdk(th: StudioTheme, r: layout.Rect) needs { marrow.UiV2 } {
+pub fn inset_well_sdk(th: StudioTheme, r: layout.Rect) needs { marrow.Ui } {
     let sr: layout.Rect = snap_lrect(r)
     if layout.rect_is_empty(sr) {
         return
@@ -276,7 +276,7 @@ pub fn inset_well_sdk(th: StudioTheme, r: layout.Rect) needs { marrow.UiV2 } {
 }
 
 /// Alias for `inset_well_sdk` matching the legacy `recessed_well` name.
-pub fn recessed_well_sdk(th: StudioTheme, r: layout.Rect) needs { marrow.UiV2 } {
+pub fn recessed_well_sdk(th: StudioTheme, r: layout.Rect) needs { marrow.Ui } {
     inset_well_sdk(th, r)
 }
 
@@ -289,17 +289,17 @@ pub fn checkbox_sdk(
     checked: bool,
     x: f32,
     y: f32,
-) -> bool needs { marrow.UiV2 } {
+) -> bool needs { marrow.Ui } {
     let r: layout.Rect = layout.rect(snap_f32(x), snap_f32(y), CHECKBOX_SIZE, CHECKBOX_SIZE)
     let mr: marrow.Rect = to_mrect(r)
     let pre_val: f32 = if checked { 1.0f32 } else { 0.0f32 }
-    let inter: marrow.Interaction = marrow.UiV2.sense_ex(id, marrow.UiRole.Toggle, "", pre_val, checked, true, mr)
+    let inter: marrow.Interaction = marrow.Ui.sense_ex(id, marrow.UiRole.Toggle, "", pre_val, checked, true, mr)
     if inter.hovered || inter.held {
-        marrow.UiV2.capture_mouse()
+        marrow.Ui.capture_mouse()
     }
     let next: bool = if inter.clicked { !checked } else { checked }
 
-    marrow.UiV2.nine_slice(theme.SPR_CHECK_DARK_OFF, mr, 1.0f32, false, COL_WHITE)
+    marrow.Ui.nine_slice(theme.SPR_CHECK_DARK_OFF, mr, 1.0f32, false, COL_WHITE)
     if next {
         sdk_draw_pixel_checkmark(r.x, r.y, th.tokens.success)
     }
@@ -318,12 +318,12 @@ pub fn bevel_button_sdk(
     id: str,
     label: str,
     r: layout.Rect,
-) -> bool needs { marrow.UiV2 } {
+) -> bool needs { marrow.Ui } {
     let sr: layout.Rect = snap_lrect(r)
     let mr: marrow.Rect = to_mrect(sr)
-    let inter: marrow.Interaction = marrow.UiV2.sense_ex(id, marrow.UiRole.Button, label, 0.0f32, false, true, mr)
+    let inter: marrow.Interaction = marrow.Ui.sense_ex(id, marrow.UiRole.Button, label, 0.0f32, false, true, mr)
     if inter.hovered || inter.held {
-        marrow.UiV2.capture_mouse()
+        marrow.Ui.capture_mouse()
     }
     if !layout.rect_is_empty(sr) {
         let spr: u32 = if inter.hovered || inter.held {
@@ -332,7 +332,7 @@ pub fn bevel_button_sdk(
             theme.SPR_BTN_DARK_IDLE
         }
         let tint: u32 = if inter.held { SDK_BTN_PRESSED_TINT } else { COL_WHITE }
-        marrow.UiV2.nine_slice(spr, mr, 1.0f32, false, tint)
+        marrow.Ui.nine_slice(spr, mr, 1.0f32, false, tint)
         if is_high_contrast(th) {
             let rim: u32 = if inter.hovered { th.tokens.border_focus } else { th.tokens.border_outer }
             sdk_frame_1px(sr, rim)
@@ -351,7 +351,7 @@ pub fn bevel_button_sdk(
 }
 
 // ---------------------------------------------------------------------------
-// Primary Studio UI Kit widgets (`UiV2`)
+// Primary Studio UI Kit widgets (`Ui`)
 // ---------------------------------------------------------------------------
 
 /// Draws a titled dark-slate Minecraft studio panel at integer-snapped `bounds`
@@ -364,13 +364,13 @@ pub fn studio_panel_sdk(
     title: str,
     bounds: layout.Rect,
     pad: f32,
-) -> layout.Rect needs { marrow.UiV2 } {
+) -> layout.Rect needs { marrow.Ui } {
     let outer: layout.Rect = snap_lrect(bounds)
     let safe_pad: f32 = snap_f32(max_f32(finite_or(pad, DRAWER_PAD), 0.0f32))
     let mr: marrow.Rect = to_mrect(outer)
     if !layout.rect_is_empty(outer) {
         sdk_draw_slate_panel(th, outer)
-        marrow.UiV2.r#region("${id}.excl", mr, true)
+        marrow.Ui.r#region("${id}.excl", mr, true)
         let hdr_h: f32 = min_f32(DRAWER_HEADER_H, outer.h)
         if hdr_h >= 12.0f32 && outer.w > safe_pad * 2.0f32 {
             let pip_y: f32 = outer.y + floor_f32((hdr_h - 4.0f32) * 0.5f32)
@@ -385,9 +385,9 @@ pub fn studio_panel_sdk(
             divider_sdk(th, outer.x + 4.0f32, outer.y + DRAWER_HEADER_H, outer.w - 8.0f32)
         }
     }
-    let inter: marrow.Interaction = marrow.UiV2.sense_ex(id, marrow.UiRole.Panel, title, 0.0f32, true, true, mr)
+    let inter: marrow.Interaction = marrow.Ui.sense_ex(id, marrow.UiRole.Panel, title, 0.0f32, true, true, mr)
     if inter.hovered {
-        marrow.UiV2.capture_mouse()
+        marrow.Ui.capture_mouse()
     }
     let top_inset: f32 = DRAWER_HEADER_H + 6.0f32
     layout.inset(outer, layout.edges(top_inset, safe_pad, safe_pad, safe_pad))
@@ -400,7 +400,7 @@ pub fn drawer_at_sdk(
     title: str,
     bounds: layout.Rect,
     pad: f32,
-) -> layout.Rect needs { marrow.UiV2 } {
+) -> layout.Rect needs { marrow.Ui } {
     studio_panel_sdk(th, id, title, bounds, pad)
 }
 
@@ -416,7 +416,7 @@ pub fn drawer_sdk(
     width: f32,
     right_side: bool,
     bottom_clearance: f32,
-) -> layout.Rect needs { marrow.UiV2 } {
+) -> layout.Rect needs { marrow.Ui } {
     let sw: f32 = max_f32(finite_or(screen_w, 0.0f32), 0.0f32)
     let sh: f32 = max_f32(finite_or(screen_h, 0.0f32), 0.0f32)
     let clear_raw: f32 = finite_or(bottom_clearance, DEFAULT_BOTTOM_CLEARANCE)
@@ -436,7 +436,7 @@ pub fn drawer_sdk(
 }
 
 /// Draws a sharp-cornered dark translucent Minecraft HUD overlay plate anchored at
-/// `anchor` and nudged clear of active `UiV2.exclusions`, with a 1px outer black
+/// `anchor` and nudged clear of active `Ui.exclusions`, with a 1px outer black
 /// border, 1px inner slate highlight, and shadowed text. Returns the placed `layout.Rect`.
 pub fn hud_plate_sdk(
     th: StudioTheme,
@@ -445,7 +445,7 @@ pub fn hud_plate_sdk(
     screen_w: f32,
     screen_h: f32,
     text_line: str,
-) -> layout.Rect needs { marrow.UiV2 } {
+) -> layout.Rect needs { marrow.Ui } {
     let sw: f32 = floor_f32(max_f32(finite_or(screen_w, 0.0f32), 0.0f32))
     let sh: f32 = floor_f32(max_f32(finite_or(screen_h, 0.0f32), 0.0f32))
     if !(sw > 0.0f32) || !(sh > 0.0f32) {
@@ -461,7 +461,7 @@ pub fn hud_plate_sdk(
     let preferred: layout.Rect = layout.place_anchored(screen, anchor, w, h, margin, margin)
 
     let raw_excl: [marrow.Rect; 64] = [marrow.rect(0.0f32, 0.0f32, 0.0f32, 0.0f32); 64]
-    let excl_count: u32 = marrow.UiV2.exclusions(mut raw_excl)
+    let excl_count: u32 = marrow.Ui.exclusions(mut raw_excl)
     let excl: layout.ExclusionSet = layout.ExclusionSet.new()
     let ei: u64 = 0u64
     let elimit: u64 = excl_count.to_u64()
@@ -490,7 +490,7 @@ pub fn hud_plate_sdk(
         let ty: f32 = placed.y + floor_f32((placed.h - sdk_line_h()) * 0.5f32)
         sdk_draw_text_shadowed(fit, placed.x + 7.0f32, ty, th.tokens.text_primary)
     }
-    let _: marrow.Interaction = marrow.UiV2.sense_ex(id, marrow.UiRole.Text, text_line, 0.0f32, false, true, to_mrect(placed))
+    let _: marrow.Interaction = marrow.Ui.sense_ex(id, marrow.UiRole.Text, text_line, 0.0f32, false, true, to_mrect(placed))
     placed
 }
 
@@ -502,12 +502,12 @@ pub fn capsule_sdk(
     screen_w: f32,
     screen_h: f32,
     text_line: str,
-) -> layout.Rect needs { marrow.UiV2 } {
+) -> layout.Rect needs { marrow.Ui } {
     hud_plate_sdk(th, id, anchor, screen_w, screen_h, text_line)
 }
 
 /// Draws a recessed dark-slate search input at `r` with a `7x7` pixel magnifying
-/// glass icon, backed by `UiV2.text_edit(..., EDIT_FLAG_BORDERLESS)`. Returns the
+/// glass icon, backed by `Ui.text_edit(..., EDIT_FLAG_BORDERLESS)`. Returns the
 /// full `marrow.InputResult` snapshot.
 pub fn search_field_ex_sdk(
     th: StudioTheme,
@@ -515,7 +515,7 @@ pub fn search_field_ex_sdk(
     val: str,
     placeholder: str,
     r: layout.Rect,
-) -> marrow.InputResult needs { marrow.UiV2 } {
+) -> marrow.InputResult needs { marrow.Ui } {
     let sr: layout.Rect = snap_lrect(r)
     if layout.rect_is_empty(sr) {
         return marrow.input_result_empty(val)
@@ -525,7 +525,7 @@ pub fn search_field_ex_sdk(
     let tx: f32 = sr.x + (if show_icon { 16.0f32 } else { 5.0f32 })
     let avail_w: f32 = max_f32(sr.x + sr.w - tx - 4.0f32, 0.0f32)
     let inner_r: marrow.Rect = marrow.rect(tx, sr.y + 1.0f32, avail_w, max_f32(sr.h - 2.0f32, 0.0f32))
-    let res: marrow.InputResult = marrow.UiV2.text_edit(
+    let res: marrow.InputResult = marrow.Ui.text_edit(
         id,
         val,
         placeholder,
@@ -543,8 +543,8 @@ pub fn search_field_ex_sdk(
         }
         sdk_draw_search_icon(icon_x, icon_y, icon_tint)
     }
-    if res.hovered || marrow.UiV2.hit_test(to_mrect(sr)) {
-        marrow.UiV2.capture_mouse()
+    if res.hovered || marrow.Ui.hit_test(to_mrect(sr)) {
+        marrow.Ui.capture_mouse()
     }
     if res.focused {
         sdk_frame_1px(sr, th.tokens.border_focus)
@@ -561,7 +561,7 @@ pub fn search_field_sdk(
     val: str,
     placeholder: str,
     r: layout.Rect,
-) -> str needs { marrow.UiV2 } {
+) -> str needs { marrow.Ui } {
     let res: marrow.InputResult = search_field_ex_sdk(th, id, val, placeholder, r)
     res.value
 }
@@ -577,12 +577,12 @@ pub fn row_item_sdk(
     active: bool,
     dot_rgba: u32,
     r: layout.Rect,
-) -> (bool, bool) needs { marrow.UiV2 } {
+) -> (bool, bool) needs { marrow.Ui } {
     let sr: layout.Rect = snap_lrect(r)
     let mr: marrow.Rect = to_mrect(sr)
-    let inter: marrow.Interaction = marrow.UiV2.sense_ex(id, marrow.UiRole.Button, left_label, 0.0f32, active, true, mr)
+    let inter: marrow.Interaction = marrow.Ui.sense_ex(id, marrow.UiRole.Button, left_label, 0.0f32, active, true, mr)
     if inter.hovered {
-        marrow.UiV2.capture_mouse()
+        marrow.Ui.capture_mouse()
     }
     if !layout.rect_is_empty(sr) {
         if active {
@@ -630,7 +630,7 @@ pub fn tab_bar_sdk(
     labels: [str],
     active_idx: u32,
     r: layout.Rect,
-) -> u32 needs { marrow.UiV2 } {
+) -> u32 needs { marrow.Ui } {
     let n: u64 = labels.len()
     if n == 0u64 {
         return 0u32
@@ -653,7 +653,7 @@ pub fn tab_bar_sdk(
     while i < n {
         let tw: f32 = if i + 1u64 == n { max_f32(sr.x + sr.w - cur_x, 0.0f32) } else { base_w }
         let tr: layout.Rect = layout.rect(cur_x, sr.y, tw, sr.h)
-        let inter: marrow.Interaction = marrow.UiV2.sense_ex(
+        let inter: marrow.Interaction = marrow.Ui.sense_ex(
             "${id_prefix}.${i}",
             marrow.UiRole.Tab,
             labels[i],
@@ -673,7 +673,7 @@ pub fn tab_bar_sdk(
     }
 
     if hovered_idx >= 0i32 {
-        marrow.UiV2.capture_mouse()
+        marrow.Ui.capture_mouse()
     }
     let lh: f32 = sdk_line_h()
     let active_rect: layout.Rect = layout.rect_zero()
@@ -698,7 +698,7 @@ pub fn tab_bar_sdk(
             } else {
                 COL_TAB_OFF_TINT
             }
-            marrow.UiV2.nine_slice(theme.SPR_TAB_TOP_OFF, to_mrect(tr), 1.0f32, false, tint)
+            marrow.Ui.nine_slice(theme.SPR_TAB_TOP_OFF, to_mrect(tr), 1.0f32, false, tint)
             if hc {
                 let rim: u32 = if is_hov { th.tokens.border_focus } else { th.tokens.border_inner }
                 sdk_frame_1px(tr, rim)
@@ -718,7 +718,7 @@ pub fn tab_bar_sdk(
 
     if !layout.rect_is_empty(active_rect) {
         let on_tint: u32 = if hc { COL_HC_TAB_ON_TINT } else { COL_TAB_ON_TINT }
-        marrow.UiV2.nine_slice(theme.SPR_TAB_TOP_ON, to_mrect(active_rect), 1.0f32, false, on_tint)
+        marrow.Ui.nine_slice(theme.SPR_TAB_TOP_ON, to_mrect(active_rect), 1.0f32, false, on_tint)
         if hc {
             sdk_frame_1px(active_rect, th.tokens.border_outer)
             if active_rect.w > 2.0f32 {
@@ -760,7 +760,7 @@ pub fn badge_sdk(
     tone_rgba: u32,
     x: f32,
     y: f32,
-) -> f32 needs { marrow.UiV2 } {
+) -> f32 needs { marrow.Ui } {
     sdk_badge_fixed(th, id, label, tone_rgba, x, y, 0.0f32)
 }
 
@@ -772,7 +772,7 @@ pub fn status_pill_sdk(
     tone_rgba: u32,
     x: f32,
     y: f32,
-) -> f32 needs { marrow.UiV2 } {
+) -> f32 needs { marrow.Ui } {
     badge_sdk(th, id, label, tone_rgba, x, y)
 }
 
@@ -785,7 +785,7 @@ pub fn sparkline_sdk(
     max_val: f32,
     r: layout.Rect,
     rgba: u32,
-) needs { marrow.UiV2 } {
+) needs { marrow.Ui } {
     let sr: layout.Rect = snap_lrect(r)
     let n: u64 = samples.len()
     let peak: f32 = 0.0f32
@@ -865,7 +865,7 @@ pub fn sparkline_sdk(
             }
         }
     }
-    let _: marrow.Interaction = marrow.UiV2.sense_ex(id, marrow.UiRole.Plot, "", latest, false, true, to_mrect(sr))
+    let _: marrow.Interaction = marrow.Ui.sense_ex(id, marrow.UiRole.Plot, "", latest, false, true, to_mrect(sr))
 }
 
 /// Alias for `sparkline_sdk` matching the legacy `sparkline_bars` name.
@@ -876,7 +876,7 @@ pub fn sparkline_bars_sdk(
     max_val: f32,
     r: layout.Rect,
     rgba: u32,
-) needs { marrow.UiV2 } {
+) needs { marrow.Ui } {
     sparkline_sdk(th, id, samples, max_val, r, rgba)
 }
 
@@ -888,7 +888,7 @@ pub fn share_bar_sdk(
     frac01: f32,
     r: layout.Rect,
     fill_rgba: u32,
-) needs { marrow.UiV2 } {
+) needs { marrow.Ui } {
     let sr: layout.Rect = snap_lrect(r)
     let frac: f32 = clamp01(frac01)
     if !layout.rect_is_empty(sr) {
@@ -902,11 +902,11 @@ pub fn share_bar_sdk(
             }
         }
     }
-    let _: marrow.Interaction = marrow.UiV2.sense_ex(id, marrow.UiRole.Plot, "", frac, false, true, to_mrect(sr))
+    let _: marrow.Interaction = marrow.Ui.sense_ex(id, marrow.UiRole.Plot, "", frac, false, true, to_mrect(sr))
 }
 
 /// Draws a quiet muted section heading label snapped to integer pixels at `(x, y)`.
-pub fn section_header_sdk(th: StudioTheme, label: str, x: f32, y: f32) needs { marrow.UiV2 } {
+pub fn section_header_sdk(th: StudioTheme, label: str, x: f32, y: f32) needs { marrow.Ui } {
     if label.len() == 0u64 {
         return
     }
@@ -916,7 +916,7 @@ pub fn section_header_sdk(th: StudioTheme, label: str, x: f32, y: f32) needs { m
 
 /// Draws a sharp engraved 2px horizontal slate groove (or 1px high-contrast rule)
 /// starting at `(x, y)` with width `w`.
-pub fn divider_sdk(th: StudioTheme, x: f32, y: f32, w: f32) needs { marrow.UiV2 } {
+pub fn divider_sdk(th: StudioTheme, x: f32, y: f32, w: f32) needs { marrow.Ui } {
     let sw: f32 = snap_f32(max_f32(finite_or(w, 0.0f32), 0.0f32))
     if !(sw > 0.0f32) {
         return
@@ -943,10 +943,10 @@ pub fn palette_modal_sdk(
     query: str,
     items: [str],
     selected_idx: u32,
-) -> (str, i32) needs { marrow.UiV2 } {
+) -> (str, i32) needs { marrow.Ui } {
     let sw: f32 = floor_f32(max_f32(finite_or(screen_w, 0.0f32), 0.0f32))
     let sh: f32 = floor_f32(max_f32(finite_or(screen_h, 0.0f32), 0.0f32))
-    marrow.UiV2.push_layer(marrow.UiLayer.Popover)
+    marrow.Ui.push_layer(marrow.UiLayer.Popover)
 
     let backdrop: u32 = if is_high_contrast(th) { COL_BACKDROP_HC } else { COL_BACKDROP_DARK }
     sdk_fill_sharp(0.0f32, 0.0f32, sw, sh, backdrop)
@@ -967,9 +967,9 @@ pub fn palette_modal_sdk(
     let modal_r: layout.Rect = snap_lrect(layout.center_in(layout.rect(0.0f32, 0.0f32, sw, sh), mw, mh))
 
     sdk_draw_slate_panel(th, modal_r)
-    let modal_inter: marrow.Interaction = marrow.UiV2.sense_ex(id, marrow.UiRole.Panel, "Commands", 0.0f32, true, true, to_mrect(modal_r))
-    if modal_inter.hovered || (sw > 0.0f32 && sh > 0.0f32 && marrow.UiV2.hit_test(marrow.rect(0.0f32, 0.0f32, sw, sh))) {
-        marrow.UiV2.capture_mouse()
+    let modal_inter: marrow.Interaction = marrow.Ui.sense_ex(id, marrow.UiRole.Panel, "Commands", 0.0f32, true, true, to_mrect(modal_r))
+    if modal_inter.hovered || (sw > 0.0f32 && sh > 0.0f32 && marrow.Ui.hit_test(marrow.rect(0.0f32, 0.0f32, sw, sh))) {
+        marrow.Ui.capture_mouse()
     }
 
     let inner: layout.Rect = layout.inset(modal_r, layout.edges_all(pad))
@@ -1016,7 +1016,7 @@ pub fn palette_modal_sdk(
             sdk_draw_text_shadowed(empty_msg, list_inner.x + 8.0f32, ey, th.tokens.text_muted)
         }
     }
-    marrow.UiV2.pop_layer()
+    marrow.Ui.pop_layer()
     (next_query, picked)
 }
 
@@ -1034,11 +1034,11 @@ priv fn sdk_mod_matches(m: ModRowData, needle: str) -> bool {
 /// Renders the shared mod inspector list inside one recessed dark-slate well at `area`,
 /// filtering case-insensitively by `filter` across `id`, `name`, `caps_label`, and origin
 /// (`Built-in` vs `External` from `ModInfo.is_builtin`).
-/// Uses `UiV2.scroll_offset` (keyed by `id_prefix`) for retained mouse-wheel scrolling,
-/// `UiV2.set_scroll_offset` to keep scrollbar drags (`UiV2.drag_axis` on `"${id_prefix}.scroll"`)
-/// and empty-area resets synchronized, and `UiV2.capture_mouse` while hovered so clicks
+/// Uses `Ui.scroll_offset` (keyed by `id_prefix`) for retained mouse-wheel scrolling,
+/// `Ui.set_scroll_offset` to keep scrollbar drags (`Ui.drag_axis` on `"${id_prefix}.scroll"`)
+/// and empty-area resets synchronized, and `Ui.capture_mouse` while hovered so clicks
 /// do not pass through into the world. The `_scroll_y` parameter is kept for backwards
-/// compatibility; call `UiV2.set_scroll_offset` to jump programmatically. Returns
+/// compatibility; call `Ui.set_scroll_offset` to jump programmatically. Returns
 /// `(action, next_scroll_y)`.
 pub fn mod_list_view_sdk(
     th: StudioTheme,
@@ -1047,21 +1047,21 @@ pub fn mod_list_view_sdk(
     filter: str,
     _scroll_y: f32,
     area: layout.Rect,
-) -> (ModListAction, f32) needs { marrow.UiV2 } {
+) -> (ModListAction, f32) needs { marrow.Ui } {
     let sr: layout.Rect = snap_lrect(area)
     if layout.rect_is_empty(sr) {
-        marrow.UiV2.set_scroll_offset(id_prefix, 0.0f32)
+        marrow.Ui.set_scroll_offset(id_prefix, 0.0f32)
         return (ModListAction.None, 0.0f32)
     }
     inset_well_sdk(th, sr)
     let inner: layout.Rect = layout.inset(sr, layout.edges_all(MOD_WELL_PAD))
     if layout.rect_is_empty(inner) {
-        marrow.UiV2.set_scroll_offset(id_prefix, 0.0f32)
+        marrow.Ui.set_scroll_offset(id_prefix, 0.0f32)
         return (ModListAction.None, 0.0f32)
     }
     let sr_m: marrow.Rect = to_mrect(sr)
-    if marrow.UiV2.hit_test(sr_m) {
-        marrow.UiV2.capture_mouse()
+    if marrow.Ui.hit_test(sr_m) {
+        marrow.Ui.capture_mouse()
     }
 
     let needle: str = filter.trim()
@@ -1076,12 +1076,12 @@ pub fn mod_list_view_sdk(
 
     let content_h: f32 = total_matches.to_f32() * MOD_ROW_HEIGHT
     let max_scroll: f32 = max_f32(content_h - inner.h, 0.0f32)
-    let wheel_scroll: f32 = marrow.UiV2.scroll_offset(id_prefix, sr_m, content_h, inner.h, MOD_ROW_HEIGHT)
+    let wheel_scroll: f32 = marrow.Ui.scroll_offset(id_prefix, sr_m, content_h, inner.h, MOD_ROW_HEIGHT)
     let cur_scroll: f32 = min_f32(max_f32(finite_or(wheel_scroll, 0.0f32), 0.0f32), max_scroll)
     let has_scroll: bool = max_scroll > 0.0f32 && inner.w > MOD_SCROLL_W + 24.0f32
     let track: layout.Rect = layout.rect(inner.x + inner.w - MOD_SCROLL_W, inner.y, MOD_SCROLL_W, inner.h)
     let next_scroll: f32 = if has_scroll {
-        let (dragged, di): (f32, marrow.Interaction) = marrow.UiV2.drag_axis(
+        let (dragged, di): (f32, marrow.Interaction) = marrow.Ui.drag_axis(
             "${id_prefix}.scroll",
             "Scrollbar",
             cur_scroll,
@@ -1092,11 +1092,11 @@ pub fn mod_list_view_sdk(
             to_mrect(track),
         )
         if di.hovered || di.held {
-            marrow.UiV2.capture_mouse()
+            marrow.Ui.capture_mouse()
         }
         let clamped_drag: f32 = min_f32(max_f32(finite_or(dragged, cur_scroll), 0.0f32), max_scroll)
         if clamped_drag != cur_scroll {
-            marrow.UiV2.set_scroll_offset(id_prefix, clamped_drag)
+            marrow.Ui.set_scroll_offset(id_prefix, clamped_drag)
         }
         clamped_drag
     } else {
@@ -1109,7 +1109,7 @@ pub fn mod_list_view_sdk(
     let view_top: f32 = inner.y
     let view_bot: f32 = inner.y + inner.h
     let lh: f32 = sdk_line_h()
-    marrow.UiV2.push_clip(to_mrect(content_r))
+    marrow.Ui.push_clip(to_mrect(content_r))
 
     let action: ModListAction = ModListAction.None
     let ry: f32 = inner.y - scroll_px
@@ -1137,9 +1137,9 @@ pub fn mod_list_view_sdk(
                 let reload_r: layout.Rect = layout.rect(reload_x, reload_y, MOD_RELOAD_W, MOD_RELOAD_H)
                 let chk_r: layout.Rect = layout.rect(chk_x, chk_y, CHECKBOX_SIZE, CHECKBOX_SIZE)
 
-                let over_ctrl: bool = (show_reload && marrow.UiV2.hit_test(to_mrect(reload_r)))
-                    || (show_chk && marrow.UiV2.hit_test(to_mrect(chk_r)))
-                let row_hov: bool = marrow.UiV2.hit_test(to_mrect(row_r)) && !over_ctrl
+                let over_ctrl: bool = (show_reload && marrow.Ui.hit_test(to_mrect(reload_r)))
+                    || (show_chk && marrow.Ui.hit_test(to_mrect(chk_r)))
+                let row_hov: bool = marrow.Ui.hit_test(to_mrect(row_r)) && !over_ctrl
                 if row_hov {
                     let hbg: u32 = if is_high_contrast(th) { th.tokens.surface_2 } else { COL_ROW_HOVER }
                     sdk_fill_sharp(row_r.x, row_r.y, row_r.w, row_r.h, hbg)
@@ -1235,7 +1235,7 @@ pub fn mod_list_view_sdk(
                     sdk_draw_text_shadowed(fit_l, lx, text_y, lcol)
                 }
 
-                let row_inter: marrow.Interaction = marrow.UiV2.sense_ex(
+                let row_inter: marrow.Interaction = marrow.Ui.sense_ex(
                     "${id_prefix}.${m.id}.row",
                     marrow.UiRole.Button,
                     label,
@@ -1273,7 +1273,7 @@ pub fn mod_list_view_sdk(
         let ey: f32 = inner.y + floor_f32((min_f32(MOD_ROW_HEIGHT, inner.h) - lh) * 0.5f32)
         sdk_draw_text_shadowed(empty_msg, inner.x + 6.0f32, ey, th.tokens.text_muted)
     }
-    marrow.UiV2.pop_clip()
+    marrow.Ui.pop_clip()
 
     if has_scroll {
         sdk_bevel_1px(track, th.tokens.slot_bevel_dark, th.tokens.slot_bevel_dark, th.tokens.border_inner)
@@ -1291,7 +1291,7 @@ pub fn mod_list_view_sdk(
 
 /// Draws a tactile sharp-cornered beveled keycap (for example `B`, `F6`, `Ctrl+K`)
 /// at `(x, y)` with a 1px outer border and 2px bottom bevel, returning its width.
-pub fn keycap_sdk(th: StudioTheme, label: str, x: f32, y: f32) -> f32 needs { marrow.UiV2 } {
+pub fn keycap_sdk(th: StudioTheme, label: str, x: f32, y: f32) -> f32 needs { marrow.Ui } {
     if label.len() == 0u64 {
         return 0.0f32
     }
@@ -1311,6 +1311,6 @@ pub fn keycap_sdk(th: StudioTheme, label: str, x: f32, y: f32) -> f32 needs { ma
     let tx: f32 = r.x + floor_f32((r.w - tw) * 0.5f32)
     let ty: f32 = r.y + floor_f32((r.h - 2.0f32 - sdk_line_h()) * 0.5f32)
     sdk_draw_text_shadowed(label, tx, ty, th.tokens.text_primary)
-    let _: marrow.Interaction = marrow.UiV2.sense_ex("keycap.${label}", marrow.UiRole.Text, label, 0.0f32, false, true, to_mrect(r))
+    let _: marrow.Interaction = marrow.Ui.sense_ex("keycap.${label}", marrow.UiRole.Text, label, 0.0f32, false, true, to_mrect(r))
     w
 }

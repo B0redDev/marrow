@@ -1299,7 +1299,7 @@ marrow drive shot --stage final -o save-after.png`,
           { path: "marrow.blood", note: "Add `.Net` to `caps`; hooks `.ServerTick`, `.ClientTick`, `.NetC2s`, `.NetS2c`" },
           { path: "package.blood", note: "Add `net` and `marrow` deps (`caps: []`)" },
           { path: "sync.blood", note: "Bit-packed packets, `ChunkTracker`, `DirtyFields`, and `ScreenTable`" },
-          { path: "sync_tests.blood", note: "`SimHostV2` round-trip plus out-of-range and stale-revision rejections" },
+          { path: "sync_tests.blood", note: "`SimHost` round-trip plus out-of-range and stale-revision rejections" },
         ],
       },
       { type: "h2", id: "code", text: "2. Encode packets and validate clicks" },
@@ -1475,7 +1475,7 @@ pub fn flush_kiln_sync(mut srv: KilnNetServer) -> u32 needs { marrow.Net } {
     srv.dirty.clear()
     count
 }`,
-        disclosureLabel: "Show sync_tests.blood (SimHostV2 + spoofed click rejection)",
+        disclosureLabel: "Show sync_tests.blood (SimHost + spoofed click rejection)",
         disclosureCode: {
           lang: "blood",
           label: "ember/sync_tests.blood",
@@ -1500,7 +1500,7 @@ test "syncs counter to chunk viewers and rejects spoofed out-of-range clicks" {
     })
 
     let sim = marrow.sim_new()
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         let parsed: Result<KilnClickMsg, net.NetError> = try decode_kiln_click(raw_click.view_of())
         match parsed {
             .Ok { value } => {

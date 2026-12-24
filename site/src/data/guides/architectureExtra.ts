@@ -599,7 +599,7 @@ pub fn demo_mvmap() -> Vec<u8> fails { mappings.MvmapError } {
             "Tier 3",
             "`9`",
             "Mod SDK, storage, GPU renderer, and world runtime",
-            "`marrow` (11-service capability-split mod SDK v2, 136 opcodes across `Core`, `Input`, `Assets`, `Net`, `Admin`, `UiV2`, `GpuV2`, `WorldRead`, `WorldWrite`, `Save`, `DataV2`, including `PortBus`, `Core.state_handle_{get,set}`, `Core.cfg_get_str`, `Core.event_context`, `Core.gui_screen_open/id`, `Core.camera_pose`, `WorldWrite.port_sync_state`, `WorldWrite.close_screen`, `DataV2.read_clot_section`, and `GpuV2.mesh_upload_v32/unregister`; plus deprecated v1 compatibility wrappers), `storage`, `progress`, `worldgen`, `bot`, `importer`, `gpu`, `world_mirror`, `world_pool`",
+            "`marrow` (11-service capability-split mod SDK v2, 136 opcodes across `Core`, `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`, `Save`, `Data`, including `PortBus`, `Core.state_handle_{get,set}`, `Core.cfg_get_str`, `Core.event_context`, `Core.gui_screen_open/id`, `Core.camera_pose`, `WorldWrite.port_sync_state`, `WorldWrite.close_screen`, `Data.read_clot_section`, and `Gpu.mesh_upload_v32/unregister`; plus deprecated v1 compatibility wrappers), `storage`, `progress`, `worldgen`, `bot`, `importer`, `gpu`, `world_mirror`, `world_pool`",
           ],
           [
             "Tier 4",
@@ -728,7 +728,7 @@ marrow check --strict-wiring --json`,
             lang: "blood",
             code: `// Emitted by manifest.emit_fused_dispatch_v2 for a mod with caps: [.Hud].
 // Only the services granted by that mod's own caps_mask are in scope (non-transitive).
-provide { marrow.Core = marrow.BmodCoreLayer(ctx), marrow.UiV2 = marrow.BmodUiLayer(ctx) } {
+provide { marrow.Core = marrow.BmodCoreLayer(ctx), marrow.Ui = marrow.BmodUiLayer(ctx) } {
     vitals.on_hud_2d()
 }`,
           },
@@ -740,7 +740,7 @@ provide { marrow.Core = marrow.BmodCoreLayer(ctx), marrow.UiV2 = marrow.BmodUiLa
       },
       {
         type: "p",
-        text: "When generating dispatch code, `manifest.emit_fused_dispatch_v2` (and `manifest.emit_bmod_entry_shim` for dynamic `.bmod` mods) wraps each 0-argument hook invocation inside a strict lexical `provide { ... }` block that binds only the `marrow.*` layers unlocked by that mod's own `caps_mask`. Before codegen or `SimHostV2` runs, `marrow test`, `marrow check`, and `marrow build` preflight every subscribed hook's `needs` list against `marrow.blood` so missing grants report the hook's own source line rather than the generated dispatch shim. If a manifest subscribes to a hook that its target Minecraft host does not dispatch yet (for example `.ChunkGen`, `.EntityTick`, `.EffectTick`, `.LootModify`, or `.PortalIgnite` on `1.21.1` or `26.1.2`), `marrow check` and `marrow fuse` emit a non-fatal warning so offline `SimHost` testing still succeeds without silent runtime surprises. A helper dependency cannot silently widen its caller's grant: calling `marrow.Admin` without holding it fails compilation with `rejected service_wiring: this call needs marrow.Admin`. See [Your first mod](/docs/first-mod/#cap-service-map) and [Architecture](/docs/architecture/) (which covers the unified multi-release `host-core` agent, `0xDDF946659267068C` ABI schema hash, and 5 disjoint `192 B` SPSC rings).",
+        text: "When generating dispatch code, `manifest.emit_fused_dispatch_v2` (and `manifest.emit_bmod_entry_shim` for dynamic `.bmod` mods) wraps each 0-argument hook invocation inside a strict lexical `provide { ... }` block that binds only the `marrow.*` layers unlocked by that mod's own `caps_mask`. Before codegen or `SimHost` runs, `marrow test`, `marrow check`, and `marrow build` preflight every subscribed hook's `needs` list against `marrow.blood` so missing grants report the hook's own source line rather than the generated dispatch shim. If a manifest subscribes to a hook that its target Minecraft host does not dispatch yet (for example `.ChunkGen`, `.EntityTick`, `.EffectTick`, `.LootModify`, or `.PortalIgnite` on `1.21.1` or `26.1.2`), `marrow check` and `marrow fuse` emit a non-fatal warning so offline `SimHost` testing still succeeds without silent runtime surprises. A helper dependency cannot silently widen its caller's grant: calling `marrow.Admin` without holding it fails compilation with `rejected service_wiring: this call needs marrow.Admin`. See [Your first mod](/docs/first-mod/#cap-service-map) and [Architecture](/docs/architecture/) (which covers the unified multi-release `host-core` agent, `0xDDF946659267068C` ABI schema hash, and 5 disjoint `192 B` SPSC rings).",
       },
       {
         type: "table",
@@ -751,12 +751,12 @@ provide { marrow.Core = marrow.BmodCoreLayer(ctx), marrow.UiV2 = marrow.BmodUiLa
           ["`marrow.Assets`", "`.Assets`", "`marrow.BmodAssetsLayer(ctx)`"],
           ["`marrow.Net`", "`.Net`", "`marrow.BmodNetLayer(ctx)`"],
           ["`marrow.Admin`", "`.Host`", "`marrow.BmodAdminLayer(ctx)`"],
-          ["`marrow.UiV2`", "`.Hud`", "`marrow.BmodUiLayer(ctx)`"],
-          ["`marrow.GpuV2`", "`.Render`", "`marrow.BmodGpuLayer(ctx)`"],
+          ["`marrow.Ui`", "`.Hud`", "`marrow.BmodUiLayer(ctx)`"],
+          ["`marrow.Gpu`", "`.Render`", "`marrow.BmodGpuLayer(ctx)`"],
           ["`marrow.WorldRead`", "`.WorldRead`", "`marrow.BmodWorldReadLayer(ctx)`"],
           ["`marrow.WorldWrite`", "`.WorldWrite`", "`marrow.BmodWorldWriteLayer(ctx)`"],
           ["`marrow.Save`", "`.WorldWrite`", "`marrow.BmodSaveLayer(ctx)`"],
-          ["`marrow.DataV2`", "Any of `.WorldRead`, `.Assets`, `.Gen`, `.Machine`", "`marrow.BmodDataLayer(ctx)`"],
+          ["`marrow.Data`", "Any of `.WorldRead`, `.Assets`, `.Gen`, `.Machine`", "`marrow.BmodDataLayer(ctx)`"],
         ],
       },
       {

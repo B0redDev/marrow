@@ -42,7 +42,7 @@ export const COMING_FROM_LOADERS: DocPage[] = [
           ["DataComponentType", "`StackHandle.aux_val` + `component.ComponentInternTable`", "64-bit inline scalar for hot fields; interned canonical `MCP1` `ComponentPatch` bytes for structured data."],
           ["PayloadRegistrar", "`net.PacketRouter` + `net.BitWriter` / `BitReader`", "Explicit direction masks, per-player rate limits, and `DirtyFields` deltas."],
           ["Gradle runClient restart", "`marrow dev` (fast native reload)", "Rebuilds one shadow-copied mod library on save and restores state."],
-          ["GameTest / JUnit", "`marrow.SimHostV2` (`marrow test`)", "Runs all 11 SDK v2 services (136 opcodes) in memory in under 10 ms with no JVM."],
+          ["GameTest / JUnit", "`marrow.SimHost` (`marrow test`)", "Runs all 11 SDK v2 services (136 opcodes) in memory in under 10 ms with no JVM."],
         ],
       },
       { type: "h2", id: "manifest", text: "1. Manifest: neoforge.mods.toml to marrow.blood" },
@@ -376,10 +376,10 @@ pub fn send_toggle(machine_id: u32) -> bool needs { marrow.Host } {
         title: "Container sync and anti-dupe come built in",
         text: "Pair `net.DirtyFields` (a 256-bit mask) and `net.ChunkTracker` to send delta updates only to viewers watching a chunk. For open GUIs, track sessions in `net.ScreenTable` and verify clicks with `net.validate_click` (checks open session, container ID, revision, dimension, slot bounds, and reach).",
       },
-      { type: "h2", id: "reload-and-test", text: "8. Reload and test: Gradle vs. marrow dev and SimHostV2" },
+      { type: "h2", id: "reload-and-test", text: "8. Reload and test: Gradle vs. marrow dev and SimHost" },
       {
         type: "p",
-        text: "Run unit tests directly in memory with `marrow.SimHostV2` (or legacy `marrow.SimHost` for v1 `marrow.Host` helpers) in under 10 ms with no JVM or client launch. When tuning a running world, start `marrow dev` for fast native reload (live E2E timing benchmark in progress). Adding new blocks, items, or registry entries still requires a client restart because vanilla registries freeze on startup.",
+        text: "Run unit tests directly in memory with `marrow.SimHost` (or legacy `marrow.SimHost` for v1 `marrow.Host` helpers) in under 10 ms with no JVM or client launch. When tuning a running world, start `marrow dev` for fast native reload (live E2E timing benchmark in progress). Adding new blocks, items, or registry entries still requires a client restart because vanilla registries freeze on startup.",
       },
       {
         type: "code",
@@ -423,7 +423,7 @@ test "send_toggle queues payload in SimHost" {
       },
       {
         type: "p",
-        text: "If you like Fabric because it stays small and explicit, Marrow will feel familiar right away. Marrow even shares Fabric Transfer API's exact **81,000** fluid units per bucket. Instead of separate Fabric API modules and Loom/Mixin glue, you write against Marrow's 11-service capability-split SDK v2 (`Core`, `Input`, `Assets`, `Net`, `Admin`, `UiV2`, `GpuV2`, `WorldRead`, `WorldWrite`, `Save`, `DataV2`) and get built-in live reload without restarting Minecraft.",
+        text: "If you like Fabric because it stays small and explicit, Marrow will feel familiar right away. Marrow even shares Fabric Transfer API's exact **81,000** fluid units per bucket. Instead of separate Fabric API modules and Loom/Mixin glue, you write against Marrow's 11-service capability-split SDK v2 (`Core`, `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`, `Save`, `Data`) and get built-in live reload without restarting Minecraft.",
       },
       { type: "h2", id: "at-a-glance", text: "At a glance" },
       {
@@ -453,12 +453,12 @@ test "send_toggle queues payload in SimHost" {
           "`marrow.Assets` (3 ops): read-only `.clot` pack asset reads, localization lookup, and asset existence probes.",
           "`marrow.Net` (4 ops): framed channel messaging across server, player, and chunk-tracking scopes.",
           "`marrow.Admin` (4 ops): privileged host command execution, weather, world time, and server broadcast control.",
-          "`marrow.UiV2` (33 ops): capability-safe 2D UI service with kit primitives plus clip, layer, tooltip, drag-and-drop, and composition helpers.",
-          "`marrow.GpuV2` (16 ops): rendering, viewport, FOV and camera overrides, textures, instanced meshes (`mesh_upload_v32`/`mesh_unregister`), skeletal bones, particles, lines, and beams.",
+          "`marrow.Ui` (33 ops): capability-safe 2D UI service with kit primitives plus clip, layer, tooltip, drag-and-drop, and composition helpers.",
+          "`marrow.Gpu` (16 ops): rendering, viewport, FOV and camera overrides, textures, instanced meshes (`mesh_upload_v32`/`mesh_unregister`), skeletal bones, particles, lines, and beams.",
           "`marrow.WorldRead` (15 ops): read-only dimension-aware world queries, raycasts, lighting, entity bounds, player lists, inventory slot reads, and `PortBus` neighbor/slot reads (`port_query_neighbor`, `port_slot_get`).",
           "`marrow.WorldWrite` (22 ops): mutating world, entity, damage, sound, player inventory, storage transfer, chunk-section dirtying, screens (`close_screen`), and `PortBus` endpoints (`port_register`, `port_unregister`, `port_insert`, `port_extract`, `port_transfer`, `port_sync_state`).",
           "`marrow.Save` (5 ops): per-world opaque blob persistence, dirty marking, and string configuration reads and writes.",
-          "`marrow.DataV2` (5 ops): read-only tag membership, recipe count, definition ID lookup, canonical identifier hash lookup, and `read_clot_section` (`MCNT`/`MRC2`/`MMDL`/`MLOC2`).",
+          "`marrow.Data` (5 ops): read-only tag membership, recipe count, definition ID lookup, canonical identifier hash lookup, and `read_clot_section` (`MCNT`/`MRC2`/`MMDL`/`MLOC2`).",
         ],
       },
       { type: "h2", id: "manifest-and-entry", text: "2. Manifest and entrypoints" },
@@ -697,7 +697,7 @@ pub fn on_net_c2s() needs { marrow.Host } {
       { type: "h2", id: "dev-loop", text: "7. Dev loop: Fabric Loom vs. marrow dev" },
       {
         type: "p",
-        text: "With Fabric Loom, standard JVM debugger hotswap only handles edits inside existing method bodies. `marrow dev` compiles only your changed mod into a shadow-copied `--dev --cdylib`, transfers its serialized state, and swaps it between frames for fast native reload via `marrow dev` (live E2E timing benchmark in progress). Adding new blocks, items, or registry entries still requires a client restart because vanilla registries freeze on startup. Pair it with `marrow.SimHostV2` tests for fast in-memory feedback on logic and UI.",
+        text: "With Fabric Loom, standard JVM debugger hotswap only handles edits inside existing method bodies. `marrow dev` compiles only your changed mod into a shadow-copied `--dev --cdylib`, transfers its serialized state, and swaps it between frames for fast native reload via `marrow dev` (live E2E timing benchmark in progress). Adding new blocks, items, or registry entries still requires a client restart because vanilla registries freeze on startup. Pair it with `marrow.SimHost` tests for fast in-memory feedback on logic and UI.",
       },
       {
         type: "code",

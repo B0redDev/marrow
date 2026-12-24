@@ -84,7 +84,7 @@ export const DEEP_DIVE_GUIDES: DocPage[] = [
         items: [
           "All **67** workspace packages (**264** edges, **0** cycles, **0** upward deps, **0** refused tests, **0** strict-wiring violations) obey `Tier(dep) < Tier(pkg)` across Tiers `0..7` (verified by `marrow check`, with zero-dependency `prim` at Tier `0`). Low-level math, `resource`, `graph`, `noise`, and `wire` packages stay completely free of OS or GPU dependencies. See [Multi-tier packages](/docs/multi-tier-packages/).",
           "Custom machines, cables, and chests use `BLK_TICKLESS`, so zero Java `BlockEntity` objects tick on the JVM heap. Simulation runs in flat SoA and CSR arrays inside Blood. See [Vessel & AOT patching](/docs/vessel-and-aot-patching/).",
-          "The **11-service capability-split mod SDK v2** exposes **136 opcodes** across `Core`, `Input`, `Assets`, `Net`, `Admin`, `UiV2`, `GpuV2`, `WorldRead`, `WorldWrite`, `Save`, and `DataV2`, paired with **41 CLI commands**.",
+          "The **11-service capability-split mod SDK v2** exposes **136 opcodes** across `Core`, `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`, `Save`, and `Data`, paired with **41 CLI commands**.",
           "Graphics and assets run through `101` `GlDispatch` Core ops, a `4,096`-slot lazy item icon atlas, `VirtualPackV2` resource and datapack serving, and Minecraft's native fonts.",
           "On Windows x64, a 10,000-node flat-array tick ran in **35.56 µs** (`0 B` allocated, 7,500 edges, **5.10x** faster than OpenJDK 25 `HashMap<Long, BlockEntity>` at **181.44 µs** / `180.0 KB/tick`, and **2.25x** faster than cached direct-ref OOP at **80.03 µs**), all with the same 7,500-edge topology and bit-exact checksum `62670352`.",
         ],

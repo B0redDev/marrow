@@ -578,7 +578,7 @@ pub struct MeshDrawCall {
     pub instances: Vec<MeshInstance>
 }
 
-/// Recorded raw indexed 32-byte `Vertex32` mesh upload emitted via `GpuV2.mesh_upload_v32`.
+/// Recorded raw indexed 32-byte `Vertex32` mesh upload emitted via `Gpu.mesh_upload_v32`.
 pub struct MeshUploadV32 {
     /// Registered 1-based mesh handle.
     pub mesh_id: u32
@@ -592,7 +592,7 @@ pub struct MeshUploadV32 {
     pub indices: Vec<u32>
 }
 
-/// Recorded custom RGBA8 2D texture upload emitted via `GpuV2.texture_upload_rgba8`.
+/// Recorded custom RGBA8 2D texture upload emitted via `Gpu.texture_upload_rgba8`.
 pub struct TexUploadRgba8 {
     /// Assigned 1-based custom texture handle.
     pub tex_id: u32
@@ -606,7 +606,7 @@ pub struct TexUploadRgba8 {
     pub rgba: Vec<u8>
 }
 
-/// Recorded mesh-to-texture binding emitted via `GpuV2.mesh_set_texture`.
+/// Recorded mesh-to-texture binding emitted via `Gpu.mesh_set_texture`.
 @derive(Copy, Eq)
 pub struct MeshTexBind {
     /// Target 1-based mesh handle.
@@ -615,7 +615,7 @@ pub struct MeshTexBind {
     pub tex_id: u32
 }
 
-/// Recorded terrain region batch submission emitted via `GpuV2.terrain_region_submit`.
+/// Recorded terrain region batch submission emitted via `Gpu.terrain_region_submit`.
 pub struct TerrainRegionSubmit {
     /// Target terrain render pass index (`0..=GPU_TERRAIN_MAX_PASS_ID`).
     pub pass_id: u8
@@ -623,7 +623,7 @@ pub struct TerrainRegionSubmit {
     pub batch_bytes: Vec<u8>
 }
 
-/// Recorded 3D beam/wireframe draw batch emitted via `Gpu.line_draw` or `GpuV2.beam_draw`.
+/// Recorded 3D beam/wireframe draw batch emitted via `Gpu.line_draw` or `Gpu.beam_draw`.
 pub struct BeamDrawCall {
     /// Copied beam segment records.
     pub segments: Vec<BeamSegment>
@@ -631,7 +631,7 @@ pub struct BeamDrawCall {
     pub additive: bool
 }
 
-/// Recorded sub-rectangle sprite draw emitted via `UiV2.sprite`.
+/// Recorded sub-rectangle sprite draw emitted via `Ui.sprite`.
 @derive(Copy)
 pub struct SpriteDraw {
     /// Hash or atlas key identifying the source sprite.
@@ -646,7 +646,7 @@ pub struct SpriteDraw {
     pub layer: UiLayer
 }
 
-/// Recorded 9-slice draw emitted via `UiV2.nine_slice`.
+/// Recorded 9-slice draw emitted via `Ui.nine_slice`.
 @derive(Copy)
 pub struct NineSliceDraw {
     /// Numeric sprite atlas identifier.
@@ -663,7 +663,7 @@ pub struct NineSliceDraw {
     pub layer: UiLayer
 }
 
-/// Recorded tiled sprite draw emitted via `UiV2.tiled_sprite`.
+/// Recorded tiled sprite draw emitted via `Ui.tiled_sprite`.
 @derive(Copy)
 pub struct TiledDraw {
     /// Numeric sprite atlas identifier.
@@ -682,7 +682,7 @@ pub struct TiledDraw {
     pub layer: UiLayer
 }
 
-/// Recorded skeletal bone palette upload emitted via `GpuV2.bones_upload`.
+/// Recorded skeletal bone palette upload emitted via `Gpu.bones_upload`.
 pub struct BoneUpload {
     /// Starting bone matrix index in the GPU palette.
     pub first_bone: u16
@@ -690,7 +690,7 @@ pub struct BoneUpload {
     pub mats_3x4: Vec<f32>
 }
 
-/// Recorded particle instance batch emitted via `GpuV2.particles_draw`.
+/// Recorded particle instance batch emitted via `Gpu.particles_draw`.
 pub struct ParticleDrawBatch {
     /// Blend mode selector (`0` alpha, `1` additive).
     pub blend: u8
@@ -896,7 +896,7 @@ priv fn spb_can_extract(v: PortView, resource_hash: u64, meta_id: u32, max_amoun
     if max_amount < v.amount { max_amount } else { v.amount }
 }
 
-/// Deterministic in-memory cross-mod `PortBus` backing `SimHostV2` port operations.
+/// Deterministic in-memory cross-mod `PortBus` backing `SimHost` port operations.
 ///
 /// Mirrors canonical `world_mirror.PortBus` semantics (strict domain isolation, exact
 /// `(resource_hash, meta_id)` stacking, owner-slot collision rejection on re-register,
@@ -1520,9 +1520,9 @@ pub struct SimState {
     pub dt: f32
     /// Simulated virtual clock timestamp in nanoseconds.
     pub time_ns: u64
-    /// Deterministic monotonic clock value returned by `Core.monotonic_ns` on `SimHostV2`.
+    /// Deterministic monotonic clock value returned by `Core.monotonic_ns` on `SimHost`.
     pub monotonic_ns: u64
-    /// Optional deterministic increment added to `monotonic_ns` after each `Core.monotonic_ns` read on `SimHostV2`.
+    /// Optional deterministic increment added to `monotonic_ns` after each `Core.monotonic_ns` read on `SimHost`.
     pub monotonic_step_ns: u64
     /// Simulated Minecraft world time in ticks (`24000` ticks per day).
     pub world_time: i64
@@ -1588,7 +1588,7 @@ pub struct SimState {
     pub hover_ms: u32
     /// Currently focused widget identifier reported by `Ui.sense`.
     pub focused_id: str
-    /// Pending numeric widget focus target set via `UiV2.set_focus` (cleared by `sim_advance_frame`).
+    /// Pending numeric widget focus target set via `Ui.set_focus` (cleared by `sim_advance_frame`).
     pub ui_focused_id: u64
     /// Synthetic override values for `Ui.slider` keyed by widget ID.
     pub slider_values: Map<str, f32>
@@ -1704,31 +1704,31 @@ pub struct SimState {
     pub rng_seed: u64
     /// Recorded server broadcast messages emitted via `Admin.broadcast`.
     pub broadcasts: Vec<str>
-    /// Active UI theme tokens returned by `UiV2.tokens`.
+    /// Active UI theme tokens returned by `Ui.tokens`.
     pub theme_tokens: theme.ThemeTokens
-    /// Recorded sub-rectangle sprite draws emitted via `UiV2.sprite` (cleared on frame advance).
+    /// Recorded sub-rectangle sprite draws emitted via `Ui.sprite` (cleared on frame advance).
     pub sprite_draws: Vec<SpriteDraw>
-    /// Recorded 9-slice draws emitted via `UiV2.nine_slice` (cleared on frame advance).
+    /// Recorded 9-slice draws emitted via `Ui.nine_slice` (cleared on frame advance).
     pub nine_slice_draws: Vec<NineSliceDraw>
-    /// Recorded tiled sprite draws emitted via `UiV2.tiled_sprite` (cleared on frame advance).
+    /// Recorded tiled sprite draws emitted via `Ui.tiled_sprite` (cleared on frame advance).
     pub tiled_draws: Vec<TiledDraw>
-    /// Active cross-mod drag-and-drop payload exposed by `UiV2.drag_payload`.
+    /// Active cross-mod drag-and-drop payload exposed by `Ui.drag_payload`.
     pub drag_payload: DragPayload
-    /// Visited slot IDs returned by `UiV2.drag_slots`.
+    /// Visited slot IDs returned by `Ui.drag_slots`.
     pub drag_slots: Vec<u32>
     /// Synthetic text-edit widget IDs that submit on the current frame (cleared on frame advance).
     pub submitted_inputs: Set<str>
     /// Retained vertical scroll offsets keyed by widget ID (persists across `sim_advance_frame`).
     pub scroll_offsets: Map<str, f32>
-    /// True when `UiV2.capture_mouse` or a hovered wheel scroll captured the mouse this frame (reset on frame advance).
+    /// True when `Ui.capture_mouse` or a hovered wheel scroll captured the mouse this frame (reset on frame advance).
     pub mouse_captured: bool
-    /// Retained raw `Vertex32` mesh uploads emitted via `GpuV2.mesh_upload_v32` (persists across frame advance).
+    /// Retained raw `Vertex32` mesh uploads emitted via `Gpu.mesh_upload_v32` (persists across frame advance).
     pub mesh_uploads: Vec<MeshUploadV32>
-    /// Recorded skeletal bone palette uploads emitted via `GpuV2.bones_upload` (cleared on frame advance).
+    /// Recorded skeletal bone palette uploads emitted via `Gpu.bones_upload` (cleared on frame advance).
     pub bone_uploads: Vec<BoneUpload>
-    /// Recorded particle batches emitted via `GpuV2.particles_draw` (cleared on frame advance).
+    /// Recorded particle batches emitted via `Gpu.particles_draw` (cleared on frame advance).
     pub particle_draws: Vec<ParticleDrawBatch>
-    /// Recorded volumetric beam draw batches emitted via `GpuV2.beam_draw` (cleared on frame advance).
+    /// Recorded volumetric beam draw batches emitted via `Gpu.beam_draw` (cleared on frame advance).
     pub volumetric_beams: Vec<BeamDrawCall>
     /// Set to `true` by `Save.mark_dirty` and `Save.save_blob`.
     pub save_dirty: bool
@@ -1752,7 +1752,7 @@ pub struct SimState {
     pub gui_screen_id: u32
     /// Frame interpolation fraction within the active tick (`0.0..1.0`) returned by `Core.camera_pose`.
     pub partial_tick: f32
-    /// Raw compiled `.clot` sections (`10..=13`) returned by `DataV2.read_clot_section`.
+    /// Raw compiled `.clot` sections (`10..=13`) returned by `Data.read_clot_section`.
     pub clot_sections: Map<u8, Vec<u8>>
     /// Active command text returned by `Core.command_text` (defaults to `""`).
     pub current_command_text: str
@@ -1764,11 +1764,11 @@ pub struct SimState {
     pub damage_out: f32
     /// Active combat damage mailbox snapshot returned by `Core.combat_info`.
     pub current_combat_info: CombatEventInfo
-    /// Live 1-based texture handles created via `GpuV2.texture_upload_rgba8` (bounded by `GPU_TEX_MAX_LIVE`).
+    /// Live 1-based texture handles created via `Gpu.texture_upload_rgba8` (bounded by `GPU_TEX_MAX_LIVE`).
     pub custom_tex_ids: Set<u32>
-    /// Retained non-zero per-mesh custom texture attachments set via `GpuV2.mesh_set_texture`.
+    /// Retained non-zero per-mesh custom texture attachments set via `Gpu.mesh_set_texture`.
     pub mesh_textures: Vec<MeshTexBind>
-    /// Whether `GpuV2.terrain_host_pass` reports an active host terrain pipeline (`false` initially).
+    /// Whether `Gpu.terrain_host_pass` reports an active host terrain pipeline (`false` initially).
     pub terrain_host_pass_active: bool
     /// Most recent UTF-8 clipboard text staged via `Core.set_clipboard`.
     pub clipboard: str
@@ -1778,13 +1778,13 @@ pub struct SimState {
     pub interned_components: Map<u32, Vec<u8>>
     /// Total raw payload bytes currently retained across `interned_components`.
     pub interned_component_bytes: u64
-    /// Bitmask of `pass_id` (`0..=4`) values accepted by `GpuV2.terrain_host_pass` this frame (cleared on `sim_advance_frame`).
+    /// Bitmask of `pass_id` (`0..=4`) values accepted by `Gpu.terrain_host_pass` this frame (cleared on `sim_advance_frame`).
     pub terrain_host_pass_mask: u8
-    /// Count of accepted `GpuV2.terrain_host_pass` calls this frame (cleared on `sim_advance_frame`).
+    /// Count of accepted `Gpu.terrain_host_pass` calls this frame (cleared on `sim_advance_frame`).
     pub terrain_host_pass_calls: u32
-    /// Most recent `pass_id` accepted by `GpuV2.terrain_host_pass` this frame (`0xFF` when none; reset on `sim_advance_frame`).
+    /// Most recent `pass_id` accepted by `Gpu.terrain_host_pass` this frame (`0xFF` when none; reset on `sim_advance_frame`).
     pub last_terrain_host_pass: u8
-    /// Recorded terrain region batch submissions emitted via `GpuV2.terrain_region_submit` this frame (cleared on `sim_advance_frame`).
+    /// Recorded terrain region batch submissions emitted via `Gpu.terrain_region_submit` this frame (cleared on `sim_advance_frame`).
     pub terrain_region_submits: Vec<TerrainRegionSubmit>
 }
 
@@ -2441,7 +2441,7 @@ pub fn sim_set_content_pack(s: std.sync.Shared<std.sync.Mutex<SimState>>, move r
     })
 }
 
-/// Replaces simulated `.clot` section `section_id` (`10..=13`) queried by `DataV2.read_clot_section`.
+/// Replaces simulated `.clot` section `section_id` (`10..=13`) queried by `Data.read_clot_section`.
 pub fn sim_set_clot_section(s: std.sync.Shared<std.sync.Mutex<SimState>>, section_id: u8, move raw: Vec<u8>) {
     let holder: Option<Vec<u8>> = .Some(move raw)
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {

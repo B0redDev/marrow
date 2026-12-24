@@ -1229,8 +1229,8 @@ pub fn on_client_tick_v2() -> bool needs { marrow.Core, marrow.Input, marrow.Net
 /// Standalone 0-argument `.ChunkGen` body for SDK v2 reading `(cx, cz)` from
 /// `marrow.Core.event_context()`. Records the generated chunk in resident state and
 /// returns the resolved deterministic world seed (`DEFAULT_SEED` when host seed is `0`).
-pub fn on_chunk_gen_v2() -> u64 needs { marrow.Core, marrow.DataV2 } {
-    let _recipes: u32 = marrow.DataV2.recipe_count()
+pub fn on_chunk_gen_v2() -> u64 needs { marrow.Core, marrow.Data } {
+    let _recipes: u32 = marrow.Data.recipe_count()
     let ev: marrow.EventContext = marrow.Core.event_context()
     let raw: u64 = marrow.Core.rng_seed()
     let seed: u64 = if raw == 0u64 { DEFAULT_SEED } else { raw }
@@ -1345,7 +1345,7 @@ priv fn v2_cam_dist_blocks(pose: marrow.CameraPose, nx: i32, ny: i32, nz: i32) -
 /// `font_page = 0` with hard 1px drop shadow, zero legacy `ui.UiContext`) while
 /// `KEY_F9` is held and `hud.hidden` (`F1`) is not active. Never fabricates throughput
 /// or energy numbers.
-pub fn on_hud_2d() needs { marrow.Core, marrow.UiV2, marrow.Input } {
+pub fn on_hud_2d() needs { marrow.Core, marrow.Ui, marrow.Input } {
     if !marrow.Input.key_down(marrow.KEY_F9) || v2_hud_hidden() {
         return
     }
@@ -1360,15 +1360,15 @@ pub fn on_hud_2d() needs { marrow.Core, marrow.UiV2, marrow.Input } {
     }
     let card_h: f32 = if snap.present { 78.0f32 } else { 56.0f32 }
     let card_r: marrow.Rect = marrow.rect(12.0f32, 12.0f32, 212.0f32, card_h)
-    marrow.UiV2.surface(card_r, v2_style(V2_COL_BG, V2_COL_BORDER))
-    marrow.UiV2.surface(marrow.rect(13.0f32, 13.0f32, 210.0f32, 1.0f32), v2_style(V2_COL_ACCENT, 0u32))
-    marrow.UiV2.surface(marrow.rect(16.0f32, 30.0f32, 204.0f32, card_h - 22.0f32), v2_style(V2_COL_WELL, V2_COL_BORDER))
-    marrow.UiV2.glyph_run("siphon.title", "Siphon", 20.0f32, 18.0f32, 0u8, 1.0f32, V2_COL_ACCENT, marrow.GLYPH_FLAG_SHADOW)
-    marrow.UiV2.glyph_run("siphon.tick", "tick ${tick}", 20.0f32, 34.0f32, 0u8, 1.0f32, V2_COL_TEXT, marrow.GLYPH_FLAG_SHADOW)
-    marrow.UiV2.glyph_run("siphon.mc", meta, 20.0f32, 47.0f32, 0u8, 1.0f32, V2_COL_MUTED, marrow.GLYPH_FLAG_SHADOW)
+    marrow.Ui.surface(card_r, v2_style(V2_COL_BG, V2_COL_BORDER))
+    marrow.Ui.surface(marrow.rect(13.0f32, 13.0f32, 210.0f32, 1.0f32), v2_style(V2_COL_ACCENT, 0u32))
+    marrow.Ui.surface(marrow.rect(16.0f32, 30.0f32, 204.0f32, card_h - 22.0f32), v2_style(V2_COL_WELL, V2_COL_BORDER))
+    marrow.Ui.glyph_run("siphon.title", "Siphon", 20.0f32, 18.0f32, 0u8, 1.0f32, V2_COL_ACCENT, marrow.GLYPH_FLAG_SHADOW)
+    marrow.Ui.glyph_run("siphon.tick", "tick ${tick}", 20.0f32, 34.0f32, 0u8, 1.0f32, V2_COL_TEXT, marrow.GLYPH_FLAG_SHADOW)
+    marrow.Ui.glyph_run("siphon.mc", meta, 20.0f32, 47.0f32, 0u8, 1.0f32, V2_COL_MUTED, marrow.GLYPH_FLAG_SHADOW)
     if snap.present {
         let energy_lbl: str = "energy ${snap.energy_moved_total} FE"
-        marrow.UiV2.glyph_run("siphon.energy", energy_lbl, 20.0f32, 60.0f32, 0u8, 1.0f32, V2_COL_ENERGY, marrow.GLYPH_FLAG_SHADOW)
+        marrow.Ui.glyph_run("siphon.energy", energy_lbl, 20.0f32, 60.0f32, 0u8, 1.0f32, V2_COL_ENERGY, marrow.GLYPH_FLAG_SHADOW)
         let mode_lbl: str = v2_domain_mode_label(snap.transfer_domain_mask, snap.locked)
         let node_lbl: str = if snap.link_active {
             if pose.dim == snap.node_dim {
@@ -1381,9 +1381,9 @@ pub fn on_hud_2d() needs { marrow.Core, marrow.UiV2, marrow.Input } {
             "dim ${pose.dim}"
         }
         let mode_col: u32 = if snap.locked { V2_COL_LOCKED } else { V2_COL_MUTED }
-        marrow.UiV2.glyph_run("siphon.mode", node_lbl, 132.0f32, 18.0f32, 0u8, 1.0f32, mode_col, marrow.GLYPH_FLAG_SHADOW)
+        marrow.Ui.glyph_run("siphon.mode", node_lbl, 132.0f32, 18.0f32, 0u8, 1.0f32, mode_col, marrow.GLYPH_FLAG_SHADOW)
     }
-    marrow.UiV2.r#region("siphon.card", card_r, true)
+    marrow.Ui.r#region("siphon.card", card_r, true)
 }
 
 /// Canonical 0-argument `.Init` entrypoint forwarding to `on_init_v2`.
@@ -1423,6 +1423,6 @@ pub fn on_client_tick() -> bool needs { marrow.Core, marrow.Input, marrow.Net } 
 }
 
 /// Canonical 0-argument `.ChunkGen` entrypoint forwarding to `on_chunk_gen_v2`.
-pub fn on_chunk_gen() -> u64 needs { marrow.Core, marrow.DataV2 } {
+pub fn on_chunk_gen() -> u64 needs { marrow.Core, marrow.Data } {
     on_chunk_gen_v2()
 }

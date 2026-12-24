@@ -427,31 +427,31 @@ pub struct HostBridge {
     pub has_unlogged_denials: bool
     /// Per-mod-slot canonical UTF-8 mod IDs indexed by `0..MAX_MOD_SLOTS` (empty when unset),
     /// populated for fused sibling slots before `BMOD_OP_INIT` so service dispatch attributes
-    /// logs, `Save`, and `UiV2` `owner_mod` to the active child mod.
+    /// logs, `Save`, and `Ui` `owner_mod` to the active child mod.
     pub mod_ids: Vec<str>
     /// Live cross-mod `PortBus` directory keyed by `(dim, x, y, z, face, domain)` and owned by `owner_mod_slot`.
     pub port_bus: world_mirror.PortBus
-    /// Queued raw `Vertex32` mesh uploads staged by `GpuV2.mesh_upload_v32` for `gl_live` to drain into `Batch3D`.
+    /// Queued raw `Vertex32` mesh uploads staged by `Gpu.mesh_upload_v32` for `gl_live` to drain into `Batch3D`.
     pub pending_mesh_uploads: Vec<marrow.MeshUploadV32>
-    /// Queued 1-based `mesh_id` handles removed by `GpuV2.mesh_unregister` for `gl_live` to free on the GPU thread.
+    /// Queued 1-based `mesh_id` handles removed by `Gpu.mesh_unregister` for `gl_live` to free on the GPU thread.
     pub pending_mesh_unregisters: Vec<u32>
-    /// Queued custom RGBA8 2D texture uploads staged by `GpuV2.texture_upload_rgba8` for the GL thread to drain into `Batch3D`.
+    /// Queued custom RGBA8 2D texture uploads staged by `Gpu.texture_upload_rgba8` for the GL thread to drain into `Batch3D`.
     pub pending_tex_uploads: Vec<marrow.TexUploadRgba8>
-    /// Queued mesh-to-texture binding updates staged by `GpuV2.mesh_set_texture` (`tex_id == 0` detaches back to the default atlas).
+    /// Queued mesh-to-texture binding updates staged by `Gpu.mesh_set_texture` (`tex_id == 0` detaches back to the default atlas).
     pub pending_mesh_tex_binds: Vec<marrow.MeshTexBind>
-    /// Queued 1-based custom texture handles removed by `GpuV2.texture_delete` for the GL thread to free on `Batch3D`.
+    /// Queued 1-based custom texture handles removed by `Gpu.texture_delete` for the GL thread to free on `Batch3D`.
     pub pending_tex_deletes: Vec<u32>
-    /// `true` when `RuntimeCore`'s canonical `VesselTerrainPipeline` is active for `GpuV2.terrain_host_pass` requests.
+    /// `true` when `RuntimeCore`'s canonical `VesselTerrainPipeline` is active for `Gpu.terrain_host_pass` requests.
     pub terrain_host_pass_active: bool
-    /// Bitmask of `pass_id` (`0..=4`) values requested via `GpuV2.terrain_host_pass` (bit `i` = pass `i`).
+    /// Bitmask of `pass_id` (`0..=4`) values requested via `Gpu.terrain_host_pass` (bit `i` = pass `i`).
     pub pending_terrain_host_pass_mask: u8
-    /// Most recent `pass_id` accepted by `GpuV2.terrain_host_pass` (`0xFF` when none).
+    /// Most recent `pass_id` accepted by `Gpu.terrain_host_pass` (`0xFF` when none).
     pub last_terrain_host_pass: u8
-    /// Queued packed terrain region batch submissions staged by `GpuV2.terrain_region_submit`.
+    /// Queued packed terrain region batch submissions staged by `Gpu.terrain_region_submit`.
     pub pending_terrain_regions: Vec<marrow.TerrainRegionSubmit>
     /// Coalesced chunk force-load requests staged by `WorldWrite.chunk_force` (bounded by `marrow.WORLD_MAX_FORCED_CHUNKS`).
     pub pending_chunk_forces: Vec<PendingChunkForce>
-    /// Pending numeric widget focus ID staged by `UiV2.set_focus` (`0` when unset or cleared).
+    /// Pending numeric widget focus ID staged by `Ui.set_focus` (`0` when unset or cleared).
     pub pending_ui_focus_id: u64
     /// Most recent UTF-8 clipboard write staged by `Core.set_clipboard` (awaiting `wire.CMD_CLIPBOARD` `op = 1` flush).
     pub pending_clipboard: Option<str>

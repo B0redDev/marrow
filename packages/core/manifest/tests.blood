@@ -1781,9 +1781,9 @@ test "emit_fused_bmod_shim assigns per-child mod_slot offsets and narrows caps" 
     let g_block: str = init_sec[g_scope..g_call]
     let a_block: str = init_sec[a_scope..a_call]
     let b_block: str = init_sec[b_scope..b_call]
-    assert !g_block.contains("marrow.UiV2") && !g_block.contains("marrow.WorldWrite")
-    assert a_block.contains("marrow.UiV2") && !a_block.contains("marrow.WorldWrite")
-    assert !b_block.contains("marrow.UiV2") && b_block.contains("marrow.WorldWrite") && b_block.contains("marrow.Save")
+    assert !g_block.contains("marrow.Ui") && !g_block.contains("marrow.WorldWrite")
+    assert a_block.contains("marrow.Ui") && !a_block.contains("marrow.WorldWrite")
+    assert !b_block.contains("marrow.Ui") && b_block.contains("marrow.WorldWrite") && b_block.contains("marrow.Save")
 
     // HOOK_HUD_2D keeps SECT_MOD_TABLE slot offsets (+0 gamma, +2 beta) when +1 alpha is unsubscribed.
     let entry_pos: u64 = fused.find("@export(\"bmod_entry\")")?

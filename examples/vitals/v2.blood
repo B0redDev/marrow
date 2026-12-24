@@ -4,10 +4,10 @@ namespace vitals
 // (`caps: [.Hud, .Input, .WorldRead]`, `hooks: [.Init, .Shutdown, .ClientTick, .Hud2d, .ConfigReload]`).
 //
 // Depends strictly on SDK-closure packages (`marrow`, `math`) and renders directly
-// through `marrow.UiV2` on the integer pixel grid with `radius_px == 0` (no `ui.UiContext`).
+// through `marrow.Ui` on the integer pixel grid with `radius_px == 0` (no `ui.UiContext`).
 // Sandboxed config reads (`read_vitals_config_v2`) are cached in the resident box on
 // `.Init` and `.ConfigReload` (and once on first lazy box creation), cleanly separated
-// from `marrow.WorldRead` coordinate sampling (`sample_world_coords_v2`) and `marrow.UiV2`
+// from `marrow.WorldRead` coordinate sampling (`sample_world_coords_v2`) and `marrow.Ui`
 // rendering (`render_hud_v2_with_config`), so steady-state `on_hud_2d` performs zero
 // config lookups and zero heap allocations.
 // Persistent rolling frame-time state lives in a private type- and generation-tagged
@@ -133,7 +133,7 @@ pub fn parse_vitals_position_v2(raw: str) -> VitalsPosition {
 }
 
 /// Reads all sandboxed SDK v2 Vitals config keys through `marrow.Core.cfg_get_str`
-/// without accessing `marrow.WorldRead`, `marrow.UiV2`, or `marrow.Save`.
+/// without accessing `marrow.WorldRead`, `marrow.Ui`, or `marrow.Save`.
 pub fn read_vitals_config_v2() -> VitalsV2Config needs { marrow.Core } {
     VitalsV2Config {
         enabled: !parse_false_cfg(marrow.Core.cfg_get_str(ENABLED_CFG_KEY, "")),
@@ -595,11 +595,11 @@ pub fn tick_v2(mut st: VitalsState) needs { marrow.Core, marrow.Input } {
     record_frame(mut st, marrow.Core.dt())
 }
 
-/// Draws a sharp, integer-snapped, edge-to-edge contiguous sparkline bar plot via `marrow.UiV2`.
+/// Draws a sharp, integer-snapped, edge-to-edge contiguous sparkline bar plot via `marrow.Ui`.
 ///
 /// Adjacent bars satisfy `next.x == prev.x + prev.w` with zero inter-bar pixel gaps
 /// and `radius_px == 0`. Registers a semantic region named `id`.
-pub fn draw_sparkline_v2(id: str, samples: [f32], r: marrow.Rect, rgba: u32) needs { marrow.UiV2 } {
+pub fn draw_sparkline_v2(id: str, samples: [f32], r: marrow.Rect, rgba: u32) needs { marrow.Ui } {
     let sw_raw: f32 = snap_px(r.w)
     let sh_raw: f32 = snap_px(r.h)
     let sr: marrow.Rect = marrow.rect(
@@ -608,7 +608,7 @@ pub fn draw_sparkline_v2(id: str, samples: [f32], r: marrow.Rect, rgba: u32) nee
         if sw_raw > 0.0f32 { sw_raw } else { 0.0f32 },
         if sh_raw > 0.0f32 { sh_raw } else { 0.0f32 },
     )
-    marrow.UiV2.surface(sr, v2_surface_style(V2_COL_WELL_BG, V2_COL_WELL_BORDER))
+    marrow.Ui.surface(sr, v2_surface_style(V2_COL_WELL_BG, V2_COL_WELL_BORDER))
 
     let inset: f32 = 2.0f32
     let ix: f32 = sr.x + inset
@@ -616,11 +616,11 @@ pub fn draw_sparkline_v2(id: str, samples: [f32], r: marrow.Rect, rgba: u32) nee
     let iw: f32 = if sr.w > inset * 2.0f32 { sr.w - inset * 2.0f32 } else { 0.0f32 }
     let ih: f32 = if sr.h > inset * 2.0f32 { sr.h - inset * 2.0f32 } else { 0.0f32 }
     if iw > 0.0f32 && ih >= 6.0f32 {
-        marrow.UiV2.surface(
+        marrow.Ui.surface(
             marrow.rect(ix, snap_px(iy + ih * 0.333f32), iw, 1.0f32),
             v2_surface_style(COL_PLOT_GRID, 0u32),
         )
-        marrow.UiV2.surface(
+        marrow.Ui.surface(
             marrow.rect(ix, snap_px(iy + ih * 0.666f32), iw, 1.0f32),
             v2_surface_style(COL_PLOT_GRID, 0u32),
         )
@@ -662,12 +662,12 @@ pub fn draw_sparkline_v2(id: str, samples: [f32], r: marrow.Rect, rgba: u32) nee
                 let t: f32 = math.clamp_f32(bucket_max / scale_max, 0.0f32, 1.0f32)
                 let raw_bh: f32 = snap_px(t * ih)
                 let bh: f32 = if raw_bh < 1.0f32 { 1.0f32 } else if raw_bh > ih { ih } else { raw_bh }
-                marrow.UiV2.surface(marrow.rect(bx, iy + ih - bh, bw, bh), v2_surface_style(rgba, 0u32))
+                marrow.Ui.surface(marrow.rect(bx, iy + ih - bh, bw, bh), v2_surface_style(rgba, 0u32))
             }
             bi += 1u64
         }
     }
-    marrow.UiV2.r#region(id, sr, false)
+    marrow.Ui.r#region(id, sr, false)
 }
 
 /// Loads `SHOW_COORDS_CFG_KEY` (`"vitals.show_coords"`) from `marrow.Save.cfg_get`
@@ -736,12 +736,12 @@ priv fn v2_anchor_origin(
     pos: VitalsPosition,
     plate_w: f32,
     plate_h: f32,
-) -> (f32, f32) needs { marrow.UiV2 } {
+) -> (f32, f32) needs { marrow.Ui } {
     let margin: f32 = 8.0f32
     if pos == .TopLeft {
         return (margin, margin)
     }
-    let (vw, vh): (f32, f32) = marrow.UiV2.viewport()
+    let (vw, vh): (f32, f32) = marrow.Ui.viewport()
     let px: f32 = match pos {
         .TopLeft => margin,
         .BottomLeft => margin,
@@ -766,7 +766,7 @@ priv fn v2_render_hud_cached(
     dim: Option<i32>,
     mut mc: V2ModScanCache,
     use_mod_cache: bool,
-) needs { marrow.Core, marrow.UiV2 } {
+) needs { marrow.Core, marrow.Ui } {
     if !st.visible || (!show_fps && !show_coords) {
         return
     }
@@ -812,9 +812,9 @@ priv fn v2_render_hud_cached(
         let (sum_rebuilt, _ok_fps, sum_bucket): (bool, bool, u8) = hud_cache_sync_summary(mut st, mods)
         bucket = sum_bucket
         if sum_rebuilt || !st.hud_cache.metrics_valid || !st.hud_cache.metrics_is_v2 || st.hud_cache.metrics_expanded != st.expanded {
-            st.hud_cache.line_h = snap_px(marrow.UiV2.line_height(0u8, 1.0f32))
-            st.hud_cache.w_summary = snap_px(marrow.UiV2.measure_text(st.hud_cache.summary_str, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW))
-            st.hud_cache.w_chip = snap_px(marrow.UiV2.measure_text(chip, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW) + 6.0f32)
+            st.hud_cache.line_h = snap_px(marrow.Ui.line_height(0u8, 1.0f32))
+            st.hud_cache.w_summary = snap_px(marrow.Ui.measure_text(st.hud_cache.summary_str, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW))
+            st.hud_cache.w_chip = snap_px(marrow.Ui.measure_text(chip, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW) + 6.0f32)
             st.hud_cache.metrics_valid = true
             st.hud_cache.metrics_is_v2 = true
             st.hud_cache.metrics_scale_bits = 1.0f32.to_bits()
@@ -830,14 +830,14 @@ priv fn v2_render_hud_cached(
         let c_rebuilt: bool = hud_cache_sync_coords(mut st.hud_cache, coord_pos, has_dim, dim_val)
         if c_rebuilt || !st.hud_cache.coords_w_valid || !st.hud_cache.coords_w_is_v2 {
             if !show_fps {
-                st.hud_cache.line_h = snap_px(marrow.UiV2.line_height(0u8, 1.0f32))
+                st.hud_cache.line_h = snap_px(marrow.Ui.line_height(0u8, 1.0f32))
             }
-            st.hud_cache.coords_w = snap_px(marrow.UiV2.measure_text(st.hud_cache.coords_str, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW))
+            st.hud_cache.coords_w = snap_px(marrow.Ui.measure_text(st.hud_cache.coords_str, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW))
             st.hud_cache.coords_w_valid = true
             st.hud_cache.coords_w_is_v2 = true
             st.hud_cache.coords_w_scale_bits = 1.0f32.to_bits()
         } else if !show_fps && !(st.hud_cache.line_h > 0.0f32) {
-            st.hud_cache.line_h = snap_px(marrow.UiV2.line_height(0u8, 1.0f32))
+            st.hud_cache.line_h = snap_px(marrow.Ui.line_height(0u8, 1.0f32))
         }
         let need_w: f32 = snap_px(pad_x + st.hud_cache.coords_w + pad_x)
         if need_w > plate_w {
@@ -855,16 +855,16 @@ priv fn v2_render_hud_cached(
     let (px, py): (f32, f32) = v2_anchor_origin(position, plate_w, plate_h)
     let plate_r: marrow.Rect = marrow.rect(px, py, plate_w, plate_h)
 
-    marrow.UiV2.surface(plate_r, v2_surface_style(V2_COL_PLATE_BG, V2_COL_PLATE_BORDER))
+    marrow.Ui.surface(plate_r, v2_surface_style(V2_COL_PLATE_BG, V2_COL_PLATE_BORDER))
     let ty: f32 = snap_px(py + (top_h - lh) * 0.5f32)
 
     if !show_fps {
-        marrow.UiV2.glyph_run("vitals.coords", st.hud_cache.coords_str, px + pad_x, ty, 0u8, 1.0f32, COL_TEXT_STATS, marrow.GLYPH_FLAG_SHADOW)
-        marrow.UiV2.r#region("vitals.plate", plate_r, true)
+        marrow.Ui.glyph_run("vitals.coords", st.hud_cache.coords_str, px + pad_x, ty, 0u8, 1.0f32, COL_TEXT_STATS, marrow.GLYPH_FLAG_SHADOW)
+        marrow.Ui.r#region("vitals.plate", plate_r, true)
         return
     }
 
-    marrow.UiV2.glyph_run("vitals.summary", st.hud_cache.summary_str, px + pad_x, ty, 0u8, 1.0f32, color_for_bucket(bucket), marrow.GLYPH_FLAG_SHADOW)
+    marrow.Ui.glyph_run("vitals.summary", st.hud_cache.summary_str, px + pad_x, ty, 0u8, 1.0f32, color_for_bucket(bucket), marrow.GLYPH_FLAG_SHADOW)
 
     let chip_x: f32 = if has_coords {
         snap_px(px + plate_w - pad_x - chip_w)
@@ -872,14 +872,14 @@ priv fn v2_render_hud_cached(
         px + pad_x + text_w + gap
     }
     let chip_r: marrow.Rect = marrow.rect(chip_x, py + 2.0f32, chip_w, top_h - 4.0f32)
-    let more: marrow.Interaction = marrow.UiV2.sense("vitals.more", marrow.UiRole.Button, chip, chip_r)
-    marrow.UiV2.surface(chip_r, v2_surface_style(if more.hovered { V2_COL_CHIP_HOVER } else { V2_COL_CHIP_BG }, V2_COL_CHIP_BORDER))
-    marrow.UiV2.glyph_run("vitals.more", chip, chip_r.x + 3.0f32, ty, 0u8, 1.0f32, COL_TEXT, marrow.GLYPH_FLAG_SHADOW | marrow.GLYPH_FLAG_NO_NODE)
+    let more: marrow.Interaction = marrow.Ui.sense("vitals.more", marrow.UiRole.Button, chip, chip_r)
+    marrow.Ui.surface(chip_r, v2_surface_style(if more.hovered { V2_COL_CHIP_HOVER } else { V2_COL_CHIP_BG }, V2_COL_CHIP_BORDER))
+    marrow.Ui.glyph_run("vitals.more", chip, chip_r.x + 3.0f32, ty, 0u8, 1.0f32, COL_TEXT, marrow.GLYPH_FLAG_SHADOW | marrow.GLYPH_FLAG_NO_NODE)
     if has_coords {
         let cy: f32 = snap_px(ty + lh + 3.0f32)
-        marrow.UiV2.glyph_run("vitals.coords", st.hud_cache.coords_str, px + pad_x, cy, 0u8, 1.0f32, COL_TEXT_STATS, marrow.GLYPH_FLAG_SHADOW)
+        marrow.Ui.glyph_run("vitals.coords", st.hud_cache.coords_str, px + pad_x, cy, 0u8, 1.0f32, COL_TEXT_STATS, marrow.GLYPH_FLAG_SHADOW)
     }
-    marrow.UiV2.r#region("vitals.plate", plate_r, true)
+    marrow.Ui.r#region("vitals.plate", plate_r, true)
     if more.clicked {
         st.expanded = !st.expanded
     }
@@ -893,7 +893,7 @@ priv fn v2_render_hud_cached(
 
     let st_rebuilt: bool = hud_cache_sync_stats(mut st)
     if st_rebuilt || !st.hud_cache.stats_w_valid || !st.hud_cache.stats_w_is_v2 {
-        st.hud_cache.stats_w = snap_px(marrow.UiV2.measure_text(st.hud_cache.stats_str, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW))
+        st.hud_cache.stats_w = snap_px(marrow.Ui.measure_text(st.hud_cache.stats_str, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW))
         st.hud_cache.stats_w_valid = true
         st.hud_cache.stats_w_is_v2 = true
         st.hud_cache.stats_w_scale_bits = 1.0f32.to_bits()
@@ -929,31 +929,31 @@ priv fn v2_render_hud_cached(
         }
     }
     let card_r: marrow.Rect = marrow.rect(card_x, card_y, card_w, card_h)
-    marrow.UiV2.surface(card_r, v2_surface_style(V2_COL_PLATE_BG, V2_COL_PLATE_BORDER))
+    marrow.Ui.surface(card_r, v2_surface_style(V2_COL_PLATE_BG, V2_COL_PLATE_BORDER))
 
     let ordered: [f32; 120] = [0.0f32; 120]
     let n: u64 = collect_ordered_samples(st, mut ordered)
     draw_sparkline_v2("vitals.spark", ordered[0u64..n], marrow.rect(card_x + pad_x, card_y + 6.0f32, card_w - pad_x * 2.0f32, spark_h), fps_color(st))
 
     let sy: f32 = card_y + 6.0f32 + spark_h + 6.0f32
-    marrow.UiV2.glyph_run("vitals.stats", st.hud_cache.stats_str, card_x + pad_x, sy, 0u8, 1.0f32, COL_TEXT_STATS, marrow.GLYPH_FLAG_SHADOW)
+    marrow.Ui.glyph_run("vitals.stats", st.hud_cache.stats_str, card_x + pad_x, sy, 0u8, 1.0f32, COL_TEXT_STATS, marrow.GLYPH_FLAG_SHADOW)
     let r: u64 = 0u64
     while r < top_n {
         hud_cache_sync_row_v2(mut st.hud_cache, r, mc.top_slot[r], mc.top_us[r])
         let ry: f32 = sy + row_h + r.to_f32() * row_h
         let rcol: u32 = if r == 0u64 { COL_TEXT } else { COL_TEXT_SEC }
         match r {
-            0u64 => marrow.UiV2.glyph_run("vitals.mod.0", st.hud_cache.row_full0, card_x + pad_x, ry, 0u8, 1.0f32, rcol, marrow.GLYPH_FLAG_SHADOW),
-            1u64 => marrow.UiV2.glyph_run("vitals.mod.1", st.hud_cache.row_full1, card_x + pad_x, ry, 0u8, 1.0f32, rcol, marrow.GLYPH_FLAG_SHADOW),
-            2u64 => marrow.UiV2.glyph_run("vitals.mod.2", st.hud_cache.row_full2, card_x + pad_x, ry, 0u8, 1.0f32, rcol, marrow.GLYPH_FLAG_SHADOW),
-            _ => marrow.UiV2.glyph_run("vitals.mod.3", st.hud_cache.row_full3, card_x + pad_x, ry, 0u8, 1.0f32, rcol, marrow.GLYPH_FLAG_SHADOW),
+            0u64 => marrow.Ui.glyph_run("vitals.mod.0", st.hud_cache.row_full0, card_x + pad_x, ry, 0u8, 1.0f32, rcol, marrow.GLYPH_FLAG_SHADOW),
+            1u64 => marrow.Ui.glyph_run("vitals.mod.1", st.hud_cache.row_full1, card_x + pad_x, ry, 0u8, 1.0f32, rcol, marrow.GLYPH_FLAG_SHADOW),
+            2u64 => marrow.Ui.glyph_run("vitals.mod.2", st.hud_cache.row_full2, card_x + pad_x, ry, 0u8, 1.0f32, rcol, marrow.GLYPH_FLAG_SHADOW),
+            _ => marrow.Ui.glyph_run("vitals.mod.3", st.hud_cache.row_full3, card_x + pad_x, ry, 0u8, 1.0f32, rcol, marrow.GLYPH_FLAG_SHADOW),
         }
         r += 1u64
     }
-    marrow.UiV2.r#region("vitals.card", card_r, true)
+    marrow.Ui.r#region("vitals.card", card_r, true)
 }
 
-/// Renders the sharp Jade/F3-style Vitals HUD plate through `marrow.UiV2` using a
+/// Renders the sharp Jade/F3-style Vitals HUD plate through `marrow.Ui` using a
 /// caller-supplied cached `VitalsV2Config` and optional coordinates/dimension.
 /// Performs zero `cfg_get_str` or `marrow.WorldRead` calls.
 pub fn render_hud_v2_with_config(
@@ -961,7 +961,7 @@ pub fn render_hud_v2_with_config(
     cfg: VitalsV2Config,
     coords: Option<marrow.Vec3d>,
     dim: Option<i32>,
-) needs { marrow.Core, marrow.UiV2 } {
+) needs { marrow.Core, marrow.Ui } {
     let suppressed: bool = !st.visible || cfg.is_suppressed()
     hud_cache_note_suppressed(mut st.hud_cache, suppressed)
     if suppressed {
@@ -972,7 +972,7 @@ pub fn render_hud_v2_with_config(
 }
 
 /// Renders the sharp top-left Jade/F3-style Vitals HUD plate and optional expanded
-/// 120-frame sparkline card through `marrow.UiV2`. Never fabricates timings when
+/// 120-frame sparkline card through `marrow.Ui`. Never fabricates timings when
 /// `st.fps_ewma` is unmeasured (`0` or non-finite).
 ///
 /// When `st.show_coords` is `true` and `coords` is `.Some(pos)` with finite values,
@@ -982,7 +982,7 @@ pub fn render_hud_v2_with_config(
 pub fn render_hud_v2_at(
     mut st: VitalsState,
     coords: Option<marrow.Vec3d>,
-) needs { marrow.Core, marrow.UiV2 } {
+) needs { marrow.Core, marrow.Ui } {
     let suppressed: bool = !st.visible || v2_hud_suppressed()
     hud_cache_note_suppressed(mut st.hud_cache, suppressed)
     if suppressed {
@@ -992,10 +992,10 @@ pub fn render_hud_v2_at(
     v2_render_hud_cached(mut st, true, st.show_coords, .TopLeft, coords, .None, mut mc, false)
 }
 
-/// Renders the Vitals HUD via `marrow.UiV2` using `st.last_pos` when `st.in_world` is `true`.
+/// Renders the Vitals HUD via `marrow.Ui` using `st.last_pos` when `st.in_world` is `true`.
 pub fn render_hud_v2(
     mut st: VitalsState,
-) needs { marrow.Core, marrow.UiV2 } {
+) needs { marrow.Core, marrow.Ui } {
     let coords: Option<marrow.Vec3d> = if st.in_world { .Some(st.last_pos) } else { .None }
     render_hud_v2_at(mut st, coords)
 }
@@ -1027,8 +1027,8 @@ pub fn on_client_tick() -> u64 needs { marrow.Core, marrow.Input } {
 /// Uses the `VitalsV2Config` cached on `.Init` / `.ConfigReload` (zero `cfg_get_str`
 /// reads in steady state), records live per-frame `marrow.Core.dt()` into the 120-frame
 /// rolling ring buffer when enabled, samples `marrow.WorldRead` coordinates only when
-/// `vitals.show_coords` is `true`, and renders the integer-snapped `marrow.UiV2` HUD plate.
-pub fn on_hud_2d() needs { marrow.Core, marrow.UiV2, marrow.WorldRead } {
+/// `vitals.show_coords` is `true`, and renders the integer-snapped `marrow.Ui` HUD plate.
+pub fn on_hud_2d() needs { marrow.Core, marrow.Ui, marrow.WorldRead } {
     match vhk_acquire_live_box() {
         .Busy => return,
         .Ready { handle, persisted, fresh: _, slot } => {

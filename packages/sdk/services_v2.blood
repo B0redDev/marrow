@@ -8,12 +8,12 @@ namespace marrow
 //   2: `Assets`     (read-only pack assets, localization, asset existence)
 //   3: `Net`        (client/server/player/tracking channel messaging)
 //   4: `Admin`      (commands, weather, time, broadcasts)
-//   5: `UiV2`       (all 16 kit primitives + clip/layer/tooltip/composition)
-//   6: `GpuV2`      (meshes, bones, particles, camera, FOV, textures, lines, beams)
+//   5: `Ui`       (all 16 kit primitives + clip/layer/tooltip/composition)
+//   6: `Gpu`      (meshes, bones, particles, camera, FOV, textures, lines, beams)
 //   7: `WorldRead`  (blocks, chunk load, raycast, light, sky, biome, redstone, queries)
 //   8: `WorldWrite` (blocks, fills, entities, damage, sound, inventory, ports, screens)
 //   9: `Save`       (opaque world blobs, dirty flag, config key/value)
-//  10: `DataV2`     (tags, recipe count, definition IDs, canonical hashes)
+//  10: `Data`     (tags, recipe count, definition IDs, canonical hashes)
 //
 // Legacy Wave-6 services (`Host`, `Ui`, `Gpu`, `World`, `Data`) in `lib.blood`
 // remain intact during Wave 2A so existing mods, examples, and runtime layers
@@ -47,31 +47,31 @@ pub fn rect_from_prim(r: prim.Rect) -> Rect {
 /// `SurfaceStyle.mode` lives in its own `u8` field).
 pub const SURF_FLAG_BORDER_ONLY: u8 = 1u8 << 0u8
 
-/// `UiV2.glyph_run` and `UiV2.measure_text` flag enabling a hard 1px Minecraft drop shadow.
+/// `Ui.glyph_run` and `Ui.measure_text` flag enabling a hard 1px Minecraft drop shadow.
 pub const GLYPH_FLAG_SHADOW: u8 = 1u8 << 0u8
-/// `UiV2.glyph_run` and `UiV2.measure_text` flag enabling italic glyph shear.
+/// `Ui.glyph_run` and `Ui.measure_text` flag enabling italic glyph shear.
 pub const GLYPH_FLAG_ITALIC: u8 = 1u8 << 1u8
-/// `UiV2.glyph_run` and `UiV2.measure_text` flag enabling +1px bold double strike.
+/// `Ui.glyph_run` and `Ui.measure_text` flag enabling +1px bold double strike.
 pub const GLYPH_FLAG_BOLD: u8 = 1u8 << 2u8
-/// `UiV2.glyph_run` and `UiV2.measure_text` flag enabling section-sign formatting codes.
+/// `Ui.glyph_run` and `Ui.measure_text` flag enabling section-sign formatting codes.
 pub const GLYPH_FLAG_RICH: u8 = 1u8 << 3u8
-/// `UiV2.glyph_run` flag emitting quads only without recording a semantic `UiNode`.
+/// `Ui.glyph_run` flag emitting quads only without recording a semantic `UiNode`.
 pub const GLYPH_FLAG_NO_NODE: u8 = 1u8 << 4u8
 
-/// `UiV2.text_edit` flag omitting the default outer well (caller draws its own frame).
+/// `Ui.text_edit` flag omitting the default outer well (caller draws its own frame).
 pub const EDIT_FLAG_BORDERLESS: u8 = 1u8 << 0u8
-/// `UiV2.text_edit` flag selecting all text when the field gains focus.
+/// `Ui.text_edit` flag selecting all text when the field gains focus.
 pub const EDIT_FLAG_SELECT_ALL_ON_FOCUS: u8 = 1u8 << 1u8
-/// `UiV2.text_edit` flag disabling edits while allowing focus and selection.
+/// `Ui.text_edit` flag disabling edits while allowing focus and selection.
 pub const EDIT_FLAG_READ_ONLY: u8 = 1u8 << 2u8
 
-/// `UiV2.slot_ex` flag selecting the dark recessed slot frame style.
+/// `Ui.slot_ex` flag selecting the dark recessed slot frame style.
 pub const SLOT_FLAG_DARK: u8 = 1u8 << 0u8
-/// `UiV2.slot_ex` flag omitting the default slot frame border.
+/// `Ui.slot_ex` flag omitting the default slot frame border.
 pub const SLOT_FLAG_NO_FRAME: u8 = 1u8 << 1u8
-/// `UiV2.slot_ex` flag marking a filter/ghost slot (no stack consumption, translucent veil).
+/// `Ui.slot_ex` flag marking a filter/ghost slot (no stack consumption, translucent veil).
 pub const SLOT_FLAG_GHOST: u8 = 1u8 << 2u8
-/// `UiV2.slot_ex` flag suppressing `hovered_ingredient` publication on hover.
+/// `Ui.slot_ex` flag suppressing `hovered_ingredient` publication on hover.
 pub const SLOT_FLAG_NO_HOVER_PUBLISH: u8 = 1u8 << 3u8
 
 /// `DragPayload.kind` value representing no active drag payload.
@@ -83,7 +83,7 @@ pub const DRAG_KIND_FLUID: u8 = 2u8
 /// `DragPayload.kind` value matching any ingredient kind in filter targets.
 pub const DRAG_KIND_ANY: u8 = 0xFFu8
 
-/// Return value emitted by `UiV2.text_edit` on each frame.
+/// Return value emitted by `Ui.text_edit` on each frame.
 pub struct InputResult {
     /// Current UTF-8 field text after applying edits and `max_bytes` truncation.
     pub value: str
@@ -392,7 +392,7 @@ pub shareable service Core {
     fn wall_time_ns() -> u64
     /// Returns a live monotonic host clock in nanoseconds for measuring elapsed
     /// time inside a hook. Does not share an epoch with `wall_time_ns`. In
-    /// `SimHostV2`, returns deterministic `SimState.monotonic_ns` (advancing by
+    /// `SimHost`, returns deterministic `SimState.monotonic_ns` (advancing by
     /// `SimState.monotonic_step_ns` after each read when non-zero).
     fn monotonic_ns() -> u64 { 0u64 }
     /// Returns the packed Minecraft version code (for example `10710`, `12101`, or `260102`).
@@ -518,10 +518,10 @@ pub shareable service Admin {
 
 /// Service `5` (`abi_vtable.SVC_UI`): unified capability-safe 2D UI service containing
 /// all 16 kit primitives from `PLAN_UI_AND_LASERIO_SLICE` plus clip, layer, tooltip, and
-/// core composition primitives so `kit_vanilla` and `kit_studio` depend solely on `marrow.UiV2`.
+/// core composition primitives so `kit_vanilla` and `kit_studio` depend solely on `marrow.Ui`.
 ///
 /// Legacy `marrow.Ui` remains untouched during Wave 2A for existing callers and layers.
-pub shareable service UiV2 {
+pub shareable service Ui {
     /// Returns the logical integer-snapped GUI viewport size `(width, height)`.
     fn viewport() -> (f32, f32)
     /// Returns the active read-only `theme.ThemeTokens` table.
@@ -594,19 +594,19 @@ pub shareable service UiV2 {
     fn set_focus(_id: u64) {}
 }
 
-/// Maximum raw vertex byte payload accepted by `GpuV2.mesh_upload_v32` (`16 MiB`).
+/// Maximum raw vertex byte payload accepted by `Gpu.mesh_upload_v32` (`16 MiB`).
 pub const MESH_UPLOAD_MAX_VERT_BYTES: u64 = 16u64 * 1024u64 * 1024u64
-/// Maximum `u32` index count accepted by `GpuV2.mesh_upload_v32` (`16 MiB` of `u32` indices).
+/// Maximum `u32` index count accepted by `Gpu.mesh_upload_v32` (`16 MiB` of `u32` indices).
 pub const MESH_UPLOAD_MAX_INDICES: u64 = 4u64 * 1024u64 * 1024u64
-/// Maximum width or height in texels accepted by `GpuV2.texture_upload_rgba8` (`2048`).
+/// Maximum width or height in texels accepted by `Gpu.texture_upload_rgba8` (`2048`).
 pub const GPU_TEX_MAX_DIM: u32 = 2048u32
-/// Maximum number of live custom RGBA8 textures accepted by `GpuV2.texture_upload_rgba8` (`256`).
+/// Maximum number of live custom RGBA8 textures accepted by `Gpu.texture_upload_rgba8` (`256`).
 pub const GPU_TEX_MAX_LIVE: u32 = 256u32
-/// Canonical `TEX_FLAG_*` bitmask retained by `GpuV2.texture_upload_rgba8` (`LINEAR | REPEAT`).
+/// Canonical `TEX_FLAG_*` bitmask retained by `Gpu.texture_upload_rgba8` (`LINEAR | REPEAT`).
 pub const GPU_TEX_FLAG_MASK: u32 = TEX_FLAG_LINEAR | TEX_FLAG_REPEAT
-/// Highest valid terrain render pass index accepted by `GpuV2.terrain_host_pass` and `GpuV2.terrain_region_submit` (`4`).
+/// Highest valid terrain render pass index accepted by `Gpu.terrain_host_pass` and `Gpu.terrain_region_submit` (`4`).
 pub const GPU_TERRAIN_MAX_PASS_ID: u8 = 4u8
-/// Maximum payload byte length accepted by `GpuV2.terrain_region_submit` (`16 MiB`).
+/// Maximum payload byte length accepted by `Gpu.terrain_region_submit` (`16 MiB`).
 pub const GPU_TERRAIN_REGION_MAX_BYTES: u64 = 16u64 * 1024u64 * 1024u64
 /// Maximum number of queued terrain region batches accepted before the host drains them (`256`).
 pub const GPU_TERRAIN_REGION_MAX_PENDING: u32 = 256u32
@@ -615,7 +615,7 @@ pub const GPU_TERRAIN_REGION_MAX_PENDING: u32 = 256u32
 /// particles, camera overrides, textures, lines, and volumetric beams.
 ///
 /// Legacy `marrow.Gpu` remains untouched during Wave 2A for existing callers and layers.
-pub shareable service GpuV2 {
+pub shareable service Gpu {
     /// Registers a baked `.clot` mesh by `asset_hash` and returns its dense `u32` handle (`0` if invalid).
     fn mesh_register(asset_hash: u64) -> u32
     /// Queues instanced 3D draws of `mesh_id` for the post-opaque world instanced pass.
@@ -906,9 +906,9 @@ pub shareable service Save {
 /// Service `10` (`abi_vtable.SVC_DATA`): read-only tag membership, recipe count,
 /// definition ID lookup, canonical identifier hash lookup, and compiled `.clot` section reads.
 ///
-/// Named `DataV2` so legacy `marrow.Data` (11 methods) in `lib.blood` and
+/// Named `Data` so legacy `marrow.Data` (11 methods) in `lib.blood` and
 /// `runtime.RuntimeData` stay compiling cleanly during Wave 2A.
-pub shareable service DataV2 {
+pub shareable service Data {
     /// Returns `true` when resource `key` belongs to the tag identified by `tag_hash`.
     fn tag_has(tag_hash: u64, key: resource.ResourceKey) -> bool
     /// Returns the total number of compiled recipes in `SECT_RECIPE_GRAPH`.

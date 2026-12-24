@@ -69,12 +69,12 @@ export function PlaygroundPage() {
       "marrow.Assets": "marrow.BmodAssetsLayer",
       "marrow.Net": "marrow.BmodNetLayer",
       "marrow.Admin": "marrow.BmodAdminLayer",
-      "marrow.UiV2": "marrow.BmodUiLayer",
-      "marrow.GpuV2": "marrow.BmodGpuLayer",
+      "marrow.Ui": "marrow.BmodUiLayer",
+      "marrow.Gpu": "marrow.BmodGpuLayer",
       "marrow.WorldRead": "marrow.BmodWorldReadLayer",
       "marrow.WorldWrite": "marrow.BmodWorldWriteLayer",
       "marrow.Save": "marrow.BmodSaveLayer",
-      "marrow.DataV2": "marrow.BmodDataLayer",
+      "marrow.Data": "marrow.BmodDataLayer",
     };
     const granted = new Set<string>(["marrow.Core"]);
     for (const c of parsed.knownCaps) {

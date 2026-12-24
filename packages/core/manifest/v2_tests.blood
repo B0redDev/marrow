@@ -116,13 +116,13 @@ test "hook_required_caps covers all 45 hooks and matches canonical Cap Gate" {
     let hud_svcs: Vec<str> = cap_service_names(CAP_HUD)
     assert hud_svcs.len() == 2u64
     assert hud_svcs[0u64] == "marrow.Core"
-    assert hud_svcs[1u64] == "marrow.UiV2"
+    assert hud_svcs[1u64] == "marrow.Ui"
 
     let all_svcs: Vec<str> = cap_service_names(CAP_ENGINE_MASK)
     assert all_svcs.len() == 11u64
-    assert all_svcs[5u64] == "marrow.UiV2"
-    assert all_svcs[6u64] == "marrow.GpuV2"
-    assert all_svcs[10u64] == "marrow.DataV2"
+    assert all_svcs[5u64] == "marrow.Ui"
+    assert all_svcs[6u64] == "marrow.Gpu"
+    assert all_svcs[10u64] == "marrow.Data"
     let si: u64 = 0u64
     let round_mask: u64 = 0u64
     while si < all_svcs.len() {
@@ -137,10 +137,10 @@ test "hook_required_caps covers all 45 hooks and matches canonical Cap Gate" {
     assert round_mask == 0x07FFu64
 
     assert svc_bit_from_name("marrow.Host").is_none()
-    assert svc_bit_from_name("marrow.Ui").is_none()
-    assert svc_bit_from_name("marrow.Gpu").is_none()
+    assert svc_bit_from_name("marrow.UiV2").is_none()
+    assert svc_bit_from_name("marrow.GpuV2").is_none()
     assert svc_bit_from_name("marrow.World").is_none()
-    assert svc_bit_from_name("marrow.Data").is_none()
+    assert svc_bit_from_name("marrow.DataV2").is_none()
     assert svc_bit_from_name("std.sys.Fs").is_none()
 
     assert svc_required_caps_hint(SVC_BIT_CORE) == "none (always granted)"
@@ -157,12 +157,14 @@ test "hook_required_caps covers all 45 hooks and matches canonical Cap Gate" {
     assert svc_required_caps_hint(0u64) == ""
 
     assert legacy_service_replacement_hint("marrow.Host").is_some()
-    assert legacy_service_replacement_hint("marrow.Ui").is_some()
-    assert legacy_service_replacement_hint("marrow.Gpu").is_some()
+    assert legacy_service_replacement_hint("marrow.UiV2").is_some()
+    assert legacy_service_replacement_hint("marrow.GpuV2").is_some()
     assert legacy_service_replacement_hint("marrow.World").is_some()
-    assert legacy_service_replacement_hint("marrow.Data").is_some()
+    assert legacy_service_replacement_hint("marrow.DataV2").is_some()
     assert legacy_service_replacement_hint("marrow.Core").is_none()
-    assert legacy_service_replacement_hint("marrow.UiV2").is_none()
+    assert legacy_service_replacement_hint("marrow.Ui").is_none()
+    assert legacy_service_replacement_hint("marrow.Gpu").is_none()
+    assert legacy_service_replacement_hint("marrow.Data").is_none()
     assert legacy_service_replacement_hint("std.sys.Fs").is_none()
     if legacy_service_replacement_hint("marrow.Host") is .Some(h) {
         assert h.contains("marrow.Core")
@@ -170,8 +172,8 @@ test "hook_required_caps covers all 45 hooks and matches canonical Cap Gate" {
         assert h.contains("marrow.Admin")
         assert h.contains(".Host")
     }
-    if legacy_service_replacement_hint("marrow.Data") is .Some(h) {
-        assert h.contains("marrow.DataV2")
+    if legacy_service_replacement_hint("marrow.DataV2") is .Some(h) {
+        assert h.contains("marrow.Data")
     }
 }
 
@@ -484,7 +486,7 @@ test "emit_fused_dispatch_v2 emits 0-arg calls inside strict lexical provide san
     assert hud_code.contains("priv fn dispatch_hot_slot(slot: u32, frame_addr: u64, hook_bit: u64) -> u32 needs { sys.SysC }")
     assert hud_code.contains("pub fn dispatch_hook_v2(hook_bit: u64, frame_addr: u64, bh: u64, uh: u64, hot_slots: [u64]) -> u32 needs { sys.SysC, RtC }")
     assert hud_code.contains("provide { FusedRuntimeInvoker(bh, uh) }")
-    assert hud_code.contains("provide { marrow.Core = marrow.BmodCoreLayer(ctx), marrow.UiV2 = marrow.BmodUiLayer(ctx) }")
+    assert hud_code.contains("provide { marrow.Core = marrow.BmodCoreLayer(ctx), marrow.Ui = marrow.BmodUiLayer(ctx) }")
     assert hud_code.contains("vitals.on_client_tick()")
     assert hud_code.contains("vitals.on_hud_2d()")
     assert !hud_code.contains("vitals.on_client_tick(frame_addr)")
@@ -513,7 +515,7 @@ test "emit_fused_dispatch_v2 emits 0-arg calls inside strict lexical provide san
     assert mixed_code.contains("ui_mod.on_hud_2d()")
     let ui_call_pos: u64 = mixed_code.find("ui_mod.on_hud_2d()")?
     let ui_block: str = mixed_code[(ui_call_pos - 160u64)..ui_call_pos]
-    assert ui_block.contains("marrow.Core = marrow.BmodCoreLayer(ctx), marrow.UiV2 = marrow.BmodUiLayer(ctx)")
+    assert ui_block.contains("marrow.Core = marrow.BmodCoreLayer(ctx), marrow.Ui = marrow.BmodUiLayer(ctx)")
     assert !ui_block.contains("WorldWrite")
     assert !ui_block.contains("Admin")
     assert mixed_code.contains("MOD_SVC_CAPS")
@@ -527,12 +529,12 @@ test "emit_fused_dispatch_v2 emits 0-arg calls inside strict lexical provide san
     assert all_caps_code.contains("marrow.Assets = marrow.BmodAssetsLayer(ctx)")
     assert all_caps_code.contains("marrow.Net = marrow.BmodNetLayer(ctx)")
     assert all_caps_code.contains("marrow.Admin = marrow.BmodAdminLayer(ctx)")
-    assert all_caps_code.contains("marrow.UiV2 = marrow.BmodUiLayer(ctx)")
-    assert all_caps_code.contains("marrow.GpuV2 = marrow.BmodGpuLayer(ctx)")
+    assert all_caps_code.contains("marrow.Ui = marrow.BmodUiLayer(ctx)")
+    assert all_caps_code.contains("marrow.Gpu = marrow.BmodGpuLayer(ctx)")
     assert all_caps_code.contains("marrow.WorldRead = marrow.BmodWorldReadLayer(ctx)")
     assert all_caps_code.contains("marrow.WorldWrite = marrow.BmodWorldWriteLayer(ctx)")
     assert all_caps_code.contains("marrow.Save = marrow.BmodSaveLayer(ctx)")
-    assert all_caps_code.contains("marrow.DataV2 = marrow.BmodDataLayer(ctx)")
+    assert all_caps_code.contains("marrow.Data = marrow.BmodDataLayer(ctx)")
     assert !all_caps_code.contains("RuntimeCoreLayer")
     assert !all_caps_code.contains("RuntimeInput")
     assert !all_caps_code.contains("RuntimeAssets")
@@ -573,7 +575,7 @@ test "emit_bmod_entry_shim matches dynload.c and abi_vtable contract" {
     assert shim.contains("pub fn bmod_header_bytes() -> [u8; 88]")
     assert shim.contains("provide { marrow.VtableInvoker = BmodCInvoker }")
     assert shim.contains("bmod_load_vtable()")
-    assert shim.contains("provide { marrow.Core = marrow.BmodCoreLayer(ctx), marrow.UiV2 = marrow.BmodUiLayer(ctx) }")
+    assert shim.contains("provide { marrow.Core = marrow.BmodCoreLayer(ctx), marrow.Ui = marrow.BmodUiLayer(ctx) }")
     assert shim.contains("my_hud.on_client_tick()")
     assert shim.contains("my_hud.on_hud_2d()")
     assert shim.contains("0u64 => BMOD_ABI_VERSION.to_i64()")
@@ -631,8 +633,8 @@ test "emit_bmod_entry_shim matches dynload.c and abi_vtable contract" {
     assert fused.contains("ext_probe.on_hud_2d()")
     let ext_pos: u64 = fused.find("ext_probe.on_hud_2d()")?
     let ext_win: str = fused[(ext_pos - 400u64)..ext_pos]
-    assert ext_win.contains("marrow.UiV2 = marrow.BmodUiLayer(ctx)")
-    assert ext_win.contains("marrow.DataV2 = marrow.BmodDataLayer(ctx)")
+    assert ext_win.contains("marrow.Ui = marrow.BmodUiLayer(ctx)")
+    assert ext_win.contains("marrow.Data = marrow.BmodDataLayer(ctx)")
     assert !ext_win.contains("marrow.Admin")
 }
 

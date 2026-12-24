@@ -133,10 +133,10 @@ pub fn on_client_tick() -> bool needs { marrow.Core } {
 }
 
 /// Draws a sharp Minecraft-style HUD plate and label.
-pub fn on_hud_2d() needs { marrow.Core, marrow.UiV2 } {
+pub fn on_hud_2d() needs { marrow.Core, marrow.Ui } {
     let _tick: u64 = marrow.Core.tick()
     let panel: marrow.Rect = marrow.rect(16.0f32, 16.0f32, 160.0f32, 32.0f32)
-    marrow.UiV2.surface(panel, marrow.SurfaceStyle {
+    marrow.Ui.surface(panel, marrow.SurfaceStyle {
         mode: marrow.SURF_SOLID_RECT
         rgba0: 0x100A12D8u32
         rgba1: 0x100A12D8u32
@@ -146,7 +146,7 @@ pub fn on_hud_2d() needs { marrow.Core, marrow.UiV2 } {
         aux: (0u8, 0u8, 0u8, 0u8)
         flags: marrow.SURF_FLAG_BORDER
     })
-    marrow.UiV2.glyph_run("coords.lbl", "ready", 24.0f32, 26.0f32, 0u8, 1.0f32, 0xFAFAFAFFu32, marrow.GLYPH_FLAG_SHADOW)
+    marrow.Ui.glyph_run("coords.lbl", "ready", 24.0f32, 26.0f32, 0u8, 1.0f32, 0xFAFAFAFFu32, marrow.GLYPH_FLAG_SHADOW)
 }`;
 
 export const SAMPLE_PACKAGE_CODE = `Package {
@@ -162,7 +162,7 @@ export const SAMPLE_TEST_CODE = `namespace coords
 
 test "draws coordinates" {
     let sim = marrow.sim_new()
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         on_hud_2d()
     }
     let ok: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(
@@ -241,15 +241,15 @@ export interface CapDef {
 }
 
 export const CAP_DEFS: CapDef[] = [
-  { id: "Render", bit: 0, group: "engine", service: "marrow.GpuV2", desc: "FOV, camera override, textures, instanced meshes, and lines." },
-  { id: "WorldRead", bit: 1, group: "engine", service: "marrow.WorldRead, marrow.DataV2", desc: "Read block state IDs, entities, and packed data tables." },
+  { id: "Render", bit: 0, group: "engine", service: "marrow.Gpu", desc: "FOV, camera override, textures, instanced meshes, and lines." },
+  { id: "WorldRead", bit: 1, group: "engine", service: "marrow.WorldRead, marrow.Data", desc: "Read block state IDs, entities, and packed data tables." },
   { id: "WorldWrite", bit: 2, group: "engine", service: "marrow.WorldWrite, marrow.Save", desc: "Mutate blocks, entities, inventories, and per-world save blobs." },
   { id: "Input", bit: 3, group: "engine", service: "marrow.Input", desc: "Read keys, pointer coordinates, scroll deltas, and typed chars." },
-  { id: "Hud", bit: 4, group: "engine", service: "marrow.UiV2", desc: "Emit 2D HUD surfaces, glyph runs, controls, and semantic UI tree nodes." },
-  { id: "Assets", bit: 5, group: "engine", service: "marrow.Assets, marrow.DataV2", desc: "Read packaged mod assets, localization, and packed data tables." },
+  { id: "Hud", bit: 4, group: "engine", service: "marrow.Ui", desc: "Emit 2D HUD surfaces, glyph runs, controls, and semantic UI tree nodes." },
+  { id: "Assets", bit: 5, group: "engine", service: "marrow.Assets, marrow.Data", desc: "Read packaged mod assets, localization, and packed data tables." },
   { id: "Net", bit: 6, group: "engine", service: "marrow.Net", desc: "Send and receive framed packets over PacketArena / blood:raw." },
-  { id: "Gen", bit: 7, group: "engine", service: "marrow.DataV2", desc: "Emit chunk column heights, biomes, and ores during generation." },
-  { id: "Machine", bit: 8, group: "engine", service: "marrow.DataV2", desc: "Register data-driven machine pools, storage ports, and transport graphs." },
+  { id: "Gen", bit: 7, group: "engine", service: "marrow.Data", desc: "Emit chunk column heights, biomes, and ores during generation." },
+  { id: "Machine", bit: 8, group: "engine", service: "marrow.Data", desc: "Register data-driven machine pools, storage ports, and transport graphs." },
   { id: "Host", bit: 9, group: "engine", service: "marrow.Admin", desc: "Run server commands, broadcast chat, and adjust weather or time." },
   { id: "Fs", bit: 16, group: "host", service: "std.sys.Fs", desc: "Direct filesystem access outside config/marrow.bcfg." },
   { id: "NetRaw", bit: 17, group: "host", service: "std.sys.Net", desc: "Arbitrary TCP/UDP sockets outside the game channel." },
@@ -705,8 +705,8 @@ public class CompassClient implements ClientModInitializer {
     bloodCode: `namespace compass
 
 /// Draws the compass header directly in the Hud2d hook.
-pub fn on_hud_2d() needs { marrow.UiV2 } {
-    marrow.UiV2.glyph_run("compass.title", "Compass", 16.0f32, 16.0f32, 0u8, 1.0f32, 0xF2F2EFFFu32, marrow.GLYPH_FLAG_SHADOW)
+pub fn on_hud_2d() needs { marrow.Ui } {
+    marrow.Ui.glyph_run("compass.title", "Compass", 16.0f32, 16.0f32, 0u8, 1.0f32, 0xF2F2EFFFu32, marrow.GLYPH_FLAG_SHADOW)
 }
 
 Mod {

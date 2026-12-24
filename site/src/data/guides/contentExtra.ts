@@ -383,7 +383,7 @@ marrow diff-png gear-shield-50.png gear-shield-75.png --out-diff gear-shield-dif
           before: { label: "Pickaxe only", note: "main hand", src: "/media/docs/first-tool-armor-compare-before.webp" },
           after: { label: "Pickaxe & Chestplate", note: "offhand + hotbar", src: "/media/docs/first-tool-armor-compare-after.webp" },
           caption:
-            "Custom 16x16 items from ember.clot: the pickaxe alone (left) and paired with the Ember Chestplate in the offhand and hotbar (right). The 0.50 to 0.75 shield ratio itself is verified in SimHostV2 tests; 3D worn armor rendering is not wired yet.",
+            "Custom 16x16 items from ember.clot: the pickaxe alone (left) and paired with the Ember Chestplate in the offhand and hotbar (right). The 0.50 to 0.75 shield ratio itself is verified in SimHost tests; 3D worn armor rendering is not wired yet.",
         },
       },
     ],

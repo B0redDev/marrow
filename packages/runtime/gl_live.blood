@@ -1112,7 +1112,7 @@ priv struct RtGlAux {
     pub icon_baker: gpu.IconBaker
     pub hud_fbo: gpu.HudFbo
     pub batch3d: gpu.Batch3D
-    /// Lazily constructed canonical `VesselTerrainPipeline` for `GpuV2.terrain_host_pass` (`.None` when inactive).
+    /// Lazily constructed canonical `VesselTerrainPipeline` for `Gpu.terrain_host_pass` (`.None` when inactive).
     pub terrain_pipe: Option<gpu.VesselTerrainPipeline>
     /// Latch set when lazy `VesselTerrainPipeline.init` fails for the current GL context (cleared on reset).
     pub terrain_pipe_init_failed: bool
@@ -1233,7 +1233,7 @@ priv struct RtGlAux {
     pub agent_key_mirror_active: bool
     /// Bitmask of built-in mod slots (`0..BUILTIN_MOD_COUNT`) shadowed by mounted `.clot` entries.
     pub builtin_shadowed_mask: u8
-    /// Maps 1-based `HostBridge` `GpuV2.mesh_upload_v32` handles to `batch3d` mesh slot IDs.
+    /// Maps 1-based `HostBridge` `Gpu.mesh_upload_v32` handles to `batch3d` mesh slot IDs.
     pub batch3d_mesh_map: Map<u32, u32>
     /// Maps 1-based `HostBridge` custom RGBA8 texture handles to `batch3d` texture slot IDs.
     pub batch3d_tex_map: Map<u32, u32>

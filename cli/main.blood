@@ -282,8 +282,8 @@ test "cli_new_generation_and_progressive_disclosure" {
     assert line_count == 11u64
 
     let lib_full: str = gen_new_lib("full_mod", true, true, true)
-    assert lib_full.contains("marrow.UiV2")
-    assert lib_full.contains("marrow.GpuV2")
+    assert lib_full.contains("marrow.Ui")
+    assert lib_full.contains("marrow.Gpu")
     assert lib_full.contains("marrow.WorldRead")
     assert lib_full.contains("marrow.WorldWrite")
     assert !lib_full.contains("marrow.Sim")
@@ -292,7 +292,7 @@ test "cli_new_generation_and_progressive_disclosure" {
 
     let tst: str = gen_new_tests("hello_world", false, false, false)
     assert tst.contains("@budget(max_heap_allocs: 0)")
-    assert tst.contains("marrow.SimHostV2(s)")
+    assert tst.contains("marrow.SimHost(s)")
 
     let tst_world: str = gen_new_tests("factory", false, false, true)
     assert tst_world.contains("marrow.WorldRead")
@@ -671,10 +671,10 @@ test "cli_base64_prism_and_skill" {
     assert sk_lines > 40u64 && sk_lines < 160u64
     assert sk.contains("marrow.Core")
     assert sk.contains("marrow.Input")
-    assert sk.contains("marrow.UiV2")
-    assert sk.contains("marrow.GpuV2")
-    assert sk.contains("marrow.DataV2")
-    assert sk.contains("SimHostV2")
+    assert sk.contains("marrow.Ui")
+    assert sk.contains("marrow.Gpu")
+    assert sk.contains("marrow.Data")
+    assert sk.contains("SimHost")
     assert !sk.contains("marrow.Host")
     assert sk.contains("mc_screenshot")
     assert sk.contains("1.7.10") && !sk.contains("pending standalone host")

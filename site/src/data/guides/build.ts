@@ -582,7 +582,7 @@ curl -sf -X POST "http://127.0.0.1:\$PORT/record/stop" -H "Authorization: Bearer
           command: "marrow drive goto 10 64 1 && marrow drive look 90 6 && marrow drive wait --frames 90",
           before: { label: "Warm ember", note: "0xFF8A3DFF", src: "/media/docs/first-entity-compare-before.webm", poster: "/media/docs/first-entity-compare-before-poster.webp" },
           after: { label: "Sky cyan", note: "0x38BDF8FF", src: "/media/docs/first-entity-compare-after.webm", poster: "/media/docs/first-entity-compare-after-poster.webp" },
-          caption: "2-bone animated Cinder Wisp mesh with orbiting shards and rising embers, comparing warm ember versus sky cyan tint. Bobbing height and AStar3D pathing are verified in SimHostV2 tests.",
+          caption: "2-bone animated Cinder Wisp mesh with orbiting shards and rising embers, comparing warm ember versus sky cyan tint. Bobbing height and AStar3D pathing are verified in SimHost tests.",
         },
       },
     ],
@@ -767,7 +767,7 @@ curl -sf -X POST "http://127.0.0.1:\$PORT/record/stop" -H "Authorization: Bearer
       { type: "h2", id: "code", text: "2. Lay out the panel and resolve the theme" },
       {
         type: "p",
-        text: "Call `tree.set_snap_pixels(true)` so every rectangle lands on an exact integer pixel at any `gui_scale`. Every widget emitted via `marrow.UiV2` (or the legacy `marrow.Ui` wrapper below) is automatically exposed in `GET /tree`. For the minimal SDK v2 `marrow.UiV2` HUD scaffold, see [Your first mod](/docs/first-mod) or browse the [ui package API](/api?pkg=ui).",
+        text: "Call `tree.set_snap_pixels(true)` so every rectangle lands on an exact integer pixel at any `gui_scale`. Every widget emitted via `marrow.Ui` (or the legacy `marrow.Ui` wrapper below) is automatically exposed in `GET /tree`. For the minimal SDK v2 `marrow.Ui` HUD scaffold, see [Your first mod](/docs/first-mod) or browse the [ui package API](/api?pkg=ui).",
       },
       {
         type: "code",

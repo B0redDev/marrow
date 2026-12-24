@@ -293,7 +293,7 @@ priv fn mock_dispatch(
         0x0403u32 => abi_vtable.SVC_ERR_OK,
         0x0404u32 => abi_vtable.SVC_ERR_OK,
 
-        // 5: UiV2
+        // 5: Ui
         0x0501u32 => { let _ = encode_f32_pair(mut out, 640.0f32, 360.0f32); mock_finish(lm, 8u64) },
         0x0502u32 => { let _ = encode_theme_tokens(mut out, theme.vanilla_dark()); mock_finish(lm, THEME_TOKENS_WIRE_BYTES) },
         0x0503u32 => { let _ = encode_f32_resp(mut out, 54.5f32); mock_finish(lm, 4u64) },
@@ -414,7 +414,7 @@ priv fn mock_dispatch(
         0x0520u32 => abi_vtable.SVC_ERR_OK,
         0x0521u32 => abi_vtable.SVC_ERR_OK,
 
-        // 6: GpuV2
+        // 6: Gpu
         0x0601u32 => { let _ = encode_u32_resp(mut out, 99u32); mock_finish(lm, 4u64) },
         0x0602u32 => abi_vtable.SVC_ERR_OK,
         0x0603u32 => { let _ = encode_bool_resp(mut out, true); mock_finish(lm, 1u64) },
@@ -580,7 +580,7 @@ priv fn mock_dispatch(
         },
         0x0905u32 => abi_vtable.SVC_ERR_OK,
 
-        // 10: DataV2
+        // 10: Data
         0x0A01u32 => { let _ = encode_bool_resp(mut out, true); mock_finish(lm, 1u64) },
         0x0A02u32 => { let _ = encode_u32_resp(mut out, 123u32); mock_finish(lm, 4u64) },
         0x0A03u32 => {
@@ -750,7 +750,7 @@ priv fn run_all_118_methods(s: std.sync.Shared<std.sync.Mutex<MockInvokerState>>
 
     // Exact `provide { marrow.<Svc> = Bmod<Name>Layer(ctx) }` syntax matching
     // `manifest.emit_bmod_entry_shim` (`push_bmod_provide_list`), using Wave 2A
-    // `UiV2`/`GpuV2`/`DataV2` service targets for `BmodUiLayer`/`BmodGpuLayer`/`BmodDataLayer`.
+    // `Ui`/`Gpu`/`Data` service targets for `BmodUiLayer`/`BmodGpuLayer`/`BmodDataLayer`.
     provide { marrow.VtableInvoker = MockVtableInvoker(s) } {
         provide {
             marrow.Core = BmodCoreLayer(ctx),
@@ -758,12 +758,12 @@ priv fn run_all_118_methods(s: std.sync.Shared<std.sync.Mutex<MockInvokerState>>
             marrow.Assets = BmodAssetsLayer(ctx),
             marrow.Net = BmodNetLayer(ctx),
             marrow.Admin = BmodAdminLayer(ctx),
-            marrow.UiV2 = BmodUiLayer(ctx),
-            marrow.GpuV2 = BmodGpuLayer(ctx),
+            marrow.Ui = BmodUiLayer(ctx),
+            marrow.Gpu = BmodGpuLayer(ctx),
             marrow.WorldRead = BmodWorldReadLayer(ctx),
             marrow.WorldWrite = BmodWorldWriteLayer(ctx),
             marrow.Save = BmodSaveLayer(ctx),
-            marrow.DataV2 = BmodDataLayer(ctx),
+            marrow.Data = BmodDataLayer(ctx),
         } {
             // 0: Core (15)
             assert Core.tick() == 4242u64
@@ -829,83 +829,83 @@ priv fn run_all_118_methods(s: std.sync.Shared<std.sync.Mutex<MockInvokerState>>
             assert decode_set_time_req(mock_last_req(s).view_of()) == .Some((-1i32, 6000i64))
             Admin.broadcast("ready")
 
-            // 5: UiV2 (32)
-            let (vw, vh): (f32, f32) = UiV2.viewport()
+            // 5: Ui (32)
+            let (vw, vh): (f32, f32) = Ui.viewport()
             assert vw == 640.0f32 && vh == 360.0f32
-            assert UiV2.tokens() == theme.vanilla_dark()
-            assert UiV2.measure_text("abc", 0u8, 1.0f32, GLYPH_FLAG_SHADOW) == 54.5f32
-            assert UiV2.line_height(0u8, 2.0f32) == 18.0f32
-            UiV2.surface(r0, sample_surface_style())
-            UiV2.glyph_run("g1", "hi", 1.0f32, 2.0f32, 0u8, 1.0f32, 0xFFFF_FFFFu32, 0u8)
-            UiV2.item("i1", iv, r0)
-            UiV2.r#region("reg1", r0, true)
-            assert UiV2.sprite(7u64, r0, r1, 0xFFFF_FFFFu32)
-            UiV2.nine_slice(2u32, r0, 1.0f32, true, 0xFFFF_FFFFu32)
-            UiV2.tiled_sprite(3u32, r0, 12.0f32, false, 1.0f32, 0xFFFF_FFFFu32)
-            let ed: InputResult = UiV2.text_edit("ed1", "init", "ph", 32u32, r0, 0u8)
+            assert Ui.tokens() == theme.vanilla_dark()
+            assert Ui.measure_text("abc", 0u8, 1.0f32, GLYPH_FLAG_SHADOW) == 54.5f32
+            assert Ui.line_height(0u8, 2.0f32) == 18.0f32
+            Ui.surface(r0, sample_surface_style())
+            Ui.glyph_run("g1", "hi", 1.0f32, 2.0f32, 0u8, 1.0f32, 0xFFFF_FFFFu32, 0u8)
+            Ui.item("i1", iv, r0)
+            Ui.r#region("reg1", r0, true)
+            assert Ui.sprite(7u64, r0, r1, 0xFFFF_FFFFu32)
+            Ui.nine_slice(2u32, r0, 1.0f32, true, 0xFFFF_FFFFu32)
+            Ui.tiled_sprite(3u32, r0, 12.0f32, false, 1.0f32, 0xFFFF_FFFFu32)
+            let ed: InputResult = Ui.text_edit("ed1", "init", "ph", 32u32, r0, 0u8)
             assert ed.value == "edited" && ed.changed && ed.double_clicked
-            let se: Interaction = UiV2.sense("b1", UiRole.Button, "Go", r0)
+            let se: Interaction = Ui.sense("b1", UiRole.Button, "Go", r0)
             assert se.clicked && se.hover_ms == 120u32
-            let sex: Interaction = UiV2.sense_ex("b2", UiRole.Toggle, "On", 1.0f32, true, true, r0)
+            let sex: Interaction = Ui.sense_ex("b2", UiRole.Toggle, "On", 1.0f32, true, true, r0)
             assert sex.held && sex.right_clicked && sex.hover_ms == 250u32
-            assert UiV2.hit_test(r0)
-            assert UiV2.slot("s1", iv, r0) == SlotAction.QuickMove
-            assert UiV2.slot_ex("s2", iv, r0, SLOT_FLAG_DARK) == SlotAction.HotbarSwap { bar_slot: 3u8 }
-            let .Some(hov) = UiV2.hovered_ingredient() else { return false }
+            assert Ui.hit_test(r0)
+            assert Ui.slot("s1", iv, r0) == SlotAction.QuickMove
+            assert Ui.slot_ex("s2", iv, r0, SLOT_FLAG_DARK) == SlotAction.HotbarSwap { bar_slot: 3u8 }
+            let .Some(hov) = Ui.hovered_ingredient() else { return false }
             assert hov.id == "minecraft:diamond" && hov.count == 16u32 && hov.glint
             let ex: [Rect; 2] = [r0, r0]
-            assert UiV2.exclusions(mut ex) == 2u32 && ex[1u64].x == 10.0f32
-            let dp: DragPayload = UiV2.drag_payload()
+            assert Ui.exclusions(mut ex) == 2u32 && ex[1u64].x == 10.0f32
+            let dp: DragPayload = Ui.drag_payload()
             assert dp.kind == DRAG_KIND_ITEM && dp.amount == 32i64
-            UiV2.set_drag_payload(dp)
+            Ui.set_drag_payload(dp)
             let ds: [u32; 4] = [0u32; 4]
-            assert UiV2.drag_slots(mut ds) == 3u32 && ds[2u64] == 12u32
-            let (av, ai_inter): (f32, Interaction) = UiV2.drag_axis("ax", "Vol", 0.5f32, 0.0f32, 1.0f32, 0.1f32, false, r0)
+            assert Ui.drag_slots(mut ds) == 3u32 && ds[2u64] == 12u32
+            let (av, ai_inter): (f32, Interaction) = Ui.drag_axis("ax", "Vol", 0.5f32, 0.0f32, 1.0f32, 0.1f32, false, r0)
             assert av == 0.75f32 && ai_inter.hover_ms == 88u32
-            UiV2.push_clip(r0)
-            UiV2.pop_clip()
-            UiV2.push_layer(UiLayer.Popover)
-            UiV2.pop_layer()
-            let ttr: Rect = UiV2.begin_tooltip("tt", 80.0f32, 40.0f32)
+            Ui.push_clip(r0)
+            Ui.pop_clip()
+            Ui.push_layer(UiLayer.Popover)
+            Ui.pop_layer()
+            let ttr: Rect = Ui.begin_tooltip("tt", 80.0f32, 40.0f32)
             assert ttr.x == 12.0f32 && ttr.y == 24.0f32
-            UiV2.tooltip("tt2", "tip")
-            assert UiV2.scroll_offset("mods", r0, 240.0f32, 80.0f32, 20.0f32) == 42.5f32
+            Ui.tooltip("tt2", "tip")
+            assert Ui.scroll_offset("mods", r0, 240.0f32, 80.0f32, 20.0f32) == 42.5f32
             let .Some((sc_id, _, sc_ch, sc_vh, sc_st)) = decode_ui_scroll_offset_req(mock_last_req(s).view_of()) else { return false }
             assert sc_id == "mods" && sc_ch == 240.0f32 && sc_vh == 80.0f32 && sc_st == 20.0f32
-            UiV2.set_scroll_offset("mods", 18.0f32)
+            Ui.set_scroll_offset("mods", 18.0f32)
             assert decode_ui_set_scroll_offset_req(mock_last_req(s).view_of()) == .Some(("mods", 18.0f32))
-            UiV2.capture_mouse()
+            Ui.capture_mouse()
             assert mock_last_req(s).len() == 0u64
-            UiV2.set_focus(0x1234u64)
+            Ui.set_focus(0x1234u64)
             assert decode_u64_resp(mock_last_req(s).view_of()) == .Some(0x1234u64)
 
-            // 6: GpuV2 (16)
-            assert GpuV2.mesh_register(0xBEEFu64) == 99u32
-            GpuV2.mesh_draw_instanced(99u32, mi_arr)
+            // 6: Gpu (16)
+            assert Gpu.mesh_register(0xBEEFu64) == 99u32
+            Gpu.mesh_draw_instanced(99u32, mi_arr)
             assert decode_mesh_draw_req(mock_last_req(s).view_of()).is_some()
-            assert GpuV2.bones_upload(0u16, bones)
-            assert GpuV2.particles_draw(1u8, parts)
-            GpuV2.set_camera(true, 1.0f64, 2.0f64, 3.0f64, 45.0f32, -10.0f32)
-            GpuV2.set_fov(1.25f32)
-            assert GpuV2.tex_destroy(5u32)
-            GpuV2.line_draw(bm_arr, false)
-            GpuV2.beam_draw(bm_arr, true)
+            assert Gpu.bones_upload(0u16, bones)
+            assert Gpu.particles_draw(1u8, parts)
+            Gpu.set_camera(true, 1.0f64, 2.0f64, 3.0f64, 45.0f32, -10.0f32)
+            Gpu.set_fov(1.25f32)
+            assert Gpu.tex_destroy(5u32)
+            Gpu.line_draw(bm_arr, false)
+            Gpu.beam_draw(bm_arr, true)
             let v32: [u8; 32] = [0xABu8; 32]
             let idx3: [u32; 3] = [0u32, 0u32, 0u32]
-            assert GpuV2.mesh_upload_v32(0xDEADu64, v32, idx3, 0x10u32) == 100u32
+            assert Gpu.mesh_upload_v32(0xDEADu64, v32, idx3, 0x10u32) == 100u32
             assert decode_mesh_upload_v32_req(mock_last_req(s).view_of()).is_some()
-            assert GpuV2.mesh_unregister(100u32)
+            assert Gpu.mesh_unregister(100u32)
             let pal32: [u8; 32] = [0x7Fu8; 32]
-            assert GpuV2.texture_upload_rgba8(8u32, 1u32, pal32, TEX_FLAG_NEAREST) == 101u32
+            assert Gpu.texture_upload_rgba8(8u32, 1u32, pal32, TEX_FLAG_NEAREST) == 101u32
             assert decode_tex_upload_rgba8_hdr(mock_last_req(s).view_of()) == .Some((8u32, 1u32, TEX_FLAG_NEAREST, 32u64))
-            assert GpuV2.mesh_set_texture(100u32, 101u32)
+            assert Gpu.mesh_set_texture(100u32, 101u32)
             assert decode_mesh_set_tex_req(mock_last_req(s).view_of()) == .Some((100u32, 101u32))
             let tr_pay: [u8; 4] = [1u8, 2u8, 3u8, 4u8]
-            assert GpuV2.terrain_region_submit(2u8, tr_pay) == 1u32
+            assert Gpu.terrain_region_submit(2u8, tr_pay) == 1u32
             assert decode_terrain_region_submit_hdr(mock_last_req(s).view_of()) == .Some((2u8, 4u64))
-            assert GpuV2.terrain_host_pass(3u8) == 1u32
+            assert Gpu.terrain_host_pass(3u8) == 1u32
             assert decode_terrain_host_pass_req(mock_last_req(s).view_of()) == .Some(3u8)
-            assert GpuV2.texture_delete(101u32)
+            assert Gpu.texture_delete(101u32)
 
             // 7: WorldRead (15)
             assert WorldRead.get_block(0i32, 1i32, 2i32, 3i32) == 17u32
@@ -987,13 +987,13 @@ priv fn run_all_118_methods(s: std.sync.Shared<std.sync.Mutex<MockInvokerState>>
             Save.cfg_set("k", "v")
             assert decode_str_pair_req(mock_last_req(s).view_of()) == .Some(("k", "v"))
 
-            // 10: DataV2 (5)
-            assert DataV2.tag_has(0x10u64, sh.key)
-            assert DataV2.recipe_count() == 123u32
-            assert DataV2.find_def_id(1u8, 0x20u64) == .Some(55u32)
-            assert DataV2.canonical_hash(1u8, 55u32) == .Some(0xFACE_FEED_1234_5678u64)
+            // 10: Data (5)
+            assert Data.tag_has(0x10u64, sh.key)
+            assert Data.recipe_count() == 123u32
+            assert Data.find_def_id(1u8, 0x20u64) == .Some(55u32)
+            assert Data.canonical_hash(1u8, 55u32) == .Some(0xFACE_FEED_1234_5678u64)
             let cbuf: [u8; 8] = [0u8; 8]
-            assert DataV2.read_clot_section(10u8, mut cbuf) == 6i64 && cbuf[0u64] == 1u8 && cbuf[5u64] == 26u8
+            assert Data.read_clot_section(10u8, mut cbuf) == 6i64 && cbuf[0u64] == 1u8 && cbuf[5u64] == 26u8
             assert decode_read_clot_section_req(mock_last_req(s).view_of()) == .Some((10u8, 8u32))
         }
     }
@@ -1057,12 +1057,12 @@ test "bmod_layers_reject_ungranted_and_unbound_without_calling_trampoline" {
                 marrow.Assets = BmodAssetsLayer(ctx),
                 marrow.Net = BmodNetLayer(ctx),
                 marrow.Admin = BmodAdminLayer(ctx),
-                marrow.UiV2 = BmodUiLayer(ctx),
-                marrow.GpuV2 = BmodGpuLayer(ctx),
+                marrow.Ui = BmodUiLayer(ctx),
+                marrow.Gpu = BmodGpuLayer(ctx),
                 marrow.WorldRead = BmodWorldReadLayer(ctx),
                 marrow.WorldWrite = BmodWorldWriteLayer(ctx),
                 marrow.Save = BmodSaveLayer(ctx),
-                marrow.DataV2 = BmodDataLayer(ctx),
+                marrow.Data = BmodDataLayer(ctx),
             } {
                 match svc {
                     0u32 => {
@@ -1109,30 +1109,30 @@ test "bmod_layers_reject_ungranted_and_unbound_without_calling_trampoline" {
                         Admin.set_weather(0i32, 1.0f32, 1.0f32)
                     },
                     5u32 => {
-                        assert UiV2.tokens() == theme.vanilla_light()
-                        assert !UiV2.hit_test(r0)
-                        assert UiV2.text_edit("e", "keep", "", 8u32, r0, 0u8).value == "keep"
-                        let (av, _): (f32, Interaction) = UiV2.drag_axis("a", "A", 0.4f32, 0.0f32, 1.0f32, 0.1f32, false, r0)
+                        assert Ui.tokens() == theme.vanilla_light()
+                        assert !Ui.hit_test(r0)
+                        assert Ui.text_edit("e", "keep", "", 8u32, r0, 0u8).value == "keep"
+                        let (av, _): (f32, Interaction) = Ui.drag_axis("a", "A", 0.4f32, 0.0f32, 1.0f32, 0.1f32, false, r0)
                         assert av == 0.4f32
-                        assert UiV2.hovered_ingredient().is_none()
-                        assert UiV2.slot("s", item_view_empty(), r0) == SlotAction.None
-                        assert UiV2.scroll_offset("s", r0, 200.0f32, 50.0f32, 16.0f32) == 0.0f32
-                        UiV2.set_scroll_offset("s", 12.0f32)
-                        UiV2.capture_mouse()
-                        UiV2.set_focus(1u64)
+                        assert Ui.hovered_ingredient().is_none()
+                        assert Ui.slot("s", item_view_empty(), r0) == SlotAction.None
+                        assert Ui.scroll_offset("s", r0, 200.0f32, 50.0f32, 16.0f32) == 0.0f32
+                        Ui.set_scroll_offset("s", 12.0f32)
+                        Ui.capture_mouse()
+                        Ui.set_focus(1u64)
                     },
                     6u32 => {
-                        assert GpuV2.mesh_register(1u64) == 0u32
-                        assert !GpuV2.tex_destroy(1u32)
+                        assert Gpu.mesh_register(1u64) == 0u32
+                        assert !Gpu.tex_destroy(1u32)
                         let v32: [u8; 32] = [0u8; 32]
                         let idx3: [u32; 3] = [0u32, 0u32, 0u32]
-                        assert GpuV2.mesh_upload_v32(1u64, v32, idx3, 0u32) == 0u32
-                        assert !GpuV2.mesh_unregister(1u32)
-                        assert GpuV2.texture_upload_rgba8(8u32, 1u32, v32, 0u32) == 0u32
-                        assert !GpuV2.mesh_set_texture(1u32, 1u32)
-                        assert GpuV2.terrain_region_submit(0u8, v32) == 0u32
-                        assert GpuV2.terrain_host_pass(0u8) == 0u32
-                        assert !GpuV2.texture_delete(1u32)
+                        assert Gpu.mesh_upload_v32(1u64, v32, idx3, 0u32) == 0u32
+                        assert !Gpu.mesh_unregister(1u32)
+                        assert Gpu.texture_upload_rgba8(8u32, 1u32, v32, 0u32) == 0u32
+                        assert !Gpu.mesh_set_texture(1u32, 1u32)
+                        assert Gpu.terrain_region_submit(0u8, v32) == 0u32
+                        assert Gpu.terrain_host_pass(0u8) == 0u32
+                        assert !Gpu.texture_delete(1u32)
                     },
                     7u32 => {
                         assert WorldRead.get_block(0i32, 0i32, 0i32, 0i32) == 0u32
@@ -1171,11 +1171,11 @@ test "bmod_layers_reject_ungranted_and_unbound_without_calling_trampoline" {
                     },
                     10u32 => {
                         let b: [u8; 8] = [0u8; 8]
-                        assert !DataV2.tag_has(1u64, resource.key_empty())
-                        assert DataV2.recipe_count() == 0u32
-                        assert DataV2.find_def_id(0u8, 1u64).is_none()
-                        assert DataV2.canonical_hash(0u8, 1u32).is_none()
-                        assert DataV2.read_clot_section(10u8, mut b) == -1i64
+                        assert !Data.tag_has(1u64, resource.key_empty())
+                        assert Data.recipe_count() == 0u32
+                        assert Data.find_def_id(0u8, 1u64).is_none()
+                        assert Data.canonical_hash(0u8, 1u32).is_none()
+                        assert Data.read_clot_section(10u8, mut b) == -1i64
                     },
                     _ => { assert false },
                 }
@@ -1231,15 +1231,15 @@ test "bmod_layers_host_errors_truncation_dyn_growth_and_large_buffers" {
             provide {
                 marrow.Core = BmodCoreLayer(ctx),
                 marrow.Assets = BmodAssetsLayer(ctx),
-                marrow.UiV2 = BmodUiLayer(ctx),
+                marrow.Ui = BmodUiLayer(ctx),
                 marrow.Save = BmodSaveLayer(ctx),
             } {
                 assert Core.tick() == 0u64
                 assert Core.dt() == 0.0f32
                 let b: [u8; 4] = [0u8; 4]
                 assert Assets.read_asset(1u64, mut b) == -1i64
-                assert UiV2.tokens() == theme.vanilla_light()
-                assert UiV2.text_edit("e", "v", "", 4u32, r0, 0u8).value == "v"
+                assert Ui.tokens() == theme.vanilla_light()
+                assert Ui.text_edit("e", "v", "", 4u32, r0, 0u8).value == "v"
                 assert Save.cfg_get("k", "d") == "d"
             }
         }
@@ -1278,9 +1278,9 @@ test "bmod_layers_host_errors_truncation_dyn_growth_and_large_buffers" {
         st.force_oob_rc = true
     })
     provide { marrow.VtableInvoker = MockVtableInvoker(s) } {
-        provide { marrow.Core = BmodCoreLayer(ctx), marrow.DataV2 = BmodDataLayer(ctx) } {
+        provide { marrow.Core = BmodCoreLayer(ctx), marrow.Data = BmodDataLayer(ctx) } {
             assert Core.mc_code() == 0u32
-            assert DataV2.find_def_id(0u8, 1u64).is_none()
+            assert Data.find_def_id(0u8, 1u64).is_none()
         }
     }
 
@@ -1292,9 +1292,9 @@ test "bmod_layers_host_errors_truncation_dyn_growth_and_large_buffers" {
         st.return_len_mode = true
     })
     provide { marrow.VtableInvoker = MockVtableInvoker(s) } {
-        provide { marrow.Core = BmodCoreLayer(ctx), marrow.UiV2 = BmodUiLayer(ctx), marrow.Save = BmodSaveLayer(ctx) } {
-            assert UiV2.text_edit("e", "", "", 1000u32, r0, 0u8).value.len() == 700u64
-            match UiV2.hovered_ingredient() {
+        provide { marrow.Core = BmodCoreLayer(ctx), marrow.Ui = BmodUiLayer(ctx), marrow.Save = BmodSaveLayer(ctx) } {
+            assert Ui.text_edit("e", "", "", 1000u32, r0, 0u8).value.len() == 700u64
+            match Ui.hovered_ingredient() {
                 .Some(hov) => { assert hov.id.len() == 620u64 },
                 .None => { assert false },
             }
@@ -1314,10 +1314,10 @@ test "bmod_layers_host_errors_truncation_dyn_growth_and_large_buffers" {
             marrow.Core = BmodCoreLayer(ctx),
             marrow.Assets = BmodAssetsLayer(ctx),
             marrow.Net = BmodNetLayer(ctx),
-            marrow.UiV2 = BmodUiLayer(ctx),
+            marrow.Ui = BmodUiLayer(ctx),
             marrow.WorldRead = BmodWorldReadLayer(ctx),
             marrow.Save = BmodSaveLayer(ctx),
-            marrow.DataV2 = BmodDataLayer(ctx),
+            marrow.Data = BmodDataLayer(ctx),
         } {
             let b: [u8; 4] = [0u8; 4]
             assert Core.cfg_get_str("missing", "core_fb") == "core_fb"
@@ -1325,14 +1325,14 @@ test "bmod_layers_host_errors_truncation_dyn_growth_and_large_buffers" {
             assert !WorldRead.port_query_neighbor(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM).present
             assert Assets.read_asset(1u64, mut b) == -1i64
             assert Net.recv(1u64, mut b).is_none()
-            assert UiV2.hovered_ingredient().is_none()
+            assert Ui.hovered_ingredient().is_none()
             assert WorldRead.raycast(0i32, v0, v0, 1.0f32).is_none()
             assert Save.load_blob(1u64, mut b) == -1i64
             assert Save.cfg_get("missing", "def") == "def"
-            assert DataV2.find_def_id(0u8, 1u64).is_none()
-            assert DataV2.canonical_hash(0u8, 1u32).is_none()
-            assert DataV2.read_clot_section(10u8, mut b) == -1i64
-            assert DataV2.read_clot_section(13u8, mut b) == -2i64
+            assert Data.find_def_id(0u8, 1u64).is_none()
+            assert Data.canonical_hash(0u8, 1u32).is_none()
+            assert Data.read_clot_section(10u8, mut b) == -1i64
+            assert Data.read_clot_section(13u8, mut b) == -2i64
         }
     }
 
@@ -1346,20 +1346,20 @@ test "bmod_layers_host_errors_truncation_dyn_growth_and_large_buffers" {
             marrow.Input = BmodInputLayer(ctx),
             marrow.Assets = BmodAssetsLayer(ctx),
             marrow.Net = BmodNetLayer(ctx),
-            marrow.UiV2 = BmodUiLayer(ctx),
+            marrow.Ui = BmodUiLayer(ctx),
             marrow.WorldRead = BmodWorldReadLayer(ctx),
-            marrow.DataV2 = BmodDataLayer(ctx),
+            marrow.Data = BmodDataLayer(ctx),
         } {
             let big_chars: [u32; 80] = [0u32; 80]
             assert Input.typed_chars(mut big_chars) == 70u32
             let big_ex: [Rect; 20] = [r0; 20]
-            assert UiV2.exclusions(mut big_ex) == 18u32 && big_ex[17u64].x == 170.0f32
+            assert Ui.exclusions(mut big_ex) == 18u32 && big_ex[17u64].x == 170.0f32
             let big_ents: [ai.EntityId; 40] = [ai.ENTITY_NULL; 40]
             assert WorldRead.entity_query_box(0i32, v0, v0, mut big_ents) == 36u32
             let big_asset: [u8; 320] = [0u8; 320]
             assert Assets.read_asset(1u64, mut big_asset) == 300i64 && big_asset[299u64] == ((299u64 * 3u64) & 0xFFu64).to_u8()
             let big_sec: [u8; 320] = [0u8; 320]
-            assert DataV2.read_clot_section(11u8, mut big_sec) == 300i64 && big_sec[299u64] == ((299u64 * 5u64 + 1u64) & 0xFFu64).to_u8()
+            assert Data.read_clot_section(11u8, mut big_sec) == 300i64 && big_sec[299u64] == ((299u64 * 5u64 + 1u64) & 0xFFu64).to_u8()
             let big_loc: [u8; 300] = [0u8; 300]
             assert Assets.localize(1u64, mut big_loc) == 10u32
             let big_net: [u8; 300] = [0u8; 300]
@@ -1368,7 +1368,7 @@ test "bmod_layers_host_errors_truncation_dyn_growth_and_large_buffers" {
             // Zero-length probe buffers for length-reporting ops still return total length.
             let empty_u8: [u8; 1] = [0u8; 1]
             assert Assets.read_asset(1u64, mut empty_u8[0u64..0u64]) == 300i64
-            assert DataV2.read_clot_section(11u8, mut empty_u8[0u64..0u64]) == 300i64
+            assert Data.read_clot_section(11u8, mut empty_u8[0u64..0u64]) == 300i64
             assert Assets.localize(1u64, mut empty_u8[0u64..0u64]) == 10u32
             assert Net.recv(1u64, mut empty_u8[0u64..0u64]) == .Some((19u32, 280u32))
 
@@ -1378,7 +1378,7 @@ test "bmod_layers_host_errors_truncation_dyn_growth_and_large_buffers" {
             let empty_r: [Rect; 1] = [r0; 1]
             let empty_e: [ai.EntityId; 1] = [ai.ENTITY_NULL; 1]
             assert Input.typed_chars(mut empty_u32[0u64..0u64]) == 0u32
-            assert UiV2.exclusions(mut empty_r[0u64..0u64]) == 0u32
+            assert Ui.exclusions(mut empty_r[0u64..0u64]) == 0u32
             assert WorldRead.entity_query_box(0i32, v0, v0, mut empty_e[0u64..0u64]) == 0u32
             assert mock_call_count(s) == before
         }
@@ -1519,11 +1519,11 @@ priv fn bmod_zero_alloc_hot_paths() -> bool {
             marrow.Core = BmodCoreLayer(ctx_all),
             marrow.Input = BmodInputLayer(ctx_all),
             marrow.Net = BmodNetLayer(ctx_all),
-            marrow.UiV2 = BmodUiLayer(ctx_all),
-            marrow.GpuV2 = BmodGpuLayer(ctx_all),
+            marrow.Ui = BmodUiLayer(ctx_all),
+            marrow.Gpu = BmodGpuLayer(ctx_all),
             marrow.WorldRead = BmodWorldReadLayer(ctx_all),
             marrow.WorldWrite = BmodWorldWriteLayer(ctx_all),
-            marrow.DataV2 = BmodDataLayer(ctx_all),
+            marrow.Data = BmodDataLayer(ctx_all),
         } {
             if Core.tick() != 77u64 { ok = false }
             if Core.state_handle_get() != 0xABCDu64 { ok = false }
@@ -1544,23 +1544,23 @@ priv fn bmod_zero_alloc_hot_paths() -> bool {
             if !Input.key_just_released(KEY_SPACE) { ok = false }
             let nbuf: [u8; 8] = [0u8; 8]
             if Net.recv(1u64, mut nbuf) != .Some((42u32, 2u32)) || nbuf[0u64] != 0xAAu8 || nbuf[1u64] != 0xBBu8 { ok = false }
-            let (w, h): (f32, f32) = UiV2.viewport()
+            let (w, h): (f32, f32) = Ui.viewport()
             if w != 320.0f32 || h != 240.0f32 { ok = false }
-            UiV2.capture_mouse()
-            UiV2.set_focus(42u64)
+            Ui.capture_mouse()
+            Ui.set_focus(42u64)
             let bad_v: [u8; 31] = [0u8; 31]
             let ok_i: [u32; 3] = [0u32, 0u32, 0u32]
-            if GpuV2.mesh_upload_v32(1u64, bad_v, ok_i, 0u32) != 0u32 { ok = false }
-            if !GpuV2.mesh_unregister(1u32) { ok = false }
+            if Gpu.mesh_upload_v32(1u64, bad_v, ok_i, 0u32) != 0u32 { ok = false }
+            if !Gpu.mesh_unregister(1u32) { ok = false }
             let pal8: [u8; 32] = [0xFFu8; 32]
-            if GpuV2.texture_upload_rgba8(8u32, 1u32, pal8, TEX_FLAG_NEAREST) != 7u32 { ok = false }
-            if GpuV2.texture_upload_rgba8(0u32, 1u32, bad_v, 0u32) != 0u32 { ok = false }
-            if !GpuV2.mesh_set_texture(1u32, 7u32) { ok = false }
-            if GpuV2.terrain_region_submit(1u8, pal8) != 1u32 { ok = false }
-            if GpuV2.terrain_region_submit(5u8, pal8) != 0u32 { ok = false }
-            if GpuV2.terrain_host_pass(4u8) != 1u32 { ok = false }
-            if GpuV2.terrain_host_pass(5u8) != 0u32 { ok = false }
-            if !GpuV2.texture_delete(7u32) { ok = false }
+            if Gpu.texture_upload_rgba8(8u32, 1u32, pal8, TEX_FLAG_NEAREST) != 7u32 { ok = false }
+            if Gpu.texture_upload_rgba8(0u32, 1u32, bad_v, 0u32) != 0u32 { ok = false }
+            if !Gpu.mesh_set_texture(1u32, 7u32) { ok = false }
+            if Gpu.terrain_region_submit(1u8, pal8) != 1u32 { ok = false }
+            if Gpu.terrain_region_submit(5u8, pal8) != 0u32 { ok = false }
+            if Gpu.terrain_host_pass(4u8) != 1u32 { ok = false }
+            if Gpu.terrain_host_pass(5u8) != 0u32 { ok = false }
+            if !Gpu.texture_delete(7u32) { ok = false }
             if WorldRead.get_block(0i32, 1i32, 2i32, 3i32) != 4u32 { ok = false }
             let pp: Vec3d = WorldRead.player_pos()
             if pp.x != 1.0f64 || pp.y != 2.0f64 || pp.z != 3.0f64 { ok = false }
@@ -1580,31 +1580,31 @@ priv fn bmod_zero_alloc_hot_paths() -> bool {
             if !WorldWrite.chunk_force(-1i32, -3i32, 4i32, false) { ok = false }
             if !WorldWrite.component_intern(0x8000_0001u32, [0x4Du8, 0x43u8, 0x50u8, 0x31u8]) { ok = false }
             WorldWrite.set_damage_out(3.0f32)
-            if DataV2.find_def_id(0u8, 1u64) != .Some(9u32) { ok = false }
+            if Data.find_def_id(0u8, 1u64) != .Some(9u32) { ok = false }
             let empty_sec: [u8; 0] = []
-            if DataV2.read_clot_section(10u8, mut empty_sec) != 4i64 { ok = false }
+            if Data.read_clot_section(10u8, mut empty_sec) != 4i64 { ok = false }
             let small_sec: [u8; 8] = [0u8; 8]
-            if DataV2.read_clot_section(10u8, mut small_sec) != 4i64 || small_sec[0u64] != 0x54u8 { ok = false }
+            if Data.read_clot_section(10u8, mut small_sec) != 4i64 || small_sec[0u64] != 0x54u8 { ok = false }
         }
         // Denied variable-length calls must return before allocating request buffers.
         provide {
             marrow.Core = BmodCoreLayer(ctx_none),
             marrow.Net = BmodNetLayer(ctx_none),
-            marrow.UiV2 = BmodUiLayer(ctx_none),
-            marrow.GpuV2 = BmodGpuLayer(ctx_none),
+            marrow.Ui = BmodUiLayer(ctx_none),
+            marrow.Gpu = BmodGpuLayer(ctx_none),
             marrow.WorldWrite = BmodWorldWriteLayer(ctx_none),
             marrow.Save = BmodSaveLayer(ctx_none),
-            marrow.DataV2 = BmodDataLayer(ctx_none),
+            marrow.Data = BmodDataLayer(ctx_none),
         } {
             let v32: [u8; 32] = [0u8; 32]
             let i3: [u32; 3] = [0u32, 0u32, 0u32]
-            if GpuV2.mesh_upload_v32(1u64, v32, i3, 0u32) != 0u32 { ok = false }
-            if GpuV2.mesh_unregister(1u32) { ok = false }
-            if GpuV2.texture_upload_rgba8(8u32, 1u32, v32, 0u32) != 0u32 { ok = false }
-            if GpuV2.mesh_set_texture(1u32, 1u32) { ok = false }
-            if GpuV2.terrain_region_submit(0u8, v32) != 0u32 { ok = false }
-            if GpuV2.terrain_host_pass(0u8) != 0u32 { ok = false }
-            if GpuV2.texture_delete(1u32) { ok = false }
+            if Gpu.mesh_upload_v32(1u64, v32, i3, 0u32) != 0u32 { ok = false }
+            if Gpu.mesh_unregister(1u32) { ok = false }
+            if Gpu.texture_upload_rgba8(8u32, 1u32, v32, 0u32) != 0u32 { ok = false }
+            if Gpu.mesh_set_texture(1u32, 1u32) { ok = false }
+            if Gpu.terrain_region_submit(0u8, v32) != 0u32 { ok = false }
+            if Gpu.terrain_host_pass(0u8) != 0u32 { ok = false }
+            if Gpu.texture_delete(1u32) { ok = false }
             Core.log(LogLevel.Info, "a string that is definitely longer than inline sso storage capacity")
             if Core.cfg_get_str("a.config.key.definitely.longer.than.inline.sso.capacity", "fb") != "fb" { ok = false }
             if Core.event_context() != event_context_empty() { ok = false }
@@ -1619,10 +1619,10 @@ priv fn bmod_zero_alloc_hot_paths() -> bool {
             Core.suppress_vanilla_drops()
             if Core.monotonic_ns() != 0u64 { ok = false }
             if Net.send_server(1u64, "another payload that must not allocate when denied") { ok = false }
-            if UiV2.scroll_offset("denied.scroll.id.long", rect(0.0f32, 0.0f32, 10.0f32, 10.0f32), 100.0f32, 20.0f32, 8.0f32) != 0.0f32 { ok = false }
-            UiV2.set_scroll_offset("denied.scroll.id.long", 12.0f32)
-            UiV2.capture_mouse()
-            UiV2.set_focus(42u64)
+            if Ui.scroll_offset("denied.scroll.id.long", rect(0.0f32, 0.0f32, 10.0f32, 10.0f32), 100.0f32, 20.0f32, 8.0f32) != 0.0f32 { ok = false }
+            Ui.set_scroll_offset("denied.scroll.id.long", 12.0f32)
+            Ui.capture_mouse()
+            Ui.set_focus(42u64)
             Save.cfg_set("k", "v")
             if WorldWrite.port_sync_state(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 1i64) { ok = false }
             if WorldWrite.close_screen() { ok = false }
@@ -1630,7 +1630,7 @@ priv fn bmod_zero_alloc_hot_paths() -> bool {
             if WorldWrite.component_intern(0x8000_0001u32, [0x4Du8, 0x43u8, 0x50u8, 0x31u8]) { ok = false }
             WorldWrite.set_damage_out(3.0f32)
             let dsec: [u8; 4] = [0u8; 4]
-            if DataV2.read_clot_section(10u8, mut dsec) != -1i64 { ok = false }
+            if Data.read_clot_section(10u8, mut dsec) != -1i64 { ok = false }
         }
     }
     ok
@@ -1644,8 +1644,8 @@ test "bmod_layers_zero_alloc_hot_paths" {
 // 6. Narrow capability-subset `provide { ... }` parity with emit_bmod_entry_shim
 // ---------------------------------------------------------------------------
 
-priv fn bmod_hud_hook() -> u64 needs { marrow.Core, marrow.UiV2 } {
-    let (w, _h): (f32, f32) = marrow.UiV2.viewport()
+priv fn bmod_hud_hook() -> u64 needs { marrow.Core, marrow.Ui } {
+    let (w, _h): (f32, f32) = marrow.Ui.viewport()
     if w > 0.0f32 { marrow.Core.tick() } else { 0u64 }
 }
 
@@ -1653,7 +1653,7 @@ test "bmod_layers_narrow_provide_matches_emit_bmod_entry_shim_syntax" {
     let s = mock_invoker_new()
     let ctx: VtableCallCtx = mock_ctx(abi_vtable.SVC_BIT_CORE | abi_vtable.SVC_BIT_UI)
     provide { marrow.VtableInvoker = MockVtableInvoker(s) } {
-        provide { marrow.Core = BmodCoreLayer(ctx), marrow.UiV2 = BmodUiLayer(ctx) } {
+        provide { marrow.Core = BmodCoreLayer(ctx), marrow.Ui = BmodUiLayer(ctx) } {
             assert bmod_hud_hook() == 4242u64
         }
     }
@@ -1750,7 +1750,7 @@ priv fn bmod_zero_alloc_cfg_paths(key_256: str) -> bool {
     provide { marrow.VtableInvoker = ZeroAllocCfgInvoker() } {
         provide {
             marrow.Core = BmodCoreLayer(ctx),
-            marrow.UiV2 = BmodUiLayer(ctx),
+            marrow.Ui = BmodUiLayer(ctx),
             marrow.Save = BmodSaveLayer(ctx),
         } {
             if Core.cfg_get_str("k.missing", "") != "" { ok = false }
@@ -1767,8 +1767,8 @@ priv fn bmod_zero_alloc_cfg_paths(key_256: str) -> bool {
             if Save.cfg_get("k.missing", "0") != "0" { ok = false }
             if Save.cfg_get("k.true", "false") != "true" { ok = false }
             Save.cfg_set("hud.hidden", "1")
-            UiV2.tooltip("tip.id", "Iron Ingot")
-            if UiV2.hovered_ingredient().is_some() { ok = false }
+            Ui.tooltip("tip.id", "Iron Ingot")
+            if Ui.hovered_ingredient().is_some() { ok = false }
             if Core.command_text() != "" { ok = false }
         }
     }
@@ -1969,9 +1969,9 @@ test "bmod_layers_cfg_str_stack_boundaries_and_parity" {
 
         probe_reset(s, "", true, false)
         provide { marrow.VtableInvoker = ProbeInvoker(s) } {
-            provide { marrow.Save = BmodSaveLayer(ctx), marrow.UiV2 = BmodUiLayer(ctx) } {
+            provide { marrow.Save = BmodSaveLayer(ctx), marrow.Ui = BmodUiLayer(ctx) } {
                 Save.cfg_set(k, fb)
-                UiV2.tooltip(k, fb)
+                Ui.tooltip(k, fb)
             }
         }
         assert probe_call_count(s) == 2u64
@@ -2130,14 +2130,14 @@ test "bmod_layers_cfg_str_stack_boundaries_and_parity" {
         }
     }
 
-    // 5. UiV2.hovered_ingredient stack boundary: 209 B ID (1 + 46 + 209 = 256 B) vs 210 B ID (257 B -> 512 B).
+    // 5. Ui.hovered_ingredient stack boundary: 209 B ID (1 + 46 + 209 = 256 B) vs 210 B ID (257 B -> 512 B).
     let item_209: ItemView = make_probe_item(make_repeated_str("i", 209u64))
     let enc_209: Vec<u8> = encode_opt_item_view_resp(.Some(item_209))
     assert enc_209.len() == 256u64
     probe_reset(s, enc_209.view_of(), true, false)
     provide { marrow.VtableInvoker = ProbeInvoker(s) } {
-        provide { marrow.UiV2 = BmodUiLayer(ctx) } {
-            match UiV2.hovered_ingredient() {
+        provide { marrow.Ui = BmodUiLayer(ctx) } {
+            match Ui.hovered_ingredient() {
                 .Some(got) => { assert got.id.len() == 209u64 },
                 .None => { assert false },
             }
@@ -2151,8 +2151,8 @@ test "bmod_layers_cfg_str_stack_boundaries_and_parity" {
     assert enc_210.len() == 257u64
     probe_reset(s, enc_210.view_of(), true, false)
     provide { marrow.VtableInvoker = ProbeInvoker(s) } {
-        provide { marrow.UiV2 = BmodUiLayer(ctx) } {
-            match UiV2.hovered_ingredient() {
+        provide { marrow.Ui = BmodUiLayer(ctx) } {
+            match Ui.hovered_ingredient() {
                 .Some(got) => { assert got.id.len() == 210u64 },
                 .None => { assert false },
             }
@@ -2383,13 +2383,13 @@ test "bmod_save_load_blob_distinguishes_absent_from_errors" {
     let over_avail: Vec<u8> = make_read_i64_reply(5i64, 5u32, "sa")
     probe_reset(s, over_avail.view_of(), true, false)
     provide { marrow.VtableInvoker = ProbeInvoker(s) } {
-        provide { marrow.Save = BmodSaveLayer(ctx), marrow.Assets = BmodAssetsLayer(ctx), marrow.DataV2 = BmodDataLayer(ctx) } {
+        provide { marrow.Save = BmodSaveLayer(ctx), marrow.Assets = BmodAssetsLayer(ctx), marrow.Data = BmodDataLayer(ctx) } {
             let out: [u8; 8] = [sentinel; 8]
             assert Save.load_blob(1u64, mut out) == -2i64
             assert bytes_all_eq(out, sentinel)
             assert Assets.read_asset(1u64, mut out) == -1i64
             assert bytes_all_eq(out, sentinel)
-            assert DataV2.read_clot_section(10u8, mut out) == -1i64
+            assert Data.read_clot_section(10u8, mut out) == -1i64
             assert bytes_all_eq(out, sentinel)
         }
     }
@@ -2407,13 +2407,13 @@ test "bmod_save_load_blob_distinguishes_absent_from_errors" {
     let short_full: Vec<u8> = make_read_i64_reply(5i64, 3u32, "sav")
     probe_reset(s, short_full.view_of(), true, false)
     provide { marrow.VtableInvoker = ProbeInvoker(s) } {
-        provide { marrow.Save = BmodSaveLayer(ctx), marrow.Assets = BmodAssetsLayer(ctx), marrow.DataV2 = BmodDataLayer(ctx) } {
+        provide { marrow.Save = BmodSaveLayer(ctx), marrow.Assets = BmodAssetsLayer(ctx), marrow.Data = BmodDataLayer(ctx) } {
             let out: [u8; 8] = [sentinel; 8]
             assert Save.load_blob(1u64, mut out) == -2i64
             assert bytes_all_eq(out, sentinel)
             assert Assets.read_asset(1u64, mut out) == -1i64
             assert bytes_all_eq(out, sentinel)
-            assert DataV2.read_clot_section(10u8, mut out) == -1i64
+            assert Data.read_clot_section(10u8, mut out) == -1i64
             assert bytes_all_eq(out, sentinel)
         }
     }
@@ -2439,7 +2439,7 @@ test "bmod_save_load_blob_distinguishes_absent_from_errors" {
         }
     }
 
-    // DataV2 oversized zero-copy header contract stays intact.
+    // Data oversized zero-copy header contract stays intact.
     let over_hdr: Vec<u8> = make_read_i64_reply(1064i64, 0u32, "")
     let over_out: [u8; 16] = [sentinel; 16]
     assert bmod_decode_read_i64_slice(over_hdr.view_of(), mut over_out, 16u64, -1i64, 1024u64) == 1064i64
@@ -2584,35 +2584,35 @@ test "combat_event_info_bmod_layer_zero_alloc_and_sim_host_parity" {
         }
     }
 
-    // SimHostV2 parity: default empty, set/read/clear combat_info, and set_damage_out clamping.
+    // SimHost parity: default empty, set/read/clear combat_info, and set_damage_out clamping.
     let sim = sim_new()
     defer sim_close(move sim)
     assert sim_damage_out(sim).to_bits() == 0.0f32.to_bits()
-    provide { SimHostV2(sim) } {
+    provide { SimHost(sim) } {
         assert Core.combat_info() == combat_event_info_empty()
     }
     sim_set_combat_info(sim, sample)
-    provide { SimHostV2(sim) } {
+    provide { SimHost(sim) } {
         assert Core.combat_info() == sample
         WorldWrite.set_damage_out(16.75f32)
     }
     assert sim_damage_out(sim).to_bits() == 16.75f32.to_bits()
-    provide { SimHostV2(sim) } {
+    provide { SimHost(sim) } {
         WorldWrite.set_damage_out(-5.0f32)
     }
     assert sim_damage_out(sim).to_bits() == 0.0f32.to_bits()
     sim_set_damage_out(sim, 9.0f32)
-    provide { SimHostV2(sim) } {
+    provide { SimHost(sim) } {
         WorldWrite.set_damage_out(std.f32.NAN)
     }
     assert sim_damage_out(sim).to_bits() == 0.0f32.to_bits()
     sim_set_damage_out(sim, 9.0f32)
-    provide { SimHostV2(sim) } {
+    provide { SimHost(sim) } {
         WorldWrite.set_damage_out(std.f32.INFINITY)
     }
     assert sim_damage_out(sim).to_bits() == 0.0f32.to_bits()
     sim_set_combat_info(sim, combat_event_info_empty())
-    provide { SimHostV2(sim) } {
+    provide { SimHost(sim) } {
         assert Core.combat_info() == combat_event_info_empty()
     }
 }
@@ -2630,7 +2630,7 @@ test "bmod_read_i64_header_poison_clamped_prefix_and_oversized_guard" {
     let absent_12: Vec<u8> = make_read_i64_reply(-1i64, 0u32, "")
     probe_reset(s, short_ff8, false, false)
     provide { marrow.VtableInvoker = ProbeInvoker(s) } {
-        provide { marrow.Save = BmodSaveLayer(ctx), marrow.Assets = BmodAssetsLayer(ctx), marrow.DataV2 = BmodDataLayer(ctx) } {
+        provide { marrow.Save = BmodSaveLayer(ctx), marrow.Assets = BmodAssetsLayer(ctx), marrow.Data = BmodDataLayer(ctx) } {
             let out: [u8; 8] = [sentinel; 8]
             assert Save.load_blob(1u64, mut out) == -2i64
             assert bytes_all_eq(out, sentinel)
@@ -2638,7 +2638,7 @@ test "bmod_read_i64_header_poison_clamped_prefix_and_oversized_guard" {
             assert Save.load_blob(1u64, mut big) == -2i64
             assert bytes_all_eq(big, sentinel)
             assert Assets.read_asset(1u64, mut out) == -1i64
-            assert DataV2.read_clot_section(10u8, mut out) == -1i64
+            assert Data.read_clot_section(10u8, mut out) == -1i64
         }
     }
     probe_reset(s, short_0, false, false)
@@ -2711,18 +2711,18 @@ test "bmod_read_i64_header_poison_clamped_prefix_and_oversized_guard" {
     let bad_over_clot: Vec<u8> = make_read_i64_reply(33_554_433i64, 4u32, "DEAD")
     probe_reset(s, bad_over_clot.view_of(), true, false)
     provide { marrow.VtableInvoker = ProbeInvoker(s) } {
-        provide { marrow.DataV2 = BmodDataLayer(ctx) } {
+        provide { marrow.Data = BmodDataLayer(ctx) } {
             let out4: [u8; 4] = [sentinel; 4]
-            assert DataV2.read_clot_section(12u8, mut out4) == -1i64
+            assert Data.read_clot_section(12u8, mut out4) == -1i64
             assert bytes_all_eq(out4, sentinel)
         }
     }
     let ok_over_clot: Vec<u8> = make_read_i64_reply(33_554_433i64, 0u32, "")
     probe_reset(s, ok_over_clot.view_of(), true, false)
     provide { marrow.VtableInvoker = ProbeInvoker(s) } {
-        provide { marrow.DataV2 = BmodDataLayer(ctx) } {
+        provide { marrow.Data = BmodDataLayer(ctx) } {
             let out4: [u8; 4] = [sentinel; 4]
-            assert DataV2.read_clot_section(12u8, mut out4) == 33_554_433i64
+            assert Data.read_clot_section(12u8, mut out4) == 33_554_433i64
             assert bytes_all_eq(out4, sentinel)
         }
     }
@@ -2737,14 +2737,14 @@ test "invalid texture and terrain uploads never reach the host" {
     assert encode_u32_resp(mut rep_id, 19u32)
     probe_reset(ps, rep_id, true, false)
     provide { marrow.VtableInvoker = ProbeInvoker(ps) } {
-        provide { marrow.GpuV2 = BmodGpuLayer(ctx) } {
-            assert GpuV2.texture_upload_rgba8(10u32, 10u32, big_px.view_of(), TEX_FLAG_LINEAR) == 19u32
-            assert GpuV2.terrain_region_submit(2u8, big_px.view_of()) == 19u32
+        provide { marrow.Gpu = BmodGpuLayer(ctx) } {
+            assert Gpu.texture_upload_rgba8(10u32, 10u32, big_px.view_of(), TEX_FLAG_LINEAR) == 19u32
+            assert Gpu.terrain_region_submit(2u8, big_px.view_of()) == 19u32
             // Invalid args return 0 without invoking VtableInvoker.
-            assert GpuV2.texture_upload_rgba8(10u32, 10u32, big_px.view_of()[0u64..399u64], 0u32) == 0u32
-            assert GpuV2.terrain_region_submit(5u8, big_px.view_of()) == 0u32
-            assert GpuV2.terrain_region_submit(0u8, []) == 0u32
-            assert GpuV2.terrain_host_pass(5u8) == 0u32
+            assert Gpu.texture_upload_rgba8(10u32, 10u32, big_px.view_of()[0u64..399u64], 0u32) == 0u32
+            assert Gpu.terrain_region_submit(5u8, big_px.view_of()) == 0u32
+            assert Gpu.terrain_region_submit(0u8, []) == 0u32
+            assert Gpu.terrain_host_pass(5u8) == 0u32
         }
     }
     assert probe_call_count(ps) == 2u64
@@ -2850,10 +2850,10 @@ priv fn bmod_zero_alloc_v93_probe(over_clip: str, exact_chat: str, over_chat: st
         provide {
             marrow.Core = BmodCoreLayer(ctx_c),
             marrow.Input = BmodInputLayer(ctx_i),
-            marrow.UiV2 = BmodUiLayer(ctx_u),
+            marrow.Ui = BmodUiLayer(ctx_u),
         } {
-            UiV2.set_focus(0x1234_5678_9ABC_DEF0u64)
-            UiV2.set_focus(0u64)
+            Ui.set_focus(0x1234_5678_9ABC_DEF0u64)
+            Ui.set_focus(0u64)
             if !Input.key_just_pressed(65u32) { ok = false }
             if !Input.key_just_released(66u32) { ok = false }
             if !Core.set_clipboard("minecraft:stone") { ok = false }
@@ -2868,9 +2868,9 @@ priv fn bmod_zero_alloc_v93_probe(over_clip: str, exact_chat: str, over_chat: st
         provide {
             marrow.Core = BmodCoreLayer(denied),
             marrow.Input = BmodInputLayer(denied),
-            marrow.UiV2 = BmodUiLayer(denied),
+            marrow.Ui = BmodUiLayer(denied),
         } {
-            UiV2.set_focus(1u64)
+            Ui.set_focus(1u64)
             if Input.key_just_pressed(65u32) { ok = false }
             if Input.key_just_released(66u32) { ok = false }
             if Core.set_clipboard("blocked") { ok = false }
@@ -2922,8 +2922,8 @@ test "sdk_v2_focus_clipboard_chat_key_edges_bmod_and_zero_alloc" {
     assert encode_u32_resp(mut exp_key, 70u32)
     probe_reset(ps, rep_true, true, false)
     provide { marrow.VtableInvoker = ProbeInvoker(ps) } {
-        provide { marrow.UiV2 = BmodUiLayer(ctx_all), marrow.Input = BmodInputLayer(ctx_all) } {
-            UiV2.set_focus(0xDEAD_BEEF_CAFE_BABEu64)
+        provide { marrow.Ui = BmodUiLayer(ctx_all), marrow.Input = BmodInputLayer(ctx_all) } {
+            Ui.set_focus(0xDEAD_BEEF_CAFE_BABEu64)
             assert Input.key_just_pressed(70u32)
             assert Input.key_just_released(70u32)
         }
@@ -3175,8 +3175,8 @@ priv fn text_edit_one_shot_run(
     defer std.sync.Shared.release_mutex(move s)
     let r0: Rect = rect(0.0f32, 0.0f32, 200.0f32, 20.0f32)
     let res: InputResult = provide { marrow.VtableInvoker = TextEditOneShotInvoker(s) } {
-        provide { marrow.UiV2 = BmodUiLayer(ctx) } {
-            UiV2.text_edit("search", val, "", max_bytes, r0, opts)
+        provide { marrow.Ui = BmodUiLayer(ctx) } {
+            Ui.text_edit("search", val, "", max_bytes, r0, opts)
         }
     }
     let caps: Vec<u64> = std.sync.Shared.with_mutex<TextEditOneShotState, Vec<u64>>(

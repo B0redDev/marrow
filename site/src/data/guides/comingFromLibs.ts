@@ -36,7 +36,7 @@ export const COMING_FROM_LIBS: DocPage[] = [
         rows: [
           [
             "ModularPanel / SecondaryPanel",
-            "`kit_vanilla.container_panel`, `layout.DraggablePanel`, `layout.PagedState` (over `marrow.UiV2`)",
+            "`kit_vanilla.container_panel`, `layout.DraggablePanel`, `layout.PagedState` (over `marrow.Ui`)",
             "No mutable `CLOSED`/`WAIT_DISPOSING`/`DISPOSED` enum or `dispose()` double-free. Panels snap to the integer pixel grid.",
           ],
           [
@@ -56,7 +56,7 @@ export const COMING_FROM_LIBS: DocPage[] = [
           ],
           [
             "ScrollData",
-            "`layout.ScrollState`, `kit_vanilla.mc_scrollbar`, `layout.Spring`, `marrow.UiV2.push_clip`",
+            "`layout.ScrollState`, `kit_vanilla.mc_scrollbar`, `layout.Spring`, `marrow.Ui.push_clip`",
             "Clipping uses a `uClips[32]` shader table instead of clearing `GL_STENCIL_BUFFER_BIT`.",
           ],
           [
@@ -81,7 +81,7 @@ export const COMING_FROM_LIBS: DocPage[] = [
           ],
           [
             "RecipeViewerGhostIngredientSlot",
-            "`marrow.UiV2.hovered_ingredient()`, `ui.register_exclusion`, `ui.DragPayload`, `ui.ghost_drop_target`",
+            "`marrow.Ui.hovered_ingredient()`, `ui.register_exclusion`, `ui.DragPayload`, `ui.ghost_drop_target`",
             "Panels register exclusion rects so JEI carves around them. `ghost_drop_target` inspects `DragPayload` without mutating real inventory.",
           ],
           [
@@ -285,7 +285,7 @@ marrow drive act --game-dir ./run '{"type":"click","id":"in_slot"}'`,
           "**Zero CRTP or GC churn:** No `IWidget` -> `AbstractWidget` -> `Widget<W extends Widget<W>>` chain, no unchecked `getThis()` casts, and no `ArrayList` or `PacketBuffer` allocation per frame or update.",
           "**Zero Mixins or ASM:** Marrow attaches directly on vanilla `1.21.1` and `26.1.2`, and `1.7.10` is wired into unified `host-core` with standalone live capture verified (`10/10` cold-start `200 OK`, `fboEnable:true`, zero Forge; full mod parity continues expanding). The same Blood UI code runs across every version.",
           "**Native Minecraft look:** Keep `GL_NEAREST` pixel snapping, stepped 9-slice bevels, recessed inset wells, and hard `1px` drop shadows. Reserve rounded web cards for `marrowmc.com`, not inside the game.",
-          "**Built-in automation:** `UiNode` emission powers `GET /tree`, `POST /act`, `marrow drive`, `marrow mcp`, and fast `< 10 ms` in-memory `SimHostV2` tests via `marrow test`.",
+          "**Built-in automation:** `UiNode` emission powers `GET /tree`, `POST /act`, `marrow drive`, `marrow mcp`, and fast `< 10 ms` in-memory `SimHost` tests via `marrow test`.",
         ],
       },
       { type: "h2", id: "mui-steps", text: "6. Migration steps" },
@@ -305,7 +305,7 @@ marrow drive act --game-dir ./run '{"type":"click","id":"in_slot"}'`,
             text: "Define typed fields with `net.SyncSchema` and `net.SyncState` (default `SyncAccess.ServerOnly`, opting into `SyncAccess.ClientWritable` per field), encode deltas with `net.encode_s2c_delta`, and validate client clicks with `net.ScreenTable` (`bump_revision` + `validate_click`).",
           },
           {
-            title: "Verify with SimHostV2 and marrow drive",
+            title: "Verify with SimHost and marrow drive",
             text: "Assert `UiNode` IDs and bounds in `marrow test`, then capture a real frame headlessly with `marrow drive shot` instead of squinting at debug overlays.",
           },
         ],
@@ -345,7 +345,7 @@ marrow drive act --game-dir ./run '{"type":"click","id":"in_slot"}'`,
           ],
           [
             "GeoModel (*.geo.json)",
-            "Packed `32 B` `gpu.MeshVertex` + `gpu.MeshRenderer.upload_mesh` (or `marrow.GpuV2.mesh_upload_v32` / `mesh_unregister`)",
+            "Packed `32 B` `gpu.MeshVertex` + `gpu.MeshRenderer.upload_mesh` (or `marrow.Gpu.mesh_upload_v32` / `mesh_unregister`)",
             "Oct-encoded normals/tangents (`[i16; 4]`), normalized UVs (`[u16; 2]`), `4` bone joints (`[u8; 4]`), and `4` weights (`[u8; 4]`).",
           ],
           [
@@ -597,7 +597,7 @@ pub fn draw_relic_batch(
           ],
           [
             "IGuiContainerHandler (exclusion areas)",
-            "`marrow.UiV2.r#region(id, r, true)` + `layout.ExclusionSet`",
+            "`marrow.Ui.r#region(id, r, true)` + `layout.ExclusionSet`",
             "Zero-alloc fixed set of `64` rects. `layout.carve_right_panel` and `carve_left_panel` resize JEI around your open screen.",
           ],
           [
@@ -680,7 +680,7 @@ pub fn build_recipes(ore: u64, blade: u64, dust: u64) -> craft.RecipeIndex {
       { type: "h2", id: "jei-exclusions", text: "3. GUI exclusion areas" },
       {
         type: "p",
-        text: "Call `marrow.UiV2.r#region(id, r, true)` for any screen or side tab you want JEI to avoid (`r#region` uses a raw identifier because `region` is a keyword in Blood). `kit_vanilla.container_panel` calls `ui.register_exclusion` for you automatically.",
+        text: "Call `marrow.Ui.r#region(id, r, true)` for any screen or side tab you want JEI to avoid (`r#region` uses a raw identifier because `region` is a keyword in Blood). `kit_vanilla.container_panel` calls `ui.register_exclusion` for you automatically.",
       },
       {
         kind: "code-compare",
@@ -702,9 +702,9 @@ pub fn build_recipes(ore: u64, blade: u64, dust: u64) -> craft.RecipeIndex {
           code: `namespace my_mod
 
 /// Registers a side-tab strip so JEI carves its ingredient list around it.
-pub fn mark_side_tabs(left: f32, top: f32) needs { marrow.UiV2 } {
+pub fn mark_side_tabs(left: f32, top: f32) needs { marrow.Ui } {
     let tab_strip: marrow.Rect = marrow.rect(left + 176.0f32, top + 8.0f32, 28.0f32, 84.0f32)
-    marrow.UiV2.r#region("crusher.side_tabs", tab_strip, true)
+    marrow.Ui.r#region("crusher.side_tabs", tab_strip, true)
 }`,
         },
       },
@@ -808,7 +808,7 @@ pub fn search_and_save_profile(
           },
           {
             title: "Tag custom UI panels with r#region",
-            text: "Pass `exclude_hud: true` to `marrow.UiV2.r#region` for extra side bars or popups. `kit_vanilla.container_panel` already registers itself.",
+            text: "Pass `exclude_hud: true` to `marrow.Ui.r#region` for extra side bars or popups. `kit_vanilla.container_panel` already registers itself.",
           },
           {
             title: "Handle marrow:recipe_transfer with JeiTransferC2sV2",
@@ -988,7 +988,7 @@ uniform sampler2D uDepth; // bound explicitly to unit 1 in Blood
           ],
           [
             "ConfigBuilder / Mod Menu",
-            "`kit_studio` (`drawer`, `checkbox`, `bevel_button`, `search_field`) or `kit_vanilla` + `marrow.UiV2`",
+            "`kit_studio` (`drawer`, `checkbox`, `bevel_button`, `search_field`) or `kit_vanilla` + `marrow.Ui`",
             "Pixel-native settings panels in the same UI stack as the rest of your mod. No extra Mod Menu shim.",
           ],
           [

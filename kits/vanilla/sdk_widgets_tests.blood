@@ -1,6 +1,6 @@
 namespace kit_vanilla
 
-// Pure `marrow.SimHostV2` tests for `sdk_widgets.blood` (zero `ui.UiContext`,
+// Pure `marrow.SimHost` tests for `sdk_widgets.blood` (zero `ui.UiContext`,
 // zero `ui.*` imports, `caps: []`). Covers every `*_sdk` widget across light,
 // dark, and high-contrast themes plus edge cases and clip/layer balance.
 
@@ -49,7 +49,7 @@ test "sdk_vanilla_panel_label_and_exclusions" {
     let dark: VanillaTheme = VanillaTheme.dark()
     let hc: VanillaTheme = VanillaTheme.high_contrast()
 
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         // Fractional rect snaps to integer pixels; empty rect is a no-op.
         container_panel_sdk(light, "p.empty", "Skip", marrow.rect(0.0f32, 0.0f32, 0.0f32, 20.0f32))
         container_panel_sdk(light, "p.main", "Furnace", marrow.rect(10.4f32, 12.6f32, 176.0f32, 166.0f32))
@@ -95,7 +95,7 @@ test "sdk_vanilla_button_cycle_checkbox_toggle_and_slider" {
     let opts: [str; 3] = ["Insert", "Extract", "Stock"]
     let empty_opts: [str; 0] = []
 
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let r: marrow.Rect = marrow.rect(10.0f32, 10.0f32, 100.0f32, 20.0f32)
         assert mc_button_sdk(th, "btn.ok", "Apply", true, r)
         assert !mc_button_sdk(th, "btn.dis", "Locked", false, r)
@@ -145,7 +145,7 @@ test "sdk_vanilla_slot_grids_and_player_inventory" {
     let craft_items: [marrow.ItemView; 2] = [vtest_item("minecraft:iron_ingot", 4u32), vtest_item("minecraft:stick", 2u32)]
     let empty_items: [marrow.ItemView; 0] = []
 
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         // Direct slot + hover ingredient publication + durability bar.
         let single_r: marrow.Rect = marrow.rect(10.0f32, 10.0f32, SLOT_SIZE, SLOT_SIZE)
         let _ = mc_slot_sdk(th, "sl.hover", vtest_item("minecraft:diamond", 3u32), 0u8, single_r)
@@ -153,7 +153,7 @@ test "sdk_vanilla_slot_grids_and_player_inventory" {
         mc_durability_bar_sdk(single_r, 0.5f32)
         mc_durability_bar_sdk(single_r, 1.0f32)
         mc_durability_bar_sdk(single_r, 0.0f32 / 0.0f32)
-        assert marrow.UiV2.hovered_ingredient() is .Some(_)
+        assert marrow.Ui.hovered_ingredient() is .Some(_)
 
         // 3x3 crafting grid (9 slots).
         let (ci, ca): (i32, marrow.SlotAction) = mc_slot_grid_sdk(th, "craft_", 10.0f32, 40.0f32, 3u32, 3u32, SLOT_SIZE, craft_items, 0u8)
@@ -210,7 +210,7 @@ test "sdk_vanilla_progress_gauge_tabs_scrollbar_tooltip_and_extras" {
     let tip_lines: [str; 2] = ["\u{00A7}7Line one", "Line two\nLine three"]
     let io_modes: [u8; 6] = [SIDE_NONE, SIDE_IN, SIDE_OUT, SIDE_BOTH, SIDE_ENERGY, 99u8]
 
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         mc_progress_bar_sdk(dark, "pb.h", 0.5f32, dark.tokens.accent, false, marrow.rect(10.0f32, 10.0f32, 60.0f32, 10.0f32))
         mc_progress_bar_sdk(hc, "pb.v", 1.5f32, hc.tokens.gauge_energy, true, marrow.rect(80.0f32, 10.0f32, 10.0f32, 40.0f32))
         mc_progress_arrow_sdk("arr.0", 0.75f32, 100.0f32, 10.0f32)
@@ -294,7 +294,7 @@ test "sdk_vanilla_border_only_capture_mouse_and_toggle_click_off" {
     let dark: VanillaTheme = VanillaTheme.dark()
 
     // 1. High-contrast button emits a single SURF_FLAG_BORDER_ONLY perimeter surface instead of 4 quads.
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let _ = mc_button_sdk(hc, "btn.hc", "", true, marrow.rect(10.0f32, 10.0f32, 80.0f32, 20.0f32))
     }
     std.sync.Shared.with_mutex<marrow.SimState, ()>(s, |mut st: marrow.SimState| {
@@ -315,7 +315,7 @@ test "sdk_vanilla_border_only_capture_mouse_and_toggle_click_off" {
         st.pointer_x = 30.0f32
         st.pointer_y = 30.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         container_panel_sdk(dark, "p.cap", "Chest", marrow.rect(10.0f32, 10.0f32, 120.0f32, 80.0f32))
     }
     assert std.sync.Shared.with_mutex<marrow.SimState, bool>(s, |mut st: marrow.SimState| -> bool { st.mouse_captured })
@@ -325,7 +325,7 @@ test "sdk_vanilla_border_only_capture_mouse_and_toggle_click_off" {
         st.pointer_x = 250.0f32
         st.pointer_y = 250.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         container_panel_sdk(dark, "p.cap", "Chest", marrow.rect(10.0f32, 10.0f32, 120.0f32, 80.0f32))
         // Passive top hover bar does not capture mouse even when pointer is near top center.
         mc_top_hover_bar_sdk(dark, 320.0f32, "Furnace", "Vanilla", marrow.item_view_empty(), -1.0f32, "")
@@ -342,7 +342,7 @@ test "sdk_vanilla_border_only_capture_mouse_and_toggle_click_off" {
         st.pointer_x = 400.0f32
         st.pointer_y = 400.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         assert !mc_checkbox_sdk(dark, "chk.off", "Eject", true, 10.0f32, 10.0f32)
         assert !mc_toggle_sdk(dark, "tog.off", "Active", true, marrow.rect(10.0f32, 30.0f32, 100.0f32, 18.0f32))
         assert mc_checkbox_sdk(dark, "chk.on", "Enable", false, 10.0f32, 54.0f32)
@@ -403,11 +403,11 @@ test "sdk_vanilla_machine_and_container_widgets" {
         st.pointer_x = 34.0f32
         st.pointer_y = 18.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         assert container_slot_grid(light, "empty_", 0.0f32, 0.0f32, 0u32, 2u32, keys, counts) == -1i32
         let hit: i32 = container_slot_grid(light, "grid_", 10.3f32, 10.2f32, 3u32, 2u32, keys, counts)
         assert hit == 1i32
-        let .Some(hov) = marrow.UiV2.hovered_ingredient() else { assert false; return }
+        let .Some(hov) = marrow.Ui.hovered_ingredient() else { assert false; return }
         assert hov.key == 0x5555_6666_7777_8888u64 && hov.count_i64 == 5_000_000_000i64
     }
     std.sync.Shared.with_mutex<marrow.SimState, ()>(s, |mut st: marrow.SimState| {
@@ -424,7 +424,7 @@ test "sdk_vanilla_machine_and_container_widgets" {
 
     // 2. furnace_progress_arrow (22x16) surface count scales strictly with progress 0 -> 0.5 -> 1.0, clamps NaN.
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         furnace_progress_arrow(dark, "fa.0", 0.0f32 / 0.0f32, 20.4f32, 30.6f32)
     }
     let arrow0: u64 = std.sync.Shared.with_mutex<marrow.SimState, u64>(s, |mut st: marrow.SimState| -> u64 {
@@ -434,7 +434,7 @@ test "sdk_vanilla_machine_and_container_widgets" {
         st.surfaces.len()
     })
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         furnace_progress_arrow(dark, "fa.half", 0.5f32, 20.0f32, 30.0f32)
     }
     let arrow_half: u64 = std.sync.Shared.with_mutex<marrow.SimState, u64>(s, |mut st: marrow.SimState| -> u64 {
@@ -442,7 +442,7 @@ test "sdk_vanilla_machine_and_container_widgets" {
         st.surfaces.len()
     })
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         furnace_progress_arrow(hc, "fa.full", 2.0f32, 20.0f32, 30.0f32)
     }
     let arrow_full: u64 = std.sync.Shared.with_mutex<marrow.SimState, u64>(s, |mut st: marrow.SimState| -> u64 {
@@ -461,7 +461,7 @@ test "sdk_vanilla_machine_and_container_widgets" {
 
     // 3. burn_flame_gauge (14x14) bottom-up fill and HC border-only rim.
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         burn_flame_gauge(dark, "bf.0", 0.0f32, 10.0f32, 10.0f32)
         burn_flame_gauge(hc, "bf.half", 0.5f32, 30.0f32, 10.0f32)
         burn_flame_gauge(light, "bf.full", 1.5f32, 50.0f32, 10.0f32)
@@ -480,7 +480,7 @@ test "sdk_vanilla_machine_and_container_widgets" {
 
     // 4. vertical_energy_bar (14x52) dithered FE fill + hover tooltip + mouse capture.
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         vertical_energy_bar(dark, "fe.empty", 0i64, 100000i64, "Buffer", 10.0f32, 10.0f32)
     }
     let fe_empty_surfs: u64 = std.sync.Shared.with_mutex<marrow.SimState, u64>(s, |mut st: marrow.SimState| -> u64 {
@@ -494,7 +494,7 @@ test "sdk_vanilla_machine_and_container_widgets" {
         st.pointer_x = 16.0f32
         st.pointer_y = 30.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         vertical_energy_bar(dark, "fe.half", 50000i64, 100000i64, "Capacitor", 10.0f32, 10.0f32)
     }
     std.sync.Shared.with_mutex<marrow.SimState, ()>(s, |mut st: marrow.SimState| {
@@ -520,7 +520,7 @@ test "sdk_vanilla_machine_and_container_widgets" {
         st.pointer_x = 108.0f32
         st.pointer_y = 30.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         fluid_tank_gauge(dark, "ft.zero", "Lava", 1000i64, 4000i64, 0xFF6600FFu32, marrow.rect(0.0f32, 0.0f32, 0.0f32, 40.0f32))
         fluid_tank_gauge(dark, "ft.water", "Water", 2000i64, 8000i64, 0u32, marrow.rect(100.0f32, 10.0f32, 18.0f32, 52.0f32))
     }
@@ -535,7 +535,7 @@ test "sdk_vanilla_machine_and_container_widgets" {
         assert st.surfaces[0u64].2.rgba0 == dark.tokens.gauge_water
     })
 
-    // 6. chunky_scrollbar: retained UiV2.scroll_offset, wheel scroll, drag_axis sync, flat/empty reset, capture.
+    // 6. chunky_scrollbar: retained Ui.scroll_offset, wheel scroll, drag_axis sync, flat/empty reset, capture.
     let area: marrow.Rect = marrow.rect(10.0f32, 10.0f32, 100.0f32, 80.0f32)
     let track: marrow.Rect = marrow.rect(112.0f32, 10.0f32, 12.0f32, 80.0f32)
     marrow.sim_advance_frame(s)
@@ -544,7 +544,7 @@ test "sdk_vanilla_machine_and_container_widgets" {
         st.pointer_y = 40.0f32
         st.scroll = -2.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let y1: f32 = chunky_scrollbar(dark, "cs.list", track, area, 240.0f32, 80.0f32, 20.0f32)
         assert y1 == 40.0f32
     }
@@ -563,13 +563,13 @@ test "sdk_vanilla_machine_and_container_widgets" {
         st.pointer_x = 300.0f32
         st.pointer_y = 300.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let y2: f32 = chunky_scrollbar(dark, "cs.list", track, area, 240.0f32, 80.0f32, 20.0f32)
         assert y2 == 40.0f32
     }
     marrow.sim_advance_frame(s)
     marrow.sim_set_slider(s, "cs.list.thumb", 120.0f32)
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let y3: f32 = chunky_scrollbar(light, "cs.list", track, area, 240.0f32, 80.0f32, 20.0f32)
         assert y3 == 120.0f32
     }
@@ -581,10 +581,10 @@ test "sdk_vanilla_machine_and_container_widgets" {
 
     // Shrinking content <= view resets retained scroll_offset to 0.0, and empty track resets too.
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let y_flat: f32 = chunky_scrollbar(hc, "cs.list", track, area, 60.0f32, 80.0f32, 20.0f32)
         assert y_flat == 0.0f32
-        marrow.UiV2.set_scroll_offset("cs.list", 50.0f32)
+        marrow.Ui.set_scroll_offset("cs.list", 50.0f32)
         let y_empty: f32 = chunky_scrollbar(hc, "cs.list", marrow.rect(0.0f32, 0.0f32, 0.0f32, 80.0f32), area, 240.0f32, 80.0f32, 20.0f32)
         assert y_empty == 0.0f32
     }
@@ -626,7 +626,7 @@ test "sdk_vanilla_native_count_durability_tooltip_overlays_arrow_and_ghost_drag"
     defer marrow.sim_close(move s)
 
     let light: VanillaTheme = VanillaTheme.light()
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         mc_durability_bar_ratio_sdk(marrow.rect(10.3f32, 20.7f32, 18.0f32, 18.0f32), 50i32, 100i32)
         mc_durability_bar_ratio_sdk(marrow.rect(10.0f32, 20.0f32, 18.0f32, 18.0f32), 100i32, 100i32)
     }
@@ -647,7 +647,7 @@ test "sdk_vanilla_native_count_durability_tooltip_overlays_arrow_and_ghost_drag"
         st.pointer_x = 315.0f32
         st.pointer_y = 50.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let lore: [str; 1] = ["Unbreaking III"]
         let cols: [u32; 1] = [0xAAAAAAFFu32]
         draw_mc_tooltip_sdk("tip.mc", "Netherite Sword", lore, cols, "Minecraft")
@@ -697,7 +697,7 @@ test "sdk_vanilla_native_count_durability_tooltip_overlays_arrow_and_ghost_drag"
         st.pointer_x = 110.0f32
         st.pointer_y = 25.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         mc_slot_overlay_sdk(marrow.rect(10.0f32, 10.0f32, 18.0f32, 18.0f32), SLOT_HIGHLIGHT_MISSING)
         mc_slot_overlay_sdk(marrow.rect(30.0f32, 10.0f32, 18.0f32, 18.0f32), SLOT_HIGHLIGHT_SEARCH_DIM)
         assert mc_progress_arrow_clickable_sdk("arr.click", 0.5f32, 100.3f32, 20.6f32)
@@ -733,7 +733,7 @@ test "sdk_vanilla_native_count_durability_tooltip_overlays_arrow_and_ghost_drag"
             amount: 1i64
         }
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let _ = mc_slot_sdk(light, "g.hov", marrow.item_view_empty(), marrow.SLOT_FLAG_GHOST, marrow.rect(10.0f32, 10.0f32, 18.0f32, 18.0f32))
         let _ = mc_slot_sdk(light, "g.other", marrow.item_view_empty(), marrow.SLOT_FLAG_GHOST, marrow.rect(40.0f32, 10.0f32, 18.0f32, 18.0f32))
         let _ = mc_slot_sdk(light, "g.normal", marrow.item_view_empty(), 0u8, marrow.rect(70.0f32, 10.0f32, 18.0f32, 18.0f32))
@@ -759,7 +759,7 @@ test "sdk_vanilla_non_finite_rects_and_rich_tooltip_codes" {
     defer marrow.sim_close(move s)
     let th: VanillaTheme = VanillaTheme.dark()
 
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let bad_inf: marrow.Rect = marrow.rect(0.0f32, 0.0f32, std.f32.INFINITY, 20.0f32)
         let bad_nan: marrow.Rect = marrow.rect(std.f32.NAN, std.f32.INFINITY, std.f32.NAN, -std.f32.INFINITY)
         container_panel_sdk(th, "bad.inf", "Skip", bad_inf)
@@ -783,7 +783,7 @@ test "sdk_vanilla_non_finite_rects_and_rich_tooltip_codes" {
     })
     let lore: [str; 1] = ["\u{00A7}7Press \u{00A7}eShift"]
     let cols: [u32; 1] = [text.COLOR_GRAY]
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         draw_mc_tooltip_sdk("tip.rich", "\u{00A7}b\u{00A7}lConduit", lore, cols, "Ender IO")
     }
     std.sync.Shared.with_mutex<marrow.SimState, ()>(s, |mut st: marrow.SimState| {
@@ -809,76 +809,76 @@ priv layer VtestFracUi(
     vh: f32,
     lh: f32,
     tip_zero: bool,
-): marrow.UiV2 {
+): marrow.Ui {
     fn viewport() -> (f32, f32) { (vw, vh) }
-    fn tokens() -> theme.ThemeTokens { provide { marrow.SimHostV2(s) } { marrow.UiV2.tokens() } }
+    fn tokens() -> theme.ThemeTokens { provide { marrow.SimHost(s) } { marrow.Ui.tokens() } }
     fn measure_text(content: str, font_page: u8, scale: f32, flags: u8) -> f32 {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.measure_text(content, font_page, scale, flags) }
+        provide { marrow.SimHost(s) } { marrow.Ui.measure_text(content, font_page, scale, flags) }
     }
     fn line_height(_font_page: u8, _scale: f32) -> f32 { lh }
     fn surface(r: marrow.Rect, style: marrow.SurfaceStyle) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.surface(r, style) }
+        provide { marrow.SimHost(s) } { marrow.Ui.surface(r, style) }
     }
     fn glyph_run(id: str, content: str, x: f32, y: f32, font_page: u8, scale: f32, rgba: u32, flags: u8) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.glyph_run(id, content, x, y, font_page, scale, rgba, flags) }
+        provide { marrow.SimHost(s) } { marrow.Ui.glyph_run(id, content, x, y, font_page, scale, rgba, flags) }
     }
     fn item(id: str, stack: marrow.ItemView, r: marrow.Rect) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.item(id, stack, r) }
+        provide { marrow.SimHost(s) } { marrow.Ui.item(id, stack, r) }
     }
     fn r#region(id: str, r: marrow.Rect, exclude_hud: bool) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.r#region(id, r, exclude_hud) }
+        provide { marrow.SimHost(s) } { marrow.Ui.r#region(id, r, exclude_hud) }
     }
     fn sprite(sprite_key: u64, src: marrow.Rect, dst: marrow.Rect, tint: u32) -> bool {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.sprite(sprite_key, src, dst, tint) }
+        provide { marrow.SimHost(s) } { marrow.Ui.sprite(sprite_key, src, dst, tint) }
     }
     fn nine_slice(sprite_id: u32, r: marrow.Rect, scale: f32, tile_center: bool, tint: u32) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.nine_slice(sprite_id, r, scale, tile_center, tint) }
+        provide { marrow.SimHost(s) } { marrow.Ui.nine_slice(sprite_id, r, scale, tile_center, tint) }
     }
     fn tiled_sprite(sprite_id: u32, r: marrow.Rect, fill_px: f32, vertical: bool, scroll_y: f32, tint: u32) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.tiled_sprite(sprite_id, r, fill_px, vertical, scroll_y, tint) }
+        provide { marrow.SimHost(s) } { marrow.Ui.tiled_sprite(sprite_id, r, fill_px, vertical, scroll_y, tint) }
     }
     fn text_edit(id: str, val: str, placeholder: str, max_bytes: u32, r: marrow.Rect, opts: u8) -> marrow.InputResult {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.text_edit(id, val, placeholder, max_bytes, r, opts) }
+        provide { marrow.SimHost(s) } { marrow.Ui.text_edit(id, val, placeholder, max_bytes, r, opts) }
     }
     fn sense(id: str, role: marrow.UiRole, label: str, r: marrow.Rect) -> marrow.Interaction {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.sense(id, role, label, r) }
+        provide { marrow.SimHost(s) } { marrow.Ui.sense(id, role, label, r) }
     }
     fn sense_ex(id: str, role: marrow.UiRole, label: str, value: f32, checked: bool, enabled: bool, r: marrow.Rect) -> marrow.Interaction {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.sense_ex(id, role, label, value, checked, enabled, r) }
+        provide { marrow.SimHost(s) } { marrow.Ui.sense_ex(id, role, label, value, checked, enabled, r) }
     }
-    fn hit_test(r: marrow.Rect) -> bool { provide { marrow.SimHostV2(s) } { marrow.UiV2.hit_test(r) } }
+    fn hit_test(r: marrow.Rect) -> bool { provide { marrow.SimHost(s) } { marrow.Ui.hit_test(r) } }
     fn slot(id: str, stack: marrow.ItemView, r: marrow.Rect) -> marrow.SlotAction {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.slot(id, stack, r) }
+        provide { marrow.SimHost(s) } { marrow.Ui.slot(id, stack, r) }
     }
     fn slot_ex(id: str, stack: marrow.ItemView, r: marrow.Rect, flags: u8) -> marrow.SlotAction {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.slot_ex(id, stack, r, flags) }
+        provide { marrow.SimHost(s) } { marrow.Ui.slot_ex(id, stack, r, flags) }
     }
     fn hovered_ingredient() -> Option<marrow.ItemView> {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.hovered_ingredient() }
+        provide { marrow.SimHost(s) } { marrow.Ui.hovered_ingredient() }
     }
     fn exclusions(mut out: [marrow.Rect]) -> u32 {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.exclusions(mut out) }
+        provide { marrow.SimHost(s) } { marrow.Ui.exclusions(mut out) }
     }
-    fn drag_payload() -> marrow.DragPayload { provide { marrow.SimHostV2(s) } { marrow.UiV2.drag_payload() } }
-    fn set_drag_payload(p: marrow.DragPayload) { provide { marrow.SimHostV2(s) } { marrow.UiV2.set_drag_payload(p) } }
-    fn drag_slots(mut out: [u32]) -> u32 { provide { marrow.SimHostV2(s) } { marrow.UiV2.drag_slots(mut out) } }
+    fn drag_payload() -> marrow.DragPayload { provide { marrow.SimHost(s) } { marrow.Ui.drag_payload() } }
+    fn set_drag_payload(p: marrow.DragPayload) { provide { marrow.SimHost(s) } { marrow.Ui.set_drag_payload(p) } }
+    fn drag_slots(mut out: [u32]) -> u32 { provide { marrow.SimHost(s) } { marrow.Ui.drag_slots(mut out) } }
     fn drag_axis(id: str, label: str, val: f32, lo: f32, hi: f32, step: f32, vertical: bool, r: marrow.Rect) -> (f32, marrow.Interaction) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.drag_axis(id, label, val, lo, hi, step, vertical, r) }
+        provide { marrow.SimHost(s) } { marrow.Ui.drag_axis(id, label, val, lo, hi, step, vertical, r) }
     }
-    fn push_clip(r: marrow.Rect) { provide { marrow.SimHostV2(s) } { marrow.UiV2.push_clip(r) } }
-    fn pop_clip() { provide { marrow.SimHostV2(s) } { marrow.UiV2.pop_clip() } }
-    fn push_layer(layer: marrow.UiLayer) { provide { marrow.SimHostV2(s) } { marrow.UiV2.push_layer(layer) } }
-    fn pop_layer() { provide { marrow.SimHostV2(s) } { marrow.UiV2.pop_layer() } }
+    fn push_clip(r: marrow.Rect) { provide { marrow.SimHost(s) } { marrow.Ui.push_clip(r) } }
+    fn pop_clip() { provide { marrow.SimHost(s) } { marrow.Ui.pop_clip() } }
+    fn push_layer(layer: marrow.UiLayer) { provide { marrow.SimHost(s) } { marrow.Ui.push_layer(layer) } }
+    fn pop_layer() { provide { marrow.SimHost(s) } { marrow.Ui.pop_layer() } }
     fn begin_tooltip(id: str, w: f32, h: f32) -> marrow.Rect {
-        let r: marrow.Rect = provide { marrow.SimHostV2(s) } { marrow.UiV2.begin_tooltip(id, w, h) }
+        let r: marrow.Rect = provide { marrow.SimHost(s) } { marrow.Ui.begin_tooltip(id, w, h) }
         if tip_zero { marrow.rect(0.0f32, 0.0f32, 0.0f32, 0.0f32) } else { r }
     }
-    fn tooltip(id: str, msg: str) { provide { marrow.SimHostV2(s) } { marrow.UiV2.tooltip(id, msg) } }
+    fn tooltip(id: str, msg: str) { provide { marrow.SimHost(s) } { marrow.Ui.tooltip(id, msg) } }
     fn scroll_offset(id: str, area: marrow.Rect, content_h: f32, view_h: f32, step_px: f32) -> f32 {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.scroll_offset(id, area, content_h, view_h, step_px) }
+        provide { marrow.SimHost(s) } { marrow.Ui.scroll_offset(id, area, content_h, view_h, step_px) }
     }
-    fn set_scroll_offset(id: str, y: f32) { provide { marrow.SimHostV2(s) } { marrow.UiV2.set_scroll_offset(id, y) } }
-    fn capture_mouse() { provide { marrow.SimHostV2(s) } { marrow.UiV2.capture_mouse() } }
+    fn set_scroll_offset(id: str, y: f32) { provide { marrow.SimHost(s) } { marrow.Ui.set_scroll_offset(id, y) } }
+    fn capture_mouse() { provide { marrow.SimHost(s) } { marrow.Ui.capture_mouse() } }
 }
 
 priv fn vtest_assert_sharp_nine_slices(st: marrow.SimState, max_x: f32, max_y: f32) {
@@ -994,7 +994,7 @@ test "sdk_vanilla_fractional_viewport_line_height_pitch_and_tick_guards" {
     // 6. Tiny fractional slot-grid pitch falls back to SLOT_SIZE, huge gauge ticks stay finite, and slider sanitizes NaN.
     marrow.sim_advance_frame(s)
     let empty_items: [marrow.ItemView; 0] = []
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let (si, sa): (i32, marrow.SlotAction) = mc_slot_grid_sdk(dark, "tiny_p_", 4.0f32, 4.0f32, 1u32, 1u32, 0.25f32, empty_items, 0u8)
         assert si == -1i32 && sa == marrow.SlotAction.None
         let sv: f32 = mc_slider_sdk(dark, "sl.nan", "Vol", std.f32.NAN, 10.0f32, 0.0f32, 1.0f32, marrow.rect(0.0f32, 30.0f32, 80.0f32, 12.0f32))
@@ -1007,7 +1007,7 @@ test "sdk_vanilla_fractional_viewport_line_height_pitch_and_tick_guards" {
     })
 
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         mc_progress_bar_sdk(dark, "pb.huge", 0.5f32, dark.tokens.accent, true, marrow.rect(0.0f32, 0.0f32, 12.0f32, 3.0e38f32))
         mc_gauge_sdk(dark, "g.huge", "Energy", "50%", 0.5f32, dark.tokens.gauge_energy, GaugeKind.Graduated, marrow.rect(20.0f32, 0.0f32, 16.0f32, 3.0e38f32))
     }
@@ -1065,15 +1065,15 @@ priv layer VtestClipUi(
     vh: f32,
     lh: f32,
     tip_zero: bool,
-): marrow.UiV2 {
+): marrow.Ui {
     fn viewport() -> (f32, f32) { (vw, vh) }
-    fn tokens() -> theme.ThemeTokens { provide { marrow.SimHostV2(s) } { marrow.UiV2.tokens() } }
+    fn tokens() -> theme.ThemeTokens { provide { marrow.SimHost(s) } { marrow.Ui.tokens() } }
     fn measure_text(content: str, font_page: u8, scale: f32, flags: u8) -> f32 {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.measure_text(content, font_page, scale, flags) }
+        provide { marrow.SimHost(s) } { marrow.Ui.measure_text(content, font_page, scale, flags) }
     }
     fn line_height(_font_page: u8, _scale: f32) -> f32 { lh }
     fn surface(r: marrow.Rect, style: marrow.SurfaceStyle) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.surface(r, style) }
+        provide { marrow.SimHost(s) } { marrow.Ui.surface(r, style) }
     }
     fn glyph_run(id: str, content: str, x: f32, y: f32, font_page: u8, scale: f32, rgba: u32, flags: u8) {
         std.sync.Shared.with_mutex<VtestClipTrace, ()>(tr, |mut t: VtestClipTrace| {
@@ -1081,50 +1081,50 @@ priv layer VtestClipUi(
             t.glyph_clip_depths.push(t.clip_depth)
             t.glyph_layer_depths.push(t.layer_depth)
         })
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.glyph_run(id, content, x, y, font_page, scale, rgba, flags) }
+        provide { marrow.SimHost(s) } { marrow.Ui.glyph_run(id, content, x, y, font_page, scale, rgba, flags) }
     }
     fn item(id: str, stack: marrow.ItemView, r: marrow.Rect) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.item(id, stack, r) }
+        provide { marrow.SimHost(s) } { marrow.Ui.item(id, stack, r) }
     }
     fn r#region(id: str, r: marrow.Rect, exclude_hud: bool) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.r#region(id, r, exclude_hud) }
+        provide { marrow.SimHost(s) } { marrow.Ui.r#region(id, r, exclude_hud) }
     }
     fn sprite(sprite_key: u64, src: marrow.Rect, dst: marrow.Rect, tint: u32) -> bool {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.sprite(sprite_key, src, dst, tint) }
+        provide { marrow.SimHost(s) } { marrow.Ui.sprite(sprite_key, src, dst, tint) }
     }
     fn nine_slice(sprite_id: u32, r: marrow.Rect, scale: f32, tile_center: bool, tint: u32) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.nine_slice(sprite_id, r, scale, tile_center, tint) }
+        provide { marrow.SimHost(s) } { marrow.Ui.nine_slice(sprite_id, r, scale, tile_center, tint) }
     }
     fn tiled_sprite(sprite_id: u32, r: marrow.Rect, fill_px: f32, vertical: bool, scroll_y: f32, tint: u32) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.tiled_sprite(sprite_id, r, fill_px, vertical, scroll_y, tint) }
+        provide { marrow.SimHost(s) } { marrow.Ui.tiled_sprite(sprite_id, r, fill_px, vertical, scroll_y, tint) }
     }
     fn text_edit(id: str, val: str, placeholder: str, max_bytes: u32, r: marrow.Rect, opts: u8) -> marrow.InputResult {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.text_edit(id, val, placeholder, max_bytes, r, opts) }
+        provide { marrow.SimHost(s) } { marrow.Ui.text_edit(id, val, placeholder, max_bytes, r, opts) }
     }
     fn sense(id: str, role: marrow.UiRole, label: str, r: marrow.Rect) -> marrow.Interaction {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.sense(id, role, label, r) }
+        provide { marrow.SimHost(s) } { marrow.Ui.sense(id, role, label, r) }
     }
     fn sense_ex(id: str, role: marrow.UiRole, label: str, value: f32, checked: bool, enabled: bool, r: marrow.Rect) -> marrow.Interaction {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.sense_ex(id, role, label, value, checked, enabled, r) }
+        provide { marrow.SimHost(s) } { marrow.Ui.sense_ex(id, role, label, value, checked, enabled, r) }
     }
-    fn hit_test(r: marrow.Rect) -> bool { provide { marrow.SimHostV2(s) } { marrow.UiV2.hit_test(r) } }
+    fn hit_test(r: marrow.Rect) -> bool { provide { marrow.SimHost(s) } { marrow.Ui.hit_test(r) } }
     fn slot(id: str, stack: marrow.ItemView, r: marrow.Rect) -> marrow.SlotAction {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.slot(id, stack, r) }
+        provide { marrow.SimHost(s) } { marrow.Ui.slot(id, stack, r) }
     }
     fn slot_ex(id: str, stack: marrow.ItemView, r: marrow.Rect, flags: u8) -> marrow.SlotAction {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.slot_ex(id, stack, r, flags) }
+        provide { marrow.SimHost(s) } { marrow.Ui.slot_ex(id, stack, r, flags) }
     }
     fn hovered_ingredient() -> Option<marrow.ItemView> {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.hovered_ingredient() }
+        provide { marrow.SimHost(s) } { marrow.Ui.hovered_ingredient() }
     }
     fn exclusions(mut out: [marrow.Rect]) -> u32 {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.exclusions(mut out) }
+        provide { marrow.SimHost(s) } { marrow.Ui.exclusions(mut out) }
     }
-    fn drag_payload() -> marrow.DragPayload { provide { marrow.SimHostV2(s) } { marrow.UiV2.drag_payload() } }
-    fn set_drag_payload(p: marrow.DragPayload) { provide { marrow.SimHostV2(s) } { marrow.UiV2.set_drag_payload(p) } }
-    fn drag_slots(mut out: [u32]) -> u32 { provide { marrow.SimHostV2(s) } { marrow.UiV2.drag_slots(mut out) } }
+    fn drag_payload() -> marrow.DragPayload { provide { marrow.SimHost(s) } { marrow.Ui.drag_payload() } }
+    fn set_drag_payload(p: marrow.DragPayload) { provide { marrow.SimHost(s) } { marrow.Ui.set_drag_payload(p) } }
+    fn drag_slots(mut out: [u32]) -> u32 { provide { marrow.SimHost(s) } { marrow.Ui.drag_slots(mut out) } }
     fn drag_axis(id: str, label: str, val: f32, lo: f32, hi: f32, step: f32, vertical: bool, r: marrow.Rect) -> (f32, marrow.Interaction) {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.drag_axis(id, label, val, lo, hi, step, vertical, r) }
+        provide { marrow.SimHost(s) } { marrow.Ui.drag_axis(id, label, val, lo, hi, step, vertical, r) }
     }
     fn push_clip(r: marrow.Rect) {
         std.sync.Shared.with_mutex<VtestClipTrace, ()>(tr, |mut t: VtestClipTrace| {
@@ -1132,7 +1132,7 @@ priv layer VtestClipUi(
             t.clips.push(r)
             t.clip_depth += 1u32
         })
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.push_clip(r) }
+        provide { marrow.SimHost(s) } { marrow.Ui.push_clip(r) }
     }
     fn pop_clip() {
         std.sync.Shared.with_mutex<VtestClipTrace, ()>(tr, |mut t: VtestClipTrace| {
@@ -1140,13 +1140,13 @@ priv layer VtestClipUi(
             assert t.clip_depth > 0u32
             t.clip_depth -= 1u32
         })
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.pop_clip() }
+        provide { marrow.SimHost(s) } { marrow.Ui.pop_clip() }
     }
     fn push_layer(layer: marrow.UiLayer) {
         std.sync.Shared.with_mutex<VtestClipTrace, ()>(tr, |mut t: VtestClipTrace| {
             t.layer_depth += 1u32
         })
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.push_layer(layer) }
+        provide { marrow.SimHost(s) } { marrow.Ui.push_layer(layer) }
     }
     fn pop_layer() {
         std.sync.Shared.with_mutex<VtestClipTrace, ()>(tr, |mut t: VtestClipTrace| {
@@ -1154,10 +1154,10 @@ priv layer VtestClipUi(
             assert t.layer_depth > 0u32
             t.layer_depth -= 1u32
         })
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.pop_layer() }
+        provide { marrow.SimHost(s) } { marrow.Ui.pop_layer() }
     }
     fn begin_tooltip(id: str, w: f32, h: f32) -> marrow.Rect {
-        let raw: marrow.Rect = provide { marrow.SimHostV2(s) } { marrow.UiV2.begin_tooltip(id, w, h) }
+        let raw: marrow.Rect = provide { marrow.SimHost(s) } { marrow.Ui.begin_tooltip(id, w, h) }
         let out: marrow.Rect = if tip_zero { marrow.rect(0.0f32, 0.0f32, 0.0f32, 0.0f32) } else { raw }
         std.sync.Shared.with_mutex<VtestClipTrace, ()>(tr, |mut t: VtestClipTrace| {
             t.ops.push(VTEST_OP_BEGIN_TIP)
@@ -1166,12 +1166,12 @@ priv layer VtestClipUi(
         })
         out
     }
-    fn tooltip(id: str, msg: str) { provide { marrow.SimHostV2(s) } { marrow.UiV2.tooltip(id, msg) } }
+    fn tooltip(id: str, msg: str) { provide { marrow.SimHost(s) } { marrow.Ui.tooltip(id, msg) } }
     fn scroll_offset(id: str, area: marrow.Rect, content_h: f32, view_h: f32, step_px: f32) -> f32 {
-        provide { marrow.SimHostV2(s) } { marrow.UiV2.scroll_offset(id, area, content_h, view_h, step_px) }
+        provide { marrow.SimHost(s) } { marrow.Ui.scroll_offset(id, area, content_h, view_h, step_px) }
     }
-    fn set_scroll_offset(id: str, y: f32) { provide { marrow.SimHostV2(s) } { marrow.UiV2.set_scroll_offset(id, y) } }
-    fn capture_mouse() { provide { marrow.SimHostV2(s) } { marrow.UiV2.capture_mouse() } }
+    fn set_scroll_offset(id: str, y: f32) { provide { marrow.SimHost(s) } { marrow.Ui.set_scroll_offset(id, y) } }
+    fn capture_mouse() { provide { marrow.SimHost(s) } { marrow.Ui.capture_mouse() } }
 }
 
 priv fn vtest_assert_tooltip_clipped_before_pop(tr: std.sync.Shared<std.sync.Mutex<VtestClipTrace>>, expected: marrow.Rect) {
@@ -1335,7 +1335,7 @@ test "sdk_vanilla_button_text_contrast_across_themes_and_states" {
     let opts: [str; 2] = ["ON", "OFF"]
 
     // Light enabled idle: flat dark #404040 ink without drop shadow.
-    provide { marrow.SimHostV2(s) } { let _: bool = mc_button_sdk(light, "b.li", "ON", true, r) }
+    provide { marrow.SimHost(s) } { let _: bool = mc_button_sdk(light, "b.li", "ON", true, r) }
     assert vtest_btn_glyph_eq(s, 0x404040FFu32, false)
 
     // Light enabled hover: flat darker #1E1E1E ink without drop shadow.
@@ -1344,43 +1344,43 @@ test "sdk_vanilla_button_text_contrast_across_themes_and_states" {
         st.pointer_x = 20.0f32
         st.pointer_y = 20.0f32
     })
-    provide { marrow.SimHostV2(s) } { let _: bool = mc_button_sdk(light, "b.lh", "ON", true, r) }
+    provide { marrow.SimHost(s) } { let _: bool = mc_button_sdk(light, "b.lh", "ON", true, r) }
     assert vtest_btn_glyph_eq(s, 0x1E1E1EFFu32, false)
 
     // Light cycle button shares sdk_draw_button_visual and matches flat dark hover ink.
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } { let _: u32 = mc_cycle_button_sdk(light, "c.lh", "", opts, 0u32, r) }
+    provide { marrow.SimHost(s) } { let _: u32 = mc_cycle_button_sdk(light, "c.lh", "", opts, 0u32, r) }
     assert vtest_btn_glyph_eq(s, 0x1E1E1EFFu32, false)
 
     // Disabled (even under hover and in light theme): shadowed #A0A0A0 on dark disabled sprite.
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } { let _: bool = mc_button_sdk(light, "b.ld", "ON", false, r) }
+    provide { marrow.SimHost(s) } { let _: bool = mc_button_sdk(light, "b.ld", "ON", false, r) }
     assert vtest_btn_glyph_eq(s, 0xA0A0A0FFu32, true)
 
     // Dark enabled hover & idle: shadowed #FFFFA0 / #FFFFFF.
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } { let _: bool = mc_button_sdk(dark, "b.dh", "ON", true, r) }
+    provide { marrow.SimHost(s) } { let _: bool = mc_button_sdk(dark, "b.dh", "ON", true, r) }
     assert vtest_btn_glyph_eq(s, 0xFFFFA0FFu32, true)
     marrow.sim_advance_frame(s)
     std.sync.Shared.with_mutex<marrow.SimState, ()>(s, |mut st: marrow.SimState| {
         st.pointer_x = 0.0f32
         st.pointer_y = 0.0f32
     })
-    provide { marrow.SimHostV2(s) } { let _: bool = mc_button_sdk(dark, "b.di", "ON", true, r) }
+    provide { marrow.SimHost(s) } { let _: bool = mc_button_sdk(dark, "b.di", "ON", true, r) }
     assert vtest_btn_glyph_eq(s, 0xFFFFFFFFu32, true)
 
     // High-contrast enabled idle & hover & disabled: shadowed theme/disabled colors.
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } { let _: bool = mc_button_sdk(hc, "b.hi", "ON", true, r) }
+    provide { marrow.SimHost(s) } { let _: bool = mc_button_sdk(hc, "b.hi", "ON", true, r) }
     assert vtest_btn_glyph_eq(s, hc.tokens.text_primary, true)
     marrow.sim_advance_frame(s)
     std.sync.Shared.with_mutex<marrow.SimState, ()>(s, |mut st: marrow.SimState| {
         st.pointer_x = 20.0f32
         st.pointer_y = 20.0f32
     })
-    provide { marrow.SimHostV2(s) } { let _: bool = mc_button_sdk(hc, "b.hh", "ON", true, r) }
+    provide { marrow.SimHost(s) } { let _: bool = mc_button_sdk(hc, "b.hh", "ON", true, r) }
     assert vtest_btn_glyph_eq(s, hc.tokens.border_focus, true)
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } { let _: bool = mc_button_sdk(hc, "b.hd", "ON", false, r) }
+    provide { marrow.SimHost(s) } { let _: bool = mc_button_sdk(hc, "b.hd", "ON", false, r) }
     assert vtest_btn_glyph_eq(s, 0xA0A0A0FFu32, true)
 }

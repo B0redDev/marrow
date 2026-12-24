@@ -1,6 +1,6 @@
 namespace kit_studio
 
-// Pure `marrow.SimHostV2` tests for `sdk_widgets.blood` (zero `ui.UiContext`,
+// Pure `marrow.SimHost` tests for `sdk_widgets.blood` (zero `ui.UiContext`,
 // zero `ui.*` imports, `caps: []`). Covers every `*_sdk` widget across dark and
 // high-contrast themes plus exclusion avoidance, scrolling, clipping, and layers.
 
@@ -48,7 +48,7 @@ test "sdk_studio_panel_drawer_hud_plate_and_exclusions" {
     let dark: StudioTheme = StudioTheme.dark()
     let hc: StudioTheme = StudioTheme.high_contrast()
 
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let inner: layout.Rect = studio_panel_sdk(dark, "pan.main", "Inspector", layout.rect(12.3f32, 12.7f32, 200.0f32, 180.0f32), 8.0f32)
         assert inner.w == 184.0f32 && inner.h == 180.0f32 - (DRAWER_HEADER_H + 6.0f32 + 8.0f32)
 
@@ -97,7 +97,7 @@ test "sdk_studio_search_well_badge_sparkline_and_controls" {
     let samples: [f32; 6] = [1.0f32, 4.0f32, 2.5f32, 8.0f32, 0.0f32 / 0.0f32, 3.0f32]
     let tabs: [str; 3] = ["Mods", "Perf", "Logs"]
 
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let res: marrow.InputResult = search_field_ex_sdk(dark, "srch.main", "", "Filter...", layout.rect(10.0f32, 10.0f32, 140.0f32, 20.0f32))
         assert res.value == "laser" && res.changed && res.submitted && res.focused
         assert search_field_sdk(dark, "srch.empty", "keep", "Hint", layout.rect_zero()) == "keep"
@@ -167,7 +167,7 @@ test "sdk_studio_mod_list_view_and_palette_modal" {
         st.input_values.insert("pal.search", "probe")
     })
 
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let (act, next_scroll): (ModListAction, f32) = mod_list_view_sdk(dark, "ml", mods, "", 0.0f32, list_r)
         assert next_scroll == 17.0f32
         // Reload takes precedence over toggle on the later visible row.
@@ -195,7 +195,7 @@ test "sdk_studio_mod_list_view_and_palette_modal" {
     // Second frame: verify Select action on filtered single row.
     marrow.sim_advance_frame(s)
     marrow.sim_click(s, "ml.broken.row")
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let (act2, sc2): (ModListAction, f32) = mod_list_view_sdk(dark, "ml", mods, "BROK", 99.0f32, list_r)
         assert act2 == ModListAction.Select { slot: 4u32 } && sc2 == 0.0f32
     }
@@ -228,7 +228,7 @@ test "sdk_studio_border_only_capture_mouse_and_toggle_click_off" {
     let hc: StudioTheme = StudioTheme.high_contrast()
 
     // 1. studio_panel_sdk in HC emits one SURF_FLAG_BORDER_ONLY perimeter surface instead of 4 quads.
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let _ = studio_panel_sdk(hc, "pan.hc", "", layout.rect(10.0f32, 10.0f32, 100.0f32, 18.0f32), 6.0f32)
     }
     std.sync.Shared.with_mutex<marrow.SimState, ()>(s, |mut st: marrow.SimState| {
@@ -254,7 +254,7 @@ test "sdk_studio_border_only_capture_mouse_and_toggle_click_off" {
         st.pointer_x = 40.0f32
         st.pointer_y = 40.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let _ = studio_panel_sdk(dark, "pan.cap", "Inspector", layout.rect(10.0f32, 10.0f32, 160.0f32, 120.0f32), 8.0f32)
     }
     assert std.sync.Shared.with_mutex<marrow.SimState, bool>(s, |mut st: marrow.SimState| -> bool { st.mouse_captured })
@@ -265,7 +265,7 @@ test "sdk_studio_border_only_capture_mouse_and_toggle_click_off" {
         st.pointer_y = 20.0f32
     })
     let cmds: [str; 1] = ["Reload"]
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let _ = palette_modal_sdk(dark, "pal.cap", 320.0f32, 200.0f32, "", cmds, 0u32)
     }
     assert std.sync.Shared.with_mutex<marrow.SimState, bool>(s, |mut st: marrow.SimState| -> bool { st.mouse_captured })
@@ -274,7 +274,7 @@ test "sdk_studio_border_only_capture_mouse_and_toggle_click_off" {
     marrow.sim_advance_frame(s)
     marrow.sim_click(s, "s.chk.off")
     marrow.sim_click(s, "s.chk.on")
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         assert !checkbox_sdk(dark, "s.chk.off", true, 10.0f32, 10.0f32)
         assert checkbox_sdk(dark, "s.chk.on", false, 30.0f32, 10.0f32)
     }
@@ -328,7 +328,7 @@ test "sdk_studio_mod_list_wheel_scroll_capture_and_builtin_badge" {
         st.pointer_y = 0.0f32
         st.scroll = -2.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let (_, sc0): (ModListAction, f32) = mod_list_view_sdk(dark, "mlw", mods, "", 0.0f32, list_r)
         assert sc0 == 0.0f32
     }
@@ -348,7 +348,7 @@ test "sdk_studio_mod_list_wheel_scroll_capture_and_builtin_badge" {
         st.pointer_y = 25.0f32
         st.scroll = -2.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let (_, sc1): (ModListAction, f32) = mod_list_view_sdk(dark, "mlw", mods, "", 0.0f32, list_r)
         assert sc1 == 34.0f32
     }
@@ -367,7 +367,7 @@ test "sdk_studio_mod_list_wheel_scroll_capture_and_builtin_badge" {
         st.pointer_x = 60.0f32
         st.pointer_y = 25.0f32
     })
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let (_, sc2): (ModListAction, f32) = mod_list_view_sdk(dark, "mlw", mods, "", 0.0f32, list_r)
         assert sc2 == 34.0f32
     }
@@ -375,7 +375,7 @@ test "sdk_studio_mod_list_wheel_scroll_capture_and_builtin_badge" {
 
     // Filtering by "built-in" isolates the built-in row and clamps scroll to 0.
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         let (_, sc_f): (ModListAction, f32) = mod_list_view_sdk(dark, "mlw", mods, "built-in", 0.0f32, list_r)
         assert sc_f == 0.0f32
     }
@@ -384,10 +384,10 @@ test "sdk_studio_mod_list_wheel_scroll_capture_and_builtin_badge" {
         assert !stest_has_node(st, "mlw.laserio.row", marrow.UiRole.Button)
     })
 
-    // Empty area resets stale retained scroll offset via UiV2.set_scroll_offset.
+    // Empty area resets stale retained scroll offset via Ui.set_scroll_offset.
     marrow.sim_advance_frame(s)
-    provide { marrow.SimHostV2(s) } {
-        marrow.UiV2.set_scroll_offset("mlw", 50.0f32)
+    provide { marrow.SimHost(s) } {
+        marrow.Ui.set_scroll_offset("mlw", 50.0f32)
         let (act_e, sc_e): (ModListAction, f32) = mod_list_view_sdk(dark, "mlw", mods, "", 0.0f32, layout.rect_zero())
         assert act_e == ModListAction.None && sc_e == 0.0f32
     }
@@ -401,7 +401,7 @@ test "sdk_studio_non_finite_rects_and_huge_sparkline_width" {
     defer marrow.sim_close(move s)
     let th: StudioTheme = StudioTheme.dark()
 
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         sdk_fill_sharp(std.f32.NAN, 0.0f32, 10.0f32, 10.0f32, 0xFFFFFFFFu32)
         sdk_fill_sharp(0.0f32, 0.0f32, std.f32.INFINITY, 10.0f32, 0xFFFFFFFFu32)
         sdk_frame_1px(layout.rect(0.0f32, 0.0f32, std.f32.INFINITY, 10.0f32), 0xFFFFFFFFu32)
@@ -410,7 +410,7 @@ test "sdk_studio_non_finite_rects_and_huge_sparkline_width" {
 
     // Huge finite width (> u64.MAX) must clamp to MAX_SPARK_BARS before converting to u64.
     let samples: [f32; 4] = [1.0f32, 4.0f32, 2.0f32, 8.0f32]
-    provide { marrow.SimHostV2(s) } {
+    provide { marrow.SimHost(s) } {
         sparkline_sdk(th, "spark.huge", samples, 0.0f32, layout.rect(0.0f32, 0.0f32, 1.0e30f32, 24.0f32), th.tokens.accent)
     }
     std.sync.Shared.with_mutex<marrow.SimState, ()>(s, |mut st: marrow.SimState| {

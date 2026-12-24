@@ -160,12 +160,12 @@ pub fn gen_new_lib(mod_ns: str, use_ui: bool, use_gpu: bool, use_world: bool) ->
 
     b.push_str("/// Runs once per client tick.\n")
     b.push_str("pub fn on_client_tick() -> bool needs { marrow.Core")
-    if use_gpu { b.push_str(", marrow.GpuV2") }
+    if use_gpu { b.push_str(", marrow.Gpu") }
     if use_world { b.push_str(", marrow.WorldRead") }
     b.push_str(" } {\n")
     b.push_str("    let tick: u64 = marrow.Core.tick()\n")
     if use_gpu {
-        b.push_str("    marrow.GpuV2.set_fov(if tick == 0u64 { 1.0f32 } else { 0.85f32 })\n")
+        b.push_str("    marrow.Gpu.set_fov(if tick == 0u64 { 1.0f32 } else { 0.85f32 })\n")
     }
     if use_world {
         b.push_str("    let _blk: u32 = marrow.WorldRead.get_block(0i32, 0i32, 64i32, 0i32)\n")
@@ -181,10 +181,10 @@ pub fn gen_new_lib(mod_ns: str, use_ui: bool, use_gpu: bool, use_world: bool) ->
 
     if use_ui {
         b.push_str("\n/// Draws a sharp Minecraft-style HUD plate and label.\n")
-        b.push_str("pub fn on_hud_2d() needs { marrow.Core, marrow.UiV2 } {\n")
+        b.push_str("pub fn on_hud_2d() needs { marrow.Core, marrow.Ui } {\n")
         b.push_str("    let _tick: u64 = marrow.Core.tick()\n")
         b.push_str("    let panel: marrow.Rect = marrow.rect(16.0f32, 16.0f32, 160.0f32, 32.0f32)\n")
-        b.push_str("    marrow.UiV2.surface(panel, marrow.SurfaceStyle {\n")
+        b.push_str("    marrow.Ui.surface(panel, marrow.SurfaceStyle {\n")
         b.push_str("        mode: marrow.SURF_SOLID_RECT\n")
         b.push_str("        rgba0: 0x100A12D8u32\n")
         b.push_str("        rgba1: 0x100A12D8u32\n")
@@ -194,7 +194,7 @@ pub fn gen_new_lib(mod_ns: str, use_ui: bool, use_gpu: bool, use_world: bool) ->
         b.push_str("        aux: (0u8, 0u8, 0u8, 0u8)\n")
         b.push_str("        flags: marrow.SURF_FLAG_BORDER\n")
         b.push_str("    })\n")
-        b.push_str("    marrow.UiV2.glyph_run(\"")
+        b.push_str("    marrow.Ui.glyph_run(\"")
         b.push_str(mod_ns)
         b.push_str(".lbl\", \"ready\", 24.0f32, 26.0f32, 0u8, 1.0f32, 0xFAFAFAFFu32, marrow.GLYPH_FLAG_SHADOW)\n")
         b.push_str("}\n")
@@ -202,7 +202,7 @@ pub fn gen_new_lib(mod_ns: str, use_ui: bool, use_gpu: bool, use_world: bool) ->
     bytes_to_str_lossy(b)
 }
 
-/// Generates `tests.blood` exercising `SimHostV2` and `@budget(max_heap_allocs: 0)`.
+/// Generates `tests.blood` exercising `SimHost` and `@budget(max_heap_allocs: 0)`.
 pub fn gen_new_tests(mod_ns: str, use_ui: bool, use_gpu: bool, use_world: bool) -> str {
     let b: std.bytes.Bytes = std.bytes.Bytes.new()
     b.push_str("namespace ")
@@ -210,7 +210,7 @@ pub fn gen_new_tests(mod_ns: str, use_ui: bool, use_gpu: bool, use_world: bool) 
     b.push_str("\n\n")
     b.push_str("@budget(max_heap_allocs: 0)\n")
     b.push_str("priv fn idle_tick_zero_alloc() -> bool needs { marrow.Core")
-    if use_gpu { b.push_str(", marrow.GpuV2") }
+    if use_gpu { b.push_str(", marrow.Gpu") }
     if use_world { b.push_str(", marrow.WorldRead") }
     b.push_str(" } {\n")
     b.push_str("    on_client_tick()\n")
@@ -219,7 +219,7 @@ pub fn gen_new_tests(mod_ns: str, use_ui: bool, use_gpu: bool, use_world: bool) 
     b.push_str(mod_ns)
     b.push_str("_smoke\" {\n")
     b.push_str("    let s: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()\n")
-    b.push_str("    provide { marrow.SimHostV2(s) } {\n")
+    b.push_str("    provide { marrow.SimHost(s) } {\n")
     if use_world {
         b.push_str("        on_init()\n")
         b.push_str("        assert marrow.WorldRead.get_block(0i32, 0i32, 64i32, 0i32) == 1u32\n")
@@ -229,7 +229,7 @@ pub fn gen_new_tests(mod_ns: str, use_ui: bool, use_gpu: bool, use_world: bool) 
     b.push_str("    std.sync.Shared.with_mutex<marrow.SimState, ()>(s, |mut st: marrow.SimState| {\n")
     b.push_str("        st.frame = 1u64\n")
     b.push_str("    })\n")
-    b.push_str("    provide { marrow.SimHostV2(s) } {\n")
+    b.push_str("    provide { marrow.SimHost(s) } {\n")
     b.push_str("        assert on_client_tick()\n")
     if use_ui {
         b.push_str("        on_hud_2d()\n")
@@ -1830,13 +1830,13 @@ pub fn skill_markdown() -> str {
     b.push_str("3. **`marrow.Assets`** *(`.Assets`)*: `read_asset`, `localize`, `asset_exists`.\n")
     b.push_str("4. **`marrow.Net`** *(`.Net`)*: `send_server`, `send_player`, `send_tracking`, `recv`.\n")
     b.push_str("5. **`marrow.Admin`** *(`.Host`)*: `exec_cmd`, `set_weather`, `set_time`, `broadcast`.\n")
-    b.push_str("6. **`marrow.UiV2`** *(`.Hud`)*: `viewport`, `surface`, `glyph_run`, `nine_slice`, `item`, `slot`, `sense`, `text_edit`, `tooltip`, `push_clip`, `pop_clip`.\n")
-    b.push_str("7. **`marrow.GpuV2`** *(`.Render`)*: `set_fov`, `set_camera`, `mesh_register`, `mesh_draw_instanced`, `line_draw`, `beam_draw`, `particles_draw`.\n")
+    b.push_str("6. **`marrow.Ui`** *(`.Hud`)*: `viewport`, `surface`, `glyph_run`, `nine_slice`, `item`, `slot`, `sense`, `text_edit`, `tooltip`, `push_clip`, `pop_clip`.\n")
+    b.push_str("7. **`marrow.Gpu`** *(`.Render`)*: `set_fov`, `set_camera`, `mesh_register`, `mesh_draw_instanced`, `line_draw`, `beam_draw`, `particles_draw`.\n")
     b.push_str("8. **`marrow.WorldRead`** *(`.WorldRead`)*: `get_block`, `is_loaded`, `raycast`, `light_at`, `biome_at`, `redstone_get`, `player_pos`, `player_dim`, `entity_query_box`.\n")
     b.push_str("9. **`marrow.WorldWrite`** *(`.WorldWrite`)*: `set_block`, `fill_box`, `spawn_entity`, `apply_damage`, `play_sound`, `drop_item`, `storage_transfer`, `mark_section_dirty`.\n")
     b.push_str("10. **`marrow.Save`** *(`.WorldWrite`)*: `save_blob`, `load_blob`, `mark_dirty`, `cfg_get`, `cfg_set`.\n")
-    b.push_str("11. **`marrow.DataV2`** *(`.WorldRead`, `.Assets`, `.Gen`, or `.Machine`)*: `tag_has`, `recipe_count`, `find_def_id`, `canonical_hash`, `read_clot_section`.\n")
-    b.push_str("Test layer **`marrow.SimHostV2(s)`**: deterministic `< 10 ms` in-memory layer providing all 11 services (zero JVM, zero GL).\n")
+    b.push_str("11. **`marrow.Data`** *(`.WorldRead`, `.Assets`, `.Gen`, or `.Machine`)*: `tag_has`, `recipe_count`, `find_def_id`, `canonical_hash`, `read_clot_section`.\n")
+    b.push_str("Test layer **`marrow.SimHost(s)`**: deterministic `< 10 ms` in-memory layer providing all 11 services (zero JVM, zero GL).\n")
     b.push_str("Helpers: `sim_new`, `sim_close`, `sim_tap_key`, `sim_set_key`, `sim_click`, `sim_set_slider`, `sim_push_packet`, `sim_advance_frame`.\n")
     b.push_str("\n")
     b.push_str("## 2. Minimal Mod\n")
@@ -1874,9 +1874,9 @@ pub fn skill_markdown() -> str {
     b.push_str("\n")
     b.push_str("test \"ping_on_f6\" {\n")
     b.push_str("    let s: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()\n")
-    b.push_str("    provide { marrow.SimHostV2(s) } { assert !on_client_tick() }\n")
+    b.push_str("    provide { marrow.SimHost(s) } { assert !on_client_tick() }\n")
     b.push_str("    marrow.sim_tap_key(s, marrow.KEY_F6)\n")
-    b.push_str("    provide { marrow.SimHostV2(s) } { assert on_client_tick() }\n")
+    b.push_str("    provide { marrow.SimHost(s) } { assert on_client_tick() }\n")
     b.push_str("    marrow.sim_close(move s)\n")
     b.push_str("}\n")
     b.push_str("```\n")
@@ -1900,7 +1900,7 @@ pub fn skill_markdown() -> str {
     b.push_str("```sh\n")
     b.push_str("marrow new ping [--ui|--gpu|--world]    # scaffold package.blood, marrow.blood, lib.blood, tests.blood\n")
     b.push_str("marrow check [workspace-root]           # verify strict Tier(dep) < Tier(pkg) DAG and mod hook caps\n")
-    b.push_str("marrow test ping                        # check hook caps + < 10 ms SimHostV2 unit test (isolated --db)\n")
+    b.push_str("marrow test ping                        # check hook caps + < 10 ms SimHost unit test (isolated --db)\n")
     b.push_str("marrow build ping [--dev|--release]     # compile the mod library alone\n")
     b.push_str("marrow dev ping --game-dir <mc>         # watch *.blood, rebuild, reload the mod in the live game\n")
     b.push_str("marrow fuse ./mods -o pack.clot         # Kahn topo + BLAKE3-256 .clot + lockfile + dispatch codegen\n")
@@ -2015,11 +2015,11 @@ test "cli_new_unloaded_and_world_scaffold" {
     assert lib_w.contains("marrow.Core")
     assert lib_w.contains("marrow.WorldRead")
     assert lib_w.contains("marrow.WorldWrite")
-    assert lib_w.contains("marrow.UiV2")
-    assert lib_w.contains("marrow.GpuV2")
+    assert lib_w.contains("marrow.Ui")
+    assert lib_w.contains("marrow.Gpu")
     assert !lib_w.contains("marrow.Sim")
     let tst_w: str = gen_new_tests("world_mod", true, true, true)
-    assert tst_w.contains("marrow.SimHostV2(s)")
+    assert tst_w.contains("marrow.SimHost(s)")
     assert tst_w.contains("marrow.WorldRead")
     assert !tst_w.contains("marrow.Sim.")
 }
@@ -2034,13 +2034,13 @@ test "cli_skill_markdown_no_em_dash_and_sdk_v2" {
     }
     assert sk.contains("marrow.Core")
     assert sk.contains("marrow.Input")
-    assert sk.contains("marrow.UiV2")
-    assert sk.contains("marrow.GpuV2")
+    assert sk.contains("marrow.Ui")
+    assert sk.contains("marrow.Gpu")
     assert sk.contains("marrow.WorldRead")
     assert sk.contains("marrow.WorldWrite")
     assert sk.contains("marrow.Save")
-    assert sk.contains("marrow.DataV2")
-    assert sk.contains("SimHostV2")
+    assert sk.contains("marrow.Data")
+    assert sk.contains("SimHost")
     assert sk.contains("caps: [.Input]")
     assert sk.contains("unloaded:")
     assert sk.contains("ALSOFT_DRIVERS=null")

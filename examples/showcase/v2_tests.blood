@@ -17,13 +17,13 @@ priv fn v2t_whole(v: f32) -> bool {
 test "showcase_v2_live_telemetry_zero_alloc_and_honest_static" {
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { on_shutdown() }
+        provide { marrow.SimHost(sim) } { on_shutdown() }
         marrow.sim_close(move sim)
     }
 
     // Unmeasured state renders `--` across timing and frame labels.
     let st_unmeas: ShowcaseState = ShowcaseState.new()
-    provide { marrow.SimHostV2(sim) } { render_hud_v2(mut st_unmeas) }
+    provide { marrow.SimHost(sim) } { render_hud_v2(mut st_unmeas) }
     let unmeas_ok: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
         let saw_ms: bool = false
         let saw_frame: bool = false
@@ -45,7 +45,7 @@ test "showcase_v2_live_telemetry_zero_alloc_and_honest_static" {
         s.dt = 0.0f32
         s.mods.push(marrow.ModInfo { slot: 0u32, caps_mask: 1u64, hooks_mask: 4u64, traps: 0u32, enabled: true, last_us: 0u32 })
     })
-    provide { marrow.SimHostV2(sim) } { on_hud_2d() }
+    provide { marrow.SimHost(sim) } { on_hud_2d() }
     let zero_us_ok: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
         let i: u64 = 0u64
         while i < s.tree.len() {
@@ -67,14 +67,14 @@ test "showcase_v2_live_telemetry_zero_alloc_and_honest_static" {
         s.mods.push(marrow.ModInfo { slot: 1u32, caps_mask: 0x0001_0000u64, hooks_mask: 0u64, traps: 2u32, enabled: false, last_us: 1070u32 })
     })
     let st_live: ShowcaseState = ShowcaseState.new()
-    let sum: ShowcaseTelemetrySummary = provide { marrow.SimHostV2(sim) } {
+    let sum: ShowcaseTelemetrySummary = provide { marrow.SimHost(sim) } {
         let _s0: ShowcaseTelemetrySummary = v2t_budget_sample()
         v2t_budget_sync(mut st_live)
     }
     assert sum.mod_count == 2u32 && sum.total_us == 1420u64 && sum.traps == 2u32 && sum.host_caps == 1u32
     assert st_live.telemetry_live && st_live.frame_sample_count == 1u32
 
-    provide { marrow.SimHostV2(sim) } { on_hud_2d() }
+    provide { marrow.SimHost(sim) } { on_hud_2d() }
     let live_ok: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
         let i: u64 = 0u64
         while i < s.surfaces.len() {
@@ -103,7 +103,7 @@ test "showcase_v2_live_telemetry_zero_alloc_and_honest_static" {
     while tab < TAB_COUNT {
         marrow.sim_advance_frame(sim)
         st_live.tab = tab
-        provide { marrow.SimHostV2(sim) } { render_hud_v2(mut st_live) }
+        provide { marrow.SimHost(sim) } { render_hud_v2(mut st_live) }
         let sharp_ok: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
             let si: u64 = 0u64
             while si < s.surfaces.len() {
@@ -145,7 +145,7 @@ priv fn v2t_zero_ctx() -> marrow.VtableCallCtx {
 test "showcase_v2_sparkline_persistence_and_lifecycle" {
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { on_shutdown() }
+        provide { marrow.SimHost(sim) } { on_shutdown() }
         marrow.sim_close(move sim)
     }
 
@@ -155,7 +155,7 @@ test "showcase_v2_sparkline_persistence_and_lifecycle" {
         s.dt = 0.016f32
     })
 
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         on_shutdown()
         assert marrow.Core.state_handle_get() == 0u64
         assert !showcase_v2_snapshot().present
@@ -230,7 +230,7 @@ test "showcase_v2_sparkline_persistence_and_lifecycle" {
 }
 
 @budget(max_heap_allocs: 0)
-priv fn v2t_budget_hud_hidden(mut st: ShowcaseState) needs { marrow.Core, marrow.UiV2 } {
+priv fn v2t_budget_hud_hidden(mut st: ShowcaseState) needs { marrow.Core, marrow.Ui } {
     on_hud_2d()
     render_hud_v2(mut st)
 }
@@ -238,7 +238,7 @@ priv fn v2t_budget_hud_hidden(mut st: ShowcaseState) needs { marrow.Core, marrow
 test "showcase_v2_hud_hidden_zero_alloc_and_non_finite_dt" {
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { on_shutdown() }
+        provide { marrow.SimHost(sim) } { on_shutdown() }
         marrow.sim_close(move sim)
     }
     let st: ShowcaseState = ShowcaseState.new()
@@ -251,13 +251,13 @@ test "showcase_v2_hud_hidden_zero_alloc_and_non_finite_dt" {
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
             let _ = s.config.insert(HUD_HIDDEN_CFG_KEY.clone(), v.clone())
         })
-        provide { marrow.SimHostV2(sim) } { v2t_budget_hud_hidden(mut st) }
+        provide { marrow.SimHost(sim) } { v2t_budget_hud_hidden(mut st) }
         let empty: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
             s.surfaces.len() == 0u64 && s.glyphs.len() == 0u64 && s.tree.len() == 0u64
         })
         assert empty
     }
-    let uninit_snap: ShowcaseLiveSnapshot = provide { marrow.SimHostV2(sim) } { showcase_v2_snapshot() }
+    let uninit_snap: ShowcaseLiveSnapshot = provide { marrow.SimHost(sim) } { showcase_v2_snapshot() }
     assert !uninit_snap.present
 
     // Non-finite and overflowing frame dt produce finite 0.0 ms and `--` label.
@@ -267,7 +267,7 @@ test "showcase_v2_hud_hidden_zero_alloc_and_non_finite_dt" {
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
             s.dt = bad_dt
         })
-        let sum: ShowcaseTelemetrySummary = provide { marrow.SimHostV2(sim) } { sample_core_telemetry_v2() }
+        let sum: ShowcaseTelemetrySummary = provide { marrow.SimHost(sim) } { sample_core_telemetry_v2() }
         assert sum.frame_ms == 0.0f32 && std.f32.is_finite(sum.frame_ms)
     }
 
@@ -279,7 +279,7 @@ test "showcase_v2_hud_hidden_zero_alloc_and_non_finite_dt" {
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
             let _ = s.config.insert(HUD_HIDDEN_CFG_KEY.clone(), fv.clone())
         })
-        provide { marrow.SimHostV2(sim) } { on_hud_2d() }
+        provide { marrow.SimHost(sim) } { on_hud_2d() }
         let restored: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
             s.surfaces.len() >= 2u64
         })
@@ -287,7 +287,7 @@ test "showcase_v2_hud_hidden_zero_alloc_and_non_finite_dt" {
     }
 
     // Hiding again while the resident box is anchored stays zero-alloc, preserves state, and emits nothing.
-    let frames_before: u64 = provide { marrow.SimHostV2(sim) } { showcase_v2_snapshot().hud_frames }
+    let frames_before: u64 = provide { marrow.SimHost(sim) } { showcase_v2_snapshot().hud_frames }
     assert frames_before == 6u64
     for i in 0u64..8u64 {
         let v: str = truthy[i]
@@ -295,12 +295,12 @@ test "showcase_v2_hud_hidden_zero_alloc_and_non_finite_dt" {
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
             let _ = s.config.insert(HUD_HIDDEN_CFG_KEY.clone(), v.clone())
         })
-        provide { marrow.SimHostV2(sim) } { v2t_budget_hud_hidden(mut st) }
+        provide { marrow.SimHost(sim) } { v2t_budget_hud_hidden(mut st) }
         let empty: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
             s.surfaces.len() == 0u64 && s.glyphs.len() == 0u64 && s.tree.len() == 0u64
         })
         assert empty
     }
-    let after_snap: ShowcaseLiveSnapshot = provide { marrow.SimHostV2(sim) } { showcase_v2_snapshot() }
+    let after_snap: ShowcaseLiveSnapshot = provide { marrow.SimHost(sim) } { showcase_v2_snapshot() }
     assert after_snap.present && after_snap.hud_frames == frames_before
 }

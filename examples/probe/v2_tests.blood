@@ -38,35 +38,35 @@ test "probe_v2_tick_zero_alloc_and_origin_labels" {
 
     let st: ProbeState = ProbeState.new()
     let inp: ProbeV2Input = ProbeV2Input.new()
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         let _: u64 = v2t_budget_client_tick()
         v2t_budget_tick_v2(mut st, mut inp)
     }
     assert !st.open
 
     marrow.sim_set_key(sim, marrow.KEY_F8, true)
-    provide { marrow.SimHostV2(sim) } { v2t_budget_tick_v2(mut st, mut inp) }
+    provide { marrow.SimHost(sim) } { v2t_budget_tick_v2(mut st, mut inp) }
     assert st.open
     marrow.sim_set_key(sim, marrow.KEY_F8, false)
     marrow.sim_set_key(sim, marrow.KEY_ESCAPE, true)
-    provide { marrow.SimHostV2(sim) } { v2t_budget_tick_v2(mut st, mut inp) }
+    provide { marrow.SimHost(sim) } { v2t_budget_tick_v2(mut st, mut inp) }
     assert !st.open
 }
 
 test "probe_v2_hud_lists_builtin_vs_external_and_sharp_geometry" {
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { on_shutdown() }
+        provide { marrow.SimHost(sim) } { on_shutdown() }
         marrow.sim_close(move sim)
     }
 
     // Closed by default before F8 is tapped.
-    provide { marrow.SimHostV2(sim) } { on_hud_2d() }
+    provide { marrow.SimHost(sim) } { on_hud_2d() }
     assert std.sync.Shared.with_mutex<marrow.SimState, u64>(sim, |mut s: marrow.SimState| -> u64 { s.surfaces.len() }) == 0u64
 
     // Empty mod list reports honest `No mods loaded`.
     marrow.sim_set_key(sim, marrow.KEY_F8, true)
-    provide { marrow.SimHostV2(sim) } { on_hud_2d() }
+    provide { marrow.SimHost(sim) } { on_hud_2d() }
     let empty_ok: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
         let i: u64 = 0u64
         while i < s.tree.len() {
@@ -94,7 +94,7 @@ test "probe_v2_hud_lists_builtin_vs_external_and_sharp_geometry" {
         s.mods.push(marrow.ModInfo { slot: 9u32, caps_mask: 1u64, hooks_mask: 0u64, traps: 0u32, enabled: true, last_us: 4u32, is_builtin: true })
     })
     marrow.sim_set_key(sim, marrow.KEY_F8, true)
-    provide { marrow.SimHostV2(sim) } { on_hud_2d() }
+    provide { marrow.SimHost(sim) } { on_hud_2d() }
     let list_ok: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
         let si: u64 = 0u64
         while si < s.surfaces.len() {
@@ -152,11 +152,11 @@ priv fn v2t_zero_ctx() -> marrow.VtableCallCtx {
 test "probe_v2_resident_toggle_persistence_and_lifecycle" {
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { on_shutdown() }
+        provide { marrow.SimHost(sim) } { on_shutdown() }
         marrow.sim_close(move sim)
     }
 
-    provide { marrow.SimHostV2(sim) } {
+    provide { marrow.SimHost(sim) } {
         // Idle tick allocates zero bytes and leaves state_handle at 0.
         let _: u64 = v2t_budget_client_tick()
         on_hud_2d()
@@ -253,7 +253,7 @@ test "probe_v2_resident_toggle_persistence_and_lifecycle" {
 }
 
 @budget(max_heap_allocs: 0)
-priv fn v2t_budget_hud_hidden(st: ProbeState) needs { marrow.Core, marrow.UiV2, marrow.Input } {
+priv fn v2t_budget_hud_hidden(st: ProbeState) needs { marrow.Core, marrow.Ui, marrow.Input } {
     on_hud_2d()
     render_hud_v2(st)
 }
@@ -261,7 +261,7 @@ priv fn v2t_budget_hud_hidden(st: ProbeState) needs { marrow.Core, marrow.UiV2, 
 test "probe_v2_hud_hidden_zero_alloc_and_restore" {
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { on_shutdown() }
+        provide { marrow.SimHost(sim) } { on_shutdown() }
         marrow.sim_close(move sim)
     }
     let st: ProbeState = ProbeState.new()
@@ -275,7 +275,7 @@ test "probe_v2_hud_hidden_zero_alloc_and_restore" {
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
             let _ = s.config.insert(HUD_HIDDEN_CFG_KEY.clone(), v.clone())
         })
-        provide { marrow.SimHostV2(sim) } { v2t_budget_hud_hidden(st) }
+        provide { marrow.SimHost(sim) } { v2t_budget_hud_hidden(st) }
         let empty: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
             s.surfaces.len() == 0u64 && s.glyphs.len() == 0u64 && s.tree.len() == 0u64
         })
@@ -286,7 +286,7 @@ test "probe_v2_hud_hidden_zero_alloc_and_restore" {
     std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
         let _ = s.config.insert(HUD_HIDDEN_CFG_KEY.clone(), "false")
     })
-    provide { marrow.SimHostV2(sim) } { render_hud_v2(st) }
+    provide { marrow.SimHost(sim) } { render_hud_v2(st) }
     assert std.sync.Shared.with_mutex<marrow.SimState, u64>(sim, |mut s: marrow.SimState| -> u64 { s.surfaces.len() }) >= 2u64
 }
 
@@ -309,12 +309,12 @@ priv fn v2t_find_glyph(
 test "probe_v2_caps_label_truncates_before_timing_and_drawer_edge" {
     let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
     defer {
-        provide { marrow.SimHostV2(sim) } { on_shutdown() }
+        provide { marrow.SimHost(sim) } { on_shutdown() }
         marrow.sim_close(move sim)
     }
 
-    // Direct boundary checks for v2_truncate_text under SimHostV2 6px metrics.
-    provide { marrow.SimHostV2(sim) } {
+    // Direct boundary checks for v2_truncate_text under SimHost 6px metrics.
+    provide { marrow.SimHost(sim) } {
         assert v2_truncate_text("Render", 0.0f32) == ""
         assert v2_truncate_text("Render", -4.0f32) == ""
         assert v2_truncate_text("Render", std.f32.NAN) == ""
@@ -342,7 +342,7 @@ test "probe_v2_caps_label_truncates_before_timing_and_drawer_edge" {
     })
 
     marrow.sim_set_key(sim, marrow.KEY_F8, true)
-    provide { marrow.SimHostV2(sim) } { on_hud_2d() }
+    provide { marrow.SimHost(sim) } { on_hud_2d() }
 
     let well_right: f32 = std.sync.Shared.with_mutex<marrow.SimState, f32>(sim, |mut s: marrow.SimState| -> f32 {
         // Surface 0 is panel, surface 1 is recessed list well.
@@ -363,8 +363,8 @@ test "probe_v2_caps_label_truncates_before_timing_and_drawer_edge" {
     let full_ember: str = v2_caps_summary(ember_caps)
     assert c0.len() < full_ember.len()
     assert c0.ends_with("...")
-    let c0_w: f32 = provide { marrow.SimHostV2(sim) } {
-        marrow.UiV2.measure_text(c0, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW)
+    let c0_w: f32 = provide { marrow.SimHost(sim) } {
+        marrow.Ui.measure_text(c0, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW)
     }
     assert c0_x + c0_w <= u0_x - 6.0f32
     assert c0_x + c0_w <= well_right
@@ -384,8 +384,8 @@ test "probe_v2_caps_label_truncates_before_timing_and_drawer_edge" {
         return
     }
     assert c2_y == u2_y && c2.len() < v2_caps_summary(all_caps).len() && c2.ends_with("...")
-    let c2_w: f32 = provide { marrow.SimHostV2(sim) } {
-        marrow.UiV2.measure_text(c2, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW)
+    let c2_w: f32 = provide { marrow.SimHost(sim) } {
+        marrow.Ui.measure_text(c2, 0u8, 1.0f32, marrow.GLYPH_FLAG_SHADOW)
     }
     assert c2_x + c2_w <= u2_x - 6.0f32 && c2_x + c2_w <= well_right
 }

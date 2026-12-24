@@ -2,7 +2,7 @@ namespace marrow
 
 // Cross-library vtable call context, canonical `OP_*` opcode tables, little-endian
 // request/response marshaling codecs (reusing `prim` and `wire`), and the pure-Blood
-// `SimHostV2` layer providing all 11 capability-split SDK v2 services for unit tests.
+// `SimHost` layer providing all 11 capability-split SDK v2 services for unit tests.
 
 // ---------------------------------------------------------------------------
 // Vtable call context and capability-checked slot routing
@@ -186,108 +186,108 @@ pub const OP_ADMIN_SET_TIME: u32 = 0x0403u32
 /// Opcode for `Admin.broadcast`.
 pub const OP_ADMIN_BROADCAST: u32 = 0x0404u32
 
-// --- Service 5: UiV2 (abi_vtable.SVC_UI) ---
+// --- Service 5: Ui (abi_vtable.SVC_UI) ---
 
-/// Opcode for `UiV2.viewport`.
+/// Opcode for `Ui.viewport`.
 pub const OP_UI_VIEWPORT: u32 = 0x0501u32
-/// Opcode for `UiV2.tokens`.
+/// Opcode for `Ui.tokens`.
 pub const OP_UI_TOKENS: u32 = 0x0502u32
-/// Opcode for `UiV2.measure_text`.
+/// Opcode for `Ui.measure_text`.
 pub const OP_UI_MEASURE_TEXT: u32 = 0x0503u32
-/// Opcode for `UiV2.line_height`.
+/// Opcode for `Ui.line_height`.
 pub const OP_UI_LINE_HEIGHT: u32 = 0x0504u32
-/// Opcode for `UiV2.surface`.
+/// Opcode for `Ui.surface`.
 pub const OP_UI_SURFACE: u32 = 0x0505u32
-/// Opcode for `UiV2.glyph_run`.
+/// Opcode for `Ui.glyph_run`.
 pub const OP_UI_GLYPH_RUN: u32 = 0x0506u32
-/// Opcode for `UiV2.item`.
+/// Opcode for `Ui.item`.
 pub const OP_UI_ITEM: u32 = 0x0507u32
-/// Opcode for `UiV2.r#region`.
+/// Opcode for `Ui.r#region`.
 pub const OP_UI_REGION: u32 = 0x0508u32
-/// Opcode for `UiV2.sprite`.
+/// Opcode for `Ui.sprite`.
 pub const OP_UI_SPRITE: u32 = 0x0509u32
-/// Opcode for `UiV2.nine_slice`.
+/// Opcode for `Ui.nine_slice`.
 pub const OP_UI_NINE_SLICE: u32 = 0x050Au32
-/// Opcode for `UiV2.tiled_sprite`.
+/// Opcode for `Ui.tiled_sprite`.
 pub const OP_UI_TILED_SPRITE: u32 = 0x050Bu32
-/// Opcode for `UiV2.text_edit`.
+/// Opcode for `Ui.text_edit`.
 pub const OP_UI_TEXT_EDIT: u32 = 0x050Cu32
-/// Opcode for `UiV2.sense`.
+/// Opcode for `Ui.sense`.
 pub const OP_UI_SENSE: u32 = 0x050Du32
-/// Opcode for `UiV2.sense_ex`.
+/// Opcode for `Ui.sense_ex`.
 pub const OP_UI_SENSE_EX: u32 = 0x050Eu32
-/// Opcode for `UiV2.hit_test`.
+/// Opcode for `Ui.hit_test`.
 pub const OP_UI_HIT_TEST: u32 = 0x050Fu32
-/// Opcode for `UiV2.slot`.
+/// Opcode for `Ui.slot`.
 pub const OP_UI_SLOT: u32 = 0x0510u32
-/// Opcode for `UiV2.slot_ex`.
+/// Opcode for `Ui.slot_ex`.
 pub const OP_UI_SLOT_EX: u32 = 0x0511u32
-/// Opcode for `UiV2.hovered_ingredient`.
+/// Opcode for `Ui.hovered_ingredient`.
 pub const OP_UI_HOVERED_INGREDIENT: u32 = 0x0512u32
-/// Opcode for `UiV2.exclusions`.
+/// Opcode for `Ui.exclusions`.
 pub const OP_UI_EXCLUSIONS: u32 = 0x0513u32
-/// Opcode for `UiV2.drag_payload`.
+/// Opcode for `Ui.drag_payload`.
 pub const OP_UI_DRAG_PAYLOAD: u32 = 0x0514u32
-/// Opcode for `UiV2.set_drag_payload`.
+/// Opcode for `Ui.set_drag_payload`.
 pub const OP_UI_SET_DRAG_PAYLOAD: u32 = 0x0515u32
-/// Opcode for `UiV2.drag_slots`.
+/// Opcode for `Ui.drag_slots`.
 pub const OP_UI_DRAG_SLOTS: u32 = 0x0516u32
-/// Opcode for `UiV2.drag_axis`.
+/// Opcode for `Ui.drag_axis`.
 pub const OP_UI_DRAG_AXIS: u32 = 0x0517u32
-/// Opcode for `UiV2.push_clip`.
+/// Opcode for `Ui.push_clip`.
 pub const OP_UI_PUSH_CLIP: u32 = 0x0518u32
-/// Opcode for `UiV2.pop_clip`.
+/// Opcode for `Ui.pop_clip`.
 pub const OP_UI_POP_CLIP: u32 = 0x0519u32
-/// Opcode for `UiV2.push_layer`.
+/// Opcode for `Ui.push_layer`.
 pub const OP_UI_PUSH_LAYER: u32 = 0x051Au32
-/// Opcode for `UiV2.pop_layer`.
+/// Opcode for `Ui.pop_layer`.
 pub const OP_UI_POP_LAYER: u32 = 0x051Bu32
-/// Opcode for `UiV2.begin_tooltip`.
+/// Opcode for `Ui.begin_tooltip`.
 pub const OP_UI_BEGIN_TOOLTIP: u32 = 0x051Cu32
-/// Opcode for `UiV2.tooltip`.
+/// Opcode for `Ui.tooltip`.
 pub const OP_UI_TOOLTIP: u32 = 0x051Du32
-/// Opcode for `UiV2.scroll_offset`.
+/// Opcode for `Ui.scroll_offset`.
 pub const OP_UI_SCROLL_OFFSET: u32 = 0x051Eu32
-/// Opcode for `UiV2.set_scroll_offset`.
+/// Opcode for `Ui.set_scroll_offset`.
 pub const OP_UI_SET_SCROLL_OFFSET: u32 = 0x051Fu32
-/// Opcode for `UiV2.capture_mouse`.
+/// Opcode for `Ui.capture_mouse`.
 pub const OP_UI_CAPTURE_MOUSE: u32 = 0x0520u32
-/// Opcode for `UiV2.set_focus`.
+/// Opcode for `Ui.set_focus`.
 pub const OP_UI_SET_FOCUS: u32 = 0x0521u32
 
-// --- Service 6: GpuV2 (abi_vtable.SVC_GPU) ---
+// --- Service 6: Gpu (abi_vtable.SVC_GPU) ---
 
-/// Opcode for `GpuV2.mesh_register`.
+/// Opcode for `Gpu.mesh_register`.
 pub const OP_GPU_MESH_REGISTER: u32 = 0x0601u32
-/// Opcode for `GpuV2.mesh_draw_instanced`.
+/// Opcode for `Gpu.mesh_draw_instanced`.
 pub const OP_GPU_MESH_DRAW_INSTANCED: u32 = 0x0602u32
-/// Opcode for `GpuV2.bones_upload`.
+/// Opcode for `Gpu.bones_upload`.
 pub const OP_GPU_BONES_UPLOAD: u32 = 0x0603u32
-/// Opcode for `GpuV2.particles_draw`.
+/// Opcode for `Gpu.particles_draw`.
 pub const OP_GPU_PARTICLES_DRAW: u32 = 0x0604u32
-/// Opcode for `GpuV2.set_camera`.
+/// Opcode for `Gpu.set_camera`.
 pub const OP_GPU_SET_CAMERA: u32 = 0x0605u32
-/// Opcode for `GpuV2.set_fov`.
+/// Opcode for `Gpu.set_fov`.
 pub const OP_GPU_SET_FOV: u32 = 0x0606u32
-/// Opcode for `GpuV2.tex_destroy`.
+/// Opcode for `Gpu.tex_destroy`.
 pub const OP_GPU_TEX_DESTROY: u32 = 0x0607u32
-/// Opcode for `GpuV2.line_draw`.
+/// Opcode for `Gpu.line_draw`.
 pub const OP_GPU_LINE_DRAW: u32 = 0x0608u32
-/// Opcode for `GpuV2.beam_draw`.
+/// Opcode for `Gpu.beam_draw`.
 pub const OP_GPU_BEAM_DRAW: u32 = 0x0609u32
-/// Opcode for `GpuV2.mesh_upload_v32`.
+/// Opcode for `Gpu.mesh_upload_v32`.
 pub const OP_GPU_MESH_UPLOAD_V32: u32 = 0x060Au32
-/// Opcode for `GpuV2.mesh_unregister`.
+/// Opcode for `Gpu.mesh_unregister`.
 pub const OP_GPU_MESH_UNREGISTER: u32 = 0x060Bu32
-/// Opcode for `GpuV2.terrain_region_submit`.
+/// Opcode for `Gpu.terrain_region_submit`.
 pub const OP_GPU_TERRAIN_REGION_SUBMIT: u32 = 0x060Cu32
-/// Opcode for `GpuV2.terrain_host_pass`.
+/// Opcode for `Gpu.terrain_host_pass`.
 pub const OP_GPU_TERRAIN_HOST_PASS: u32 = 0x060Du32
-/// Opcode for `GpuV2.texture_delete`.
+/// Opcode for `Gpu.texture_delete`.
 pub const OP_GPU_TEX_DELETE: u32 = 0x060Eu32
-/// Opcode for `GpuV2.texture_upload_rgba8` (assigned `0x060F` because `0x060A` is `OP_GPU_MESH_UPLOAD_V32`).
+/// Opcode for `Gpu.texture_upload_rgba8` (assigned `0x060F` because `0x060A` is `OP_GPU_MESH_UPLOAD_V32`).
 pub const OP_GPU_TEX_UPLOAD_RGBA8: u32 = 0x060Fu32
-/// Opcode for `GpuV2.mesh_set_texture` (assigned `0x0610` because `0x060B` is `OP_GPU_MESH_UNREGISTER`).
+/// Opcode for `Gpu.mesh_set_texture` (assigned `0x0610` because `0x060B` is `OP_GPU_MESH_UNREGISTER`).
 pub const OP_GPU_MESH_BIND_TEX: u32 = 0x0610u32
 
 // --- Service 7: WorldRead (abi_vtable.SVC_WORLD_READ) ---
@@ -383,17 +383,17 @@ pub const OP_SAVE_CFG_GET: u32 = 0x0904u32
 /// Opcode for `Save.cfg_set`.
 pub const OP_SAVE_CFG_SET: u32 = 0x0905u32
 
-// --- Service 10: DataV2 (abi_vtable.SVC_DATA) ---
+// --- Service 10: Data (abi_vtable.SVC_DATA) ---
 
-/// Opcode for `DataV2.tag_has`.
+/// Opcode for `Data.tag_has`.
 pub const OP_DATA_TAG_HAS: u32 = 0x0A01u32
-/// Opcode for `DataV2.recipe_count`.
+/// Opcode for `Data.recipe_count`.
 pub const OP_DATA_RECIPE_COUNT: u32 = 0x0A02u32
-/// Opcode for `DataV2.find_def_id`.
+/// Opcode for `Data.find_def_id`.
 pub const OP_DATA_FIND_DEF_ID: u32 = 0x0A03u32
-/// Opcode for `DataV2.canonical_hash`.
+/// Opcode for `Data.canonical_hash`.
 pub const OP_DATA_CANONICAL_HASH: u32 = 0x0A04u32
-/// Opcode for `DataV2.read_clot_section`.
+/// Opcode for `Data.read_clot_section`.
 pub const OP_DATA_READ_CLOT_SECTION: u32 = 0x0A05u32
 
 /// Returns the service group ID encoded in the upper bits of `op` (`op >> 8`).
@@ -497,11 +497,11 @@ pub const WEATHER_REQ_WIRE_BYTES: u64 = 12u64
 pub const SET_TIME_REQ_WIRE_BYTES: u64 = 12u64
 /// Encoded byte length of a `find_def_id` request (`12` bytes).
 pub const DEF_LOOKUP_REQ_WIRE_BYTES: u64 = 12u64
-/// Encoded byte length of a `UiV2.sprite` request (`44` bytes).
+/// Encoded byte length of a `Ui.sprite` request (`44` bytes).
 pub const UI_SPRITE_REQ_WIRE_BYTES: u64 = 44u64
-/// Encoded byte length of a `UiV2.nine_slice` request (`32` bytes).
+/// Encoded byte length of a `Ui.nine_slice` request (`32` bytes).
 pub const UI_NINE_SLICE_REQ_WIRE_BYTES: u64 = 32u64
-/// Encoded byte length of a `UiV2.tiled_sprite` request (`36` bytes).
+/// Encoded byte length of a `Ui.tiled_sprite` request (`36` bytes).
 pub const UI_TILED_REQ_WIRE_BYTES: u64 = 36u64
 /// Encoded byte length of `PortEndpointKey` (`20` bytes; used by `port_query_neighbor` and `port_unregister`).
 pub const PORT_ENDPOINT_KEY_WIRE_BYTES: u64 = 20u64
@@ -519,9 +519,9 @@ pub const PLAYER_SELECTED_SLOT_REQ_WIRE_BYTES: u64 = 8u64
 pub const PLAYER_EFFECT_REQ_WIRE_BYTES: u64 = 24u64
 /// Encoded byte length of a `WorldWrite.port_sync_state` request (`40` bytes).
 pub const PORT_SYNC_STATE_REQ_WIRE_BYTES: u64 = 40u64
-/// Encoded byte length of a `DataV2.read_clot_section` request (`8` bytes).
+/// Encoded byte length of a `Data.read_clot_section` request (`8` bytes).
 pub const READ_CLOT_SECTION_REQ_WIRE_BYTES: u64 = 8u64
-/// Encoded header byte length of a `GpuV2.mesh_upload_v32` request (`20` bytes:
+/// Encoded header byte length of a `Gpu.mesh_upload_v32` request (`20` bytes:
 /// `asset_hash: u64`, `flags: u32`, `vert_bytes: u32`, `index_count: u32`).
 pub const MESH_UPLOAD_V32_HDR_WIRE_BYTES: u64 = 20u64
 
@@ -536,15 +536,15 @@ pub fn mesh_upload_v32_dims_ok(asset_hash: u64, vert_bytes: u64, index_count: u6
         && index_count <= MESH_UPLOAD_MAX_INDICES
 }
 
-/// Encoded header byte length of a `GpuV2.texture_upload_rgba8` request (`16` bytes:
+/// Encoded header byte length of a `Gpu.texture_upload_rgba8` request (`16` bytes:
 /// `width: u32`, `height: u32`, `flags: u32`, `byte_len: u32`).
 pub const TEX_UPLOAD_RGBA8_HDR_WIRE_BYTES: u64 = 16u64
-/// Encoded byte length of a `GpuV2.mesh_set_texture` request (`8` bytes: `mesh_id: u32`, `tex_id: u32`).
+/// Encoded byte length of a `Gpu.mesh_set_texture` request (`8` bytes: `mesh_id: u32`, `tex_id: u32`).
 pub const MESH_SET_TEX_REQ_WIRE_BYTES: u64 = 8u64
-/// Encoded header byte length of a `GpuV2.terrain_region_submit` request (`8` bytes:
+/// Encoded header byte length of a `Gpu.terrain_region_submit` request (`8` bytes:
 /// `pass_id: u8`, `pad: [u8; 3]`, `byte_len: u32`).
 pub const TERRAIN_REGION_SUBMIT_HDR_WIRE_BYTES: u64 = 8u64
-/// Encoded byte length of a `GpuV2.terrain_host_pass` request (`4` bytes: `pass_id: u8`, `pad: [u8; 3]`).
+/// Encoded byte length of a `Gpu.terrain_host_pass` request (`4` bytes: `pass_id: u8`, `pad: [u8; 3]`).
 pub const TERRAIN_HOST_PASS_REQ_WIRE_BYTES: u64 = 4u64
 
 /// Returns the overflow-checked RGBA8 byte count `width * height * 4` when both dimensions
@@ -1640,7 +1640,7 @@ pub fn decode_open_screen_req(src: [u8]) -> Option<(u32, u16, i32, i32, i32, i32
     ))
 }
 
-/// Encodes a `GpuV2.set_camera` request into `out` (`36` bytes).
+/// Encodes a `Gpu.set_camera` request into `out` (`36` bytes).
 pub fn encode_set_camera_req(
     mut out: [u8],
     active: bool,
@@ -1663,7 +1663,7 @@ pub fn encode_set_camera_req(
     true
 }
 
-/// Decodes a `GpuV2.set_camera` request `(active, pos, yaw, pitch)` from `src` (`36` bytes).
+/// Decodes a `Gpu.set_camera` request `(active, pos, yaw, pitch)` from `src` (`36` bytes).
 pub fn decode_set_camera_req(src: [u8]) -> Option<(bool, Vec3d, f32, f32)> {
     if !prim.has_range(src.len(), 0u64, SET_CAMERA_REQ_WIRE_BYTES) {
         return .None
@@ -1672,7 +1672,7 @@ pub fn decode_set_camera_req(src: [u8]) -> Option<(bool, Vec3d, f32, f32)> {
     .Some((byte_bool(src[0u64]), pos, wire.get_f32_le(src, 28u64), wire.get_f32_le(src, 32u64)))
 }
 
-/// Encodes a `GpuV2.mesh_set_texture` request into `out` (`MESH_SET_TEX_REQ_WIRE_BYTES` = `8` bytes).
+/// Encodes a `Gpu.mesh_set_texture` request into `out` (`MESH_SET_TEX_REQ_WIRE_BYTES` = `8` bytes).
 pub fn encode_mesh_set_tex_req(mut out: [u8], mesh_id: u32, tex_id: u32) -> bool {
     if !prim.has_range(out.len(), 0u64, MESH_SET_TEX_REQ_WIRE_BYTES) {
         return false
@@ -1682,7 +1682,7 @@ pub fn encode_mesh_set_tex_req(mut out: [u8], mesh_id: u32, tex_id: u32) -> bool
     true
 }
 
-/// Decodes a `GpuV2.mesh_set_texture` request `(mesh_id, tex_id)` from `src` (`8` bytes).
+/// Decodes a `Gpu.mesh_set_texture` request `(mesh_id, tex_id)` from `src` (`8` bytes).
 pub fn decode_mesh_set_tex_req(src: [u8]) -> Option<(u32, u32)> {
     if !prim.has_range(src.len(), 0u64, MESH_SET_TEX_REQ_WIRE_BYTES) {
         return .None
@@ -1690,7 +1690,7 @@ pub fn decode_mesh_set_tex_req(src: [u8]) -> Option<(u32, u32)> {
     .Some((wire.get_u32_le(src, 0u64), wire.get_u32_le(src, 4u64)))
 }
 
-/// Encodes a `GpuV2.terrain_host_pass` request into `out` (`TERRAIN_HOST_PASS_REQ_WIRE_BYTES` = `4` bytes).
+/// Encodes a `Gpu.terrain_host_pass` request into `out` (`TERRAIN_HOST_PASS_REQ_WIRE_BYTES` = `4` bytes).
 pub fn encode_terrain_host_pass_req(mut out: [u8], pass_id: u8) -> bool {
     if !prim.has_range(out.len(), 0u64, TERRAIN_HOST_PASS_REQ_WIRE_BYTES) {
         return false
@@ -1702,7 +1702,7 @@ pub fn encode_terrain_host_pass_req(mut out: [u8], pass_id: u8) -> bool {
     true
 }
 
-/// Decodes a `GpuV2.terrain_host_pass` `pass_id` from `src` (`4` bytes).
+/// Decodes a `Gpu.terrain_host_pass` `pass_id` from `src` (`4` bytes).
 pub fn decode_terrain_host_pass_req(src: [u8]) -> Option<u8> {
     if !prim.has_range(src.len(), 0u64, TERRAIN_HOST_PASS_REQ_WIRE_BYTES) {
         return .None
@@ -1747,7 +1747,7 @@ pub fn decode_set_time_req(src: [u8]) -> Option<(i32, i64)> {
     .Some((wire.get_i32_le(src, 0u64), wire.get_i64_le(src, 4u64)))
 }
 
-/// Encodes a `DataV2.find_def_id` request into `out` (`12` bytes).
+/// Encodes a `Data.find_def_id` request into `out` (`12` bytes).
 pub fn encode_def_lookup_req(mut out: [u8], table_idx: u8, id_hash: u64) -> bool {
     if !prim.has_range(out.len(), 0u64, DEF_LOOKUP_REQ_WIRE_BYTES) {
         return false
@@ -1760,7 +1760,7 @@ pub fn encode_def_lookup_req(mut out: [u8], table_idx: u8, id_hash: u64) -> bool
     true
 }
 
-/// Decodes a `DataV2.find_def_id` request `(table_idx, id_hash)` from `src` (`12` bytes).
+/// Decodes a `Data.find_def_id` request `(table_idx, id_hash)` from `src` (`12` bytes).
 pub fn decode_def_lookup_req(src: [u8]) -> Option<(u8, u64)> {
     if !prim.has_range(src.len(), 0u64, DEF_LOOKUP_REQ_WIRE_BYTES) {
         return .None
@@ -1768,7 +1768,7 @@ pub fn decode_def_lookup_req(src: [u8]) -> Option<(u8, u64)> {
     .Some((src[0u64], wire.get_u64_le(src, 4u64)))
 }
 
-/// Encodes a `DataV2.read_clot_section` request into `out` (`READ_CLOT_SECTION_REQ_WIRE_BYTES` = `8` bytes).
+/// Encodes a `Data.read_clot_section` request into `out` (`READ_CLOT_SECTION_REQ_WIRE_BYTES` = `8` bytes).
 pub fn encode_read_clot_section_req(mut out: [u8], section_id: u8, max_bytes: u32) -> bool {
     if !prim.has_range(out.len(), 0u64, READ_CLOT_SECTION_REQ_WIRE_BYTES) {
         return false
@@ -1781,7 +1781,7 @@ pub fn encode_read_clot_section_req(mut out: [u8], section_id: u8, max_bytes: u3
     true
 }
 
-/// Decodes a `DataV2.read_clot_section` request `(section_id, max_bytes)` from `src` (`8` bytes).
+/// Decodes a `Data.read_clot_section` request `(section_id, max_bytes)` from `src` (`8` bytes).
 pub fn decode_read_clot_section_req(src: [u8]) -> Option<(u8, u32)> {
     if !prim.has_range(src.len(), 0u64, READ_CLOT_SECTION_REQ_WIRE_BYTES) {
         return .None
@@ -1789,7 +1789,7 @@ pub fn decode_read_clot_section_req(src: [u8]) -> Option<(u8, u32)> {
     .Some((src[0u64], wire.get_u32_le(src, 4u64)))
 }
 
-/// Encodes a `UiV2.sprite` request into `out` (`44` bytes).
+/// Encodes a `Ui.sprite` request into `out` (`44` bytes).
 pub fn encode_ui_sprite_req(mut out: [u8], sprite_key: u64, src: Rect, dst: Rect, tint: u32) -> bool {
     if !prim.has_range(out.len(), 0u64, UI_SPRITE_REQ_WIRE_BYTES) {
         return false
@@ -1801,7 +1801,7 @@ pub fn encode_ui_sprite_req(mut out: [u8], sprite_key: u64, src: Rect, dst: Rect
     true
 }
 
-/// Decodes a `UiV2.sprite` request `(sprite_key, src, dst, tint)` from `raw` (`44` bytes).
+/// Decodes a `Ui.sprite` request `(sprite_key, src, dst, tint)` from `raw` (`44` bytes).
 pub fn decode_ui_sprite_req(raw: [u8]) -> Option<(u64, Rect, Rect, u32)> {
     if !prim.has_range(raw.len(), 0u64, UI_SPRITE_REQ_WIRE_BYTES) {
         return .None
@@ -1811,7 +1811,7 @@ pub fn decode_ui_sprite_req(raw: [u8]) -> Option<(u64, Rect, Rect, u32)> {
     .Some((wire.get_u64_le(raw, 0u64), src, dst, wire.get_u32_le(raw, 40u64)))
 }
 
-/// Encodes a `UiV2.nine_slice` request into `out` (`32` bytes).
+/// Encodes a `Ui.nine_slice` request into `out` (`32` bytes).
 pub fn encode_ui_nine_slice_req(
     mut out: [u8],
     sprite_id: u32,
@@ -1834,7 +1834,7 @@ pub fn encode_ui_nine_slice_req(
     true
 }
 
-/// Decodes a `UiV2.nine_slice` request `(sprite_id, r, scale, tile_center, tint)` from `raw` (`32` bytes).
+/// Decodes a `Ui.nine_slice` request `(sprite_id, r, scale, tile_center, tint)` from `raw` (`32` bytes).
 pub fn decode_ui_nine_slice_req(raw: [u8]) -> Option<(u32, Rect, f32, bool, u32)> {
     if !prim.has_range(raw.len(), 0u64, UI_NINE_SLICE_REQ_WIRE_BYTES) {
         return .None
@@ -1849,7 +1849,7 @@ pub fn decode_ui_nine_slice_req(raw: [u8]) -> Option<(u32, Rect, f32, bool, u32)
     ))
 }
 
-/// Encodes a `UiV2.tiled_sprite` request into `out` (`36` bytes).
+/// Encodes a `Ui.tiled_sprite` request into `out` (`36` bytes).
 pub fn encode_ui_tiled_req(
     mut out: [u8],
     sprite_id: u32,
@@ -1874,7 +1874,7 @@ pub fn encode_ui_tiled_req(
     true
 }
 
-/// Decodes a `UiV2.tiled_sprite` request `(sprite_id, r, fill_px, vertical, scroll_y, tint)` from `raw` (`36` bytes).
+/// Decodes a `Ui.tiled_sprite` request `(sprite_id, r, fill_px, vertical, scroll_y, tint)` from `raw` (`36` bytes).
 pub fn decode_ui_tiled_req(raw: [u8]) -> Option<(u32, Rect, f32, bool, f32, u32)> {
     if !prim.has_range(raw.len(), 0u64, UI_TILED_REQ_WIRE_BYTES) {
         return .None
@@ -2027,7 +2027,7 @@ pub fn decode_net_recv_resp(src: [u8]) -> Option<Option<(u32, u32, Vec<u8>)>> {
     .Some(.Some((sender_id, total_len, copy_slice_to_vec(slice))))
 }
 
-/// Encodes a `UiV2.scroll_offset(id, area, content_h, view_h, step_px)` request.
+/// Encodes a `Ui.scroll_offset(id, area, content_h, view_h, step_px)` request.
 pub fn encode_ui_scroll_offset_req(
     id: str,
     area: Rect,
@@ -2045,7 +2045,7 @@ pub fn encode_ui_scroll_offset_req(
     w.into_vec()
 }
 
-/// Decodes a `UiV2.scroll_offset` request `(id, area, content_h, view_h, step_px)` from `src`.
+/// Decodes a `Ui.scroll_offset` request `(id, area, content_h, view_h, step_px)` from `src`.
 pub fn decode_ui_scroll_offset_req(src: [u8]) -> Option<(str, Rect, f32, f32, f32)> {
     let r: prim.ByteReader = prim.ByteReader.new(src)
     let .Some(id) = rd_str_field(mut r) else { return .None }
@@ -2056,7 +2056,7 @@ pub fn decode_ui_scroll_offset_req(src: [u8]) -> Option<(str, Rect, f32, f32, f3
     .Some((move id, area, content_h, view_h, step_px))
 }
 
-/// Encodes a `UiV2.set_scroll_offset(id, y)` request.
+/// Encodes a `Ui.set_scroll_offset(id, y)` request.
 pub fn encode_ui_set_scroll_offset_req(id: str, y: f32) -> Vec<u8> {
     let raw: [u8] = id
     let w: prim.ByteWriter = prim.ByteWriter.with_capacity(8u64 + raw.len())
@@ -2065,7 +2065,7 @@ pub fn encode_ui_set_scroll_offset_req(id: str, y: f32) -> Vec<u8> {
     w.into_vec()
 }
 
-/// Decodes a `UiV2.set_scroll_offset` request `(id, y)` from `src`.
+/// Decodes a `Ui.set_scroll_offset` request `(id, y)` from `src`.
 pub fn decode_ui_set_scroll_offset_req(src: [u8]) -> Option<(str, f32)> {
     let r: prim.ByteReader = prim.ByteReader.new(src)
     let .Some(id) = rd_str_field(mut r) else { return .None }
@@ -2431,7 +2431,7 @@ pub fn decode_port_sync_state_req(src: [u8]) -> Option<PortSyncStateReq> {
 }
 
 // ---------------------------------------------------------------------------
-// Internal SimHostV2 helpers (reusing `sim_host.blood` state and helpers)
+// Internal SimHost helpers (reusing `sim_host.blood` state and helpers)
 // ---------------------------------------------------------------------------
 
 @overflow(wrap)
@@ -2626,28 +2626,28 @@ priv fn sim_slot_locked(mut st: SimState, id: str, stack: ItemView, r: Rect, fla
 }
 
 // ---------------------------------------------------------------------------
-// SimHostV2: deterministic pure-Blood layer providing all 11 v2 services
+// SimHost: deterministic pure-Blood layer providing all 11 v2 services
 // ---------------------------------------------------------------------------
 
 /// Deterministic in-memory test layer providing all 11 capability-split SDK v2 services
-/// (`Core`, `Input`, `Assets`, `Net`, `Admin`, `UiV2`, `GpuV2`, `WorldRead`, `WorldWrite`,
-/// `Save`, and `DataV2`) from one shared `SimState` handle with `caps: []` and zero JVM.
+/// (`Core`, `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`,
+/// `Save`, and `Data`) from one shared `SimState` handle with `caps: []` and zero JVM.
 ///
-/// Provide all 11 services at once with `provide { marrow.SimHostV2(sim) } { ... }`.
-/// Functions declaring narrow `needs { ... }` (for example `needs { marrow.Core, marrow.UiV2 }`)
+/// Provide all 11 services at once with `provide { marrow.SimHost(sim) } { ... }`.
+/// Functions declaring narrow `needs { ... }` (for example `needs { marrow.Core, marrow.Ui }`)
 /// remain statically restricted to only those services.
-pub layer SimHostV2(s: std.sync.Shared<std.sync.Mutex<SimState>>):
+pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
     Core,
     Input,
     Assets,
     Net,
     Admin,
-    UiV2,
-    GpuV2,
+    Ui,
+    Gpu,
     WorldRead,
     WorldWrite,
     Save,
-    DataV2
+    Data
 {
     // --- 0: Core ---
     fn tick() -> u64 {
@@ -2920,7 +2920,7 @@ pub layer SimHostV2(s: std.sync.Shared<std.sync.Mutex<SimState>>):
         })
     }
 
-    // --- 5: UiV2 ---
+    // --- 5: Ui ---
     fn viewport() -> (f32, f32) {
         std.sync.Shared.with_mutex<SimState, (f32, f32)>(s, |mut st: SimState| -> (f32, f32) {
             let w: f32 = if st.viewport_w > 0i32 { st.viewport_w.to_f32() } else { 0.0f32 }
@@ -3289,7 +3289,7 @@ pub layer SimHostV2(s: std.sync.Shared<std.sync.Mutex<SimState>>):
         })
     }
 
-    // --- 6: GpuV2 ---
+    // --- 6: Gpu ---
     fn mesh_register(asset_hash: u64) -> u32 {
         std.sync.Shared.with_mutex<SimState, u32>(s, |mut st: SimState| -> u32 {
             if asset_hash == 0u64 {
@@ -4186,7 +4186,7 @@ pub layer SimHostV2(s: std.sync.Shared<std.sync.Mutex<SimState>>):
         })
     }
 
-    // --- 10: DataV2 ---
+    // --- 10: Data ---
     fn tag_has(tag_hash: u64, key: resource.ResourceKey) -> bool {
         std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool {
             let .Some(idx) = find_tag_idx(st, tag_hash) else {
@@ -4256,7 +4256,7 @@ pub fn sim_set_chunk_loaded(s: std.sync.Shared<std.sync.Mutex<SimState>>, dim: i
     })
 }
 
-/// Registers a bidirectional `(table_idx, id_hash) <-> def_id` entry for `DataV2` lookups in `SimState`.
+/// Registers a bidirectional `(table_idx, id_hash) <-> def_id` entry for `Data` lookups in `SimState`.
 pub fn sim_register_def(s: std.sync.Shared<std.sync.Mutex<SimState>>, table_idx: u8, id_hash: u64, def_id: u32) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.def_ids.insert(def_lookup_key(table_idx, id_hash), def_id)
@@ -4264,7 +4264,7 @@ pub fn sim_register_def(s: std.sync.Shared<std.sync.Mutex<SimState>>, table_idx:
     })
 }
 
-/// Sets the active `theme.ThemeTokens` returned by `UiV2.tokens`.
+/// Sets the active `theme.ThemeTokens` returned by `Ui.tokens`.
 pub fn sim_set_theme_tokens(s: std.sync.Shared<std.sync.Mutex<SimState>>, tokens: theme.ThemeTokens) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.theme_tokens = tokens
@@ -4285,28 +4285,28 @@ pub fn sim_reset_state_handle(s: std.sync.Shared<std.sync.Mutex<SimState>>, mod_
     })
 }
 
-/// Sets `SimState.monotonic_ns` returned by `Core.monotonic_ns` on `SimHostV2`.
+/// Sets `SimState.monotonic_ns` returned by `Core.monotonic_ns` on `SimHost`.
 pub fn sim_set_monotonic_ns(s: std.sync.Shared<std.sync.Mutex<SimState>>, ns: u64) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.monotonic_ns = ns
     })
 }
 
-/// Sets `SimState.monotonic_step_ns` added after each `Core.monotonic_ns` read on `SimHostV2`.
+/// Sets `SimState.monotonic_step_ns` added after each `Core.monotonic_ns` read on `SimHost`.
 pub fn sim_set_monotonic_step_ns(s: std.sync.Shared<std.sync.Mutex<SimState>>, step_ns: u64) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.monotonic_step_ns = step_ns
     })
 }
 
-/// Sets the active `EventContext` returned by `Core.event_context` on `SimHostV2`.
+/// Sets the active `EventContext` returned by `Core.event_context` on `SimHost`.
 pub fn sim_set_event_context(s: std.sync.Shared<std.sync.Mutex<SimState>>, ev: EventContext) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.current_event = ev
     })
 }
 
-/// Sets the simulated GUI screen open state and screen identifier on `SimHostV2`.
+/// Sets the simulated GUI screen open state and screen identifier on `SimHost`.
 /// When `open` is `false`, the stored `gui_screen_id` is cleared to `0`.
 pub fn sim_set_gui_screen(s: std.sync.Shared<std.sync.Mutex<SimState>>, open: bool, screen_id: u32) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
@@ -4315,7 +4315,7 @@ pub fn sim_set_gui_screen(s: std.sync.Shared<std.sync.Mutex<SimState>>, open: bo
     })
 }
 
-/// Sets the simulated camera pose fields (`pos`, `yaw`, `pitch`, `partial_tick`, `dim`) on `SimHostV2`.
+/// Sets the simulated camera pose fields (`pos`, `yaw`, `pitch`, `partial_tick`, `dim`) on `SimHost`.
 pub fn sim_set_camera_pose(s: std.sync.Shared<std.sync.Mutex<SimState>>, pose: CameraPose) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.pos = Vec3d { x: pose.x, y: pose.y, z: pose.z }
@@ -4369,21 +4369,21 @@ pub fn sim_player_effect_get(
     })
 }
 
-/// Sets the active command text returned by `Core.command_text` on `SimHostV2`.
+/// Sets the active command text returned by `Core.command_text` on `SimHost`.
 pub fn sim_set_command_text(s: std.sync.Shared<std.sync.Mutex<SimState>>, text: str) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.current_command_text = text.clone()
     })
 }
 
-/// Returns whether `Core.cancel_event` has been invoked on `SimHostV2`.
+/// Returns whether `Core.cancel_event` has been invoked on `SimHost`.
 pub fn sim_event_cancelled(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> bool {
     std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool {
         st.event_cancelled
     })
 }
 
-/// Sets `SimState.event_cancelled` on `SimHostV2` (pass `false` to reset between hooks).
+/// Sets `SimState.event_cancelled` on `SimHost` (pass `false` to reset between hooks).
 pub fn sim_set_event_cancelled(s: std.sync.Shared<std.sync.Mutex<SimState>>, cancelled: bool) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.event_cancelled = cancelled
@@ -4400,7 +4400,7 @@ priv fn sim_forced_chunk_count_locked(st: SimState) -> u64 {
     total
 }
 
-/// Returns `true` when chunk `(cx, cz)` in dimension `dim` is currently force-loaded on `SimHostV2`.
+/// Returns `true` when chunk `(cx, cz)` in dimension `dim` is currently force-loaded on `SimHost`.
 pub fn sim_is_chunk_forced(
     s: std.sync.Shared<std.sync.Mutex<SimState>>,
     dim: i32,
@@ -4415,21 +4415,21 @@ pub fn sim_is_chunk_forced(
     })
 }
 
-/// Returns the total number of force-loaded chunks across all dimensions on `SimHostV2`.
+/// Returns the total number of force-loaded chunks across all dimensions on `SimHost`.
 pub fn sim_forced_chunk_count(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> u64 {
     std.sync.Shared.with_mutex<SimState, u64>(s, |mut st: SimState| -> u64 {
         sim_forced_chunk_count_locked(st)
     })
 }
 
-/// Returns the outgoing damage override stored by `WorldWrite.set_damage_out` on `SimHostV2`.
+/// Returns the outgoing damage override stored by `WorldWrite.set_damage_out` on `SimHost`.
 pub fn sim_damage_out(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> f32 {
     std.sync.Shared.with_mutex<SimState, f32>(s, |mut st: SimState| -> f32 {
         st.damage_out
     })
 }
 
-/// Sets `SimState.damage_out` on `SimHostV2` (clamping negative or non-finite values to `0.0`).
+/// Sets `SimState.damage_out` on `SimHost` (clamping negative or non-finite values to `0.0`).
 pub fn sim_set_damage_out(s: std.sync.Shared<std.sync.Mutex<SimState>>, amount: f32) {
     let safe: f32 = if std.f32.is_finite(amount) && amount > 0.0f32 { amount } else { 0.0f32 }
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
@@ -4437,35 +4437,35 @@ pub fn sim_set_damage_out(s: std.sync.Shared<std.sync.Mutex<SimState>>, amount: 
     })
 }
 
-/// Sets the active `CombatEventInfo` returned by `Core.combat_info` on `SimHostV2`.
+/// Sets the active `CombatEventInfo` returned by `Core.combat_info` on `SimHost`.
 pub fn sim_set_combat_info(s: std.sync.Shared<std.sync.Mutex<SimState>>, info: CombatEventInfo) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.current_combat_info = info
     })
 }
 
-/// Controls whether `GpuV2.terrain_host_pass` reports an active host terrain pipeline on `SimHostV2`.
+/// Controls whether `Gpu.terrain_host_pass` reports an active host terrain pipeline on `SimHost`.
 pub fn sim_set_terrain_host_pass_active(s: std.sync.Shared<std.sync.Mutex<SimState>>, active: bool) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.terrain_host_pass_active = active
     })
 }
 
-/// Returns the bitmask of `pass_id` (`0..=4`) values accepted by `GpuV2.terrain_host_pass` this frame.
+/// Returns the bitmask of `pass_id` (`0..=4`) values accepted by `Gpu.terrain_host_pass` this frame.
 pub fn sim_terrain_host_pass_mask(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> u8 {
     std.sync.Shared.with_mutex<SimState, u8>(s, |mut st: SimState| -> u8 {
         st.terrain_host_pass_mask
     })
 }
 
-/// Returns the count of accepted `GpuV2.terrain_host_pass` calls this frame.
+/// Returns the count of accepted `Gpu.terrain_host_pass` calls this frame.
 pub fn sim_terrain_host_pass_calls(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> u32 {
     std.sync.Shared.with_mutex<SimState, u32>(s, |mut st: SimState| -> u32 {
         st.terrain_host_pass_calls
     })
 }
 
-/// Returns the live 1-based custom `tex_id` attached to `mesh_id` on `SimHostV2`, or `0` if detached or absent.
+/// Returns the live 1-based custom `tex_id` attached to `mesh_id` on `SimHost`, or `0` if detached or absent.
 pub fn sim_mesh_texture(s: std.sync.Shared<std.sync.Mutex<SimState>>, mesh_id: u32) -> u32 {
     if mesh_id == 0u32 {
         return 0u32
@@ -4482,22 +4482,22 @@ pub fn sim_mesh_texture(s: std.sync.Shared<std.sync.Mutex<SimState>>, mesh_id: u
     })
 }
 
-/// Returns the number of live custom textures uploaded via `GpuV2.texture_upload_rgba8` on `SimHostV2`.
+/// Returns the number of live custom textures uploaded via `Gpu.texture_upload_rgba8` on `SimHost`.
 pub fn sim_live_custom_tex_count(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> u32 {
     std.sync.Shared.with_mutex<SimState, u32>(s, |mut st: SimState| -> u32 {
         st.custom_tex_ids.len().to_u32()
     })
 }
 
-/// Returns the number of terrain region batches recorded by `GpuV2.terrain_region_submit` this frame.
+/// Returns the number of terrain region batches recorded by `Gpu.terrain_region_submit` this frame.
 pub fn sim_terrain_region_submit_count(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> u32 {
     std.sync.Shared.with_mutex<SimState, u32>(s, |mut st: SimState| -> u32 {
         st.terrain_region_submits.len().to_u32()
     })
 }
 
-/// Returns the pending numeric focus ID set via `UiV2.set_focus`, the `prim.id_hash_full` hash
-/// of `SimState.focused_id` when active, or `0` when unfocused on `SimHostV2`.
+/// Returns the pending numeric focus ID set via `Ui.set_focus`, the `prim.id_hash_full` hash
+/// of `SimState.focused_id` when active, or `0` when unfocused on `SimHost`.
 pub fn sim_ui_focused_id(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> u64 {
     std.sync.Shared.with_mutex<SimState, u64>(s, |mut st: SimState| -> u64 {
         if st.ui_focused_id != 0u64 {
@@ -4510,21 +4510,21 @@ pub fn sim_ui_focused_id(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> u64 {
     })
 }
 
-/// Returns the most recent UTF-8 clipboard text staged via `Core.set_clipboard` on `SimHostV2`.
+/// Returns the most recent UTF-8 clipboard text staged via `Core.set_clipboard` on `SimHost`.
 pub fn sim_clipboard(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> str {
     std.sync.Shared.with_mutex<SimState, str>(s, |mut st: SimState| -> str {
         st.clipboard.clone()
     })
 }
 
-/// Returns the number of queued chat messages staged via `Core.send_chat` on `SimHostV2`.
+/// Returns the number of queued chat messages staged via `Core.send_chat` on `SimHost`.
 pub fn sim_pending_chat_count(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> u64 {
     std.sync.Shared.with_mutex<SimState, u64>(s, |mut st: SimState| -> u64 {
         st.pending_chats.len()
     })
 }
 
-/// Returns the queued chat message at `idx` on `SimHostV2`, or `.None` if out of range.
+/// Returns the queued chat message at `idx` on `SimHost`, or `.None` if out of range.
 pub fn sim_pending_chat_at(s: std.sync.Shared<std.sync.Mutex<SimState>>, idx: u64) -> Option<str> {
     std.sync.Shared.with_mutex<SimState, Option<str>>(s, |mut st: SimState| -> Option<str> {
         if idx < st.pending_chats.len() {
@@ -4535,42 +4535,42 @@ pub fn sim_pending_chat_at(s: std.sync.Shared<std.sync.Mutex<SimState>>, idx: u6
     })
 }
 
-/// Clears all queued chat messages staged via `Core.send_chat` on `SimHostV2`.
+/// Clears all queued chat messages staged via `Core.send_chat` on `SimHost`.
 pub fn sim_clear_pending_chats(s: std.sync.Shared<std.sync.Mutex<SimState>>) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.pending_chats.clear()
     })
 }
 
-/// Returns whether `Core.suppress_vanilla_drops` has been invoked on `SimHostV2`.
+/// Returns whether `Core.suppress_vanilla_drops` has been invoked on `SimHost`.
 pub fn sim_vanilla_drops_suppressed(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> bool {
     std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool {
         st.vanilla_drops_suppressed
     })
 }
 
-/// Sets `SimState.vanilla_drops_suppressed` on `SimHostV2` (pass `false` to reset between hooks).
+/// Sets `SimState.vanilla_drops_suppressed` on `SimHost` (pass `false` to reset between hooks).
 pub fn sim_set_vanilla_drops_suppressed(s: std.sync.Shared<std.sync.Mutex<SimState>>, suppressed: bool) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.vanilla_drops_suppressed = suppressed
     })
 }
 
-/// Returns the number of distinct `meta_id` entries interned via `WorldWrite.component_intern` on `SimHostV2`.
+/// Returns the number of distinct `meta_id` entries interned via `WorldWrite.component_intern` on `SimHost`.
 pub fn sim_interned_component_count(s: std.sync.Shared<std.sync.Mutex<SimState>>) -> u64 {
     std.sync.Shared.with_mutex<SimState, u64>(s, |mut st: SimState| -> u64 {
         st.interned_components.len()
     })
 }
 
-/// Returns `true` when `meta_id` has been interned via `WorldWrite.component_intern` on `SimHostV2`.
+/// Returns `true` when `meta_id` has been interned via `WorldWrite.component_intern` on `SimHost`.
 pub fn sim_has_interned_component(s: std.sync.Shared<std.sync.Mutex<SimState>>, meta_id: u32) -> bool {
     std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool {
         st.interned_components.get_view(meta_id).is_some()
     })
 }
 
-/// Clears all component entries interned via `WorldWrite.component_intern` on `SimHostV2`.
+/// Clears all component entries interned via `WorldWrite.component_intern` on `SimHost`.
 pub fn sim_clear_interned_components(s: std.sync.Shared<std.sync.Mutex<SimState>>) {
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
         st.interned_components.clear()
@@ -4579,7 +4579,7 @@ pub fn sim_clear_interned_components(s: std.sync.Shared<std.sync.Mutex<SimState>
 }
 
 /// Sets the selected hotbar slot (`0..=8`, clamped to `PLAYER_MAX_HOTBAR_SLOT`) for the simulated
-/// player matching `player_id` (by `entity_id.bits` or 32-bit `SimPlayer.id`) on `SimHostV2`.
+/// player matching `player_id` (by `entity_id.bits` or 32-bit `SimPlayer.id`) on `SimHost`.
 /// Ignored when `player_id` is `0` or no matching player exists.
 pub fn sim_set_player_selected_slot(
     s: std.sync.Shared<std.sync.Mutex<SimState>>,

@@ -976,14 +976,14 @@ test "vtable_dispatch_roundtrip_via_all_11_bmod_layers" {
                 marrow.Admin.set_time(0i32, 6000i64)
                 marrow.Admin.broadcast("server msg")
 
-                // 5: UiV2 (32)
-                let (vw, vh): (f32, f32) = marrow.UiV2.viewport()
+                // 5: Ui (32)
+                let (vw, vh): (f32, f32) = marrow.Ui.viewport()
                 assert vw == 640.0f32 && vh == 360.0f32
-                let _tok = marrow.UiV2.tokens()
-                assert marrow.UiV2.measure_text("hi", 0u8, 1.0f32, 0u8) > 0.0f32
-                assert marrow.UiV2.line_height(0u8, 2.0f32) == 18.0f32
+                let _tok = marrow.Ui.tokens()
+                assert marrow.Ui.measure_text("hi", 0u8, 1.0f32, 0u8) > 0.0f32
+                assert marrow.Ui.line_height(0u8, 2.0f32) == 18.0f32
                 let box_r: marrow.Rect = marrow.Rect { x: 0.0f32, y: 0.0f32, w: 40.0f32, h: 40.0f32 }
-                marrow.UiV2.surface(box_r, marrow.SurfaceStyle {
+                marrow.Ui.surface(box_r, marrow.SurfaceStyle {
                     mode: marrow.SURF_SOLID_RECT,
                     rgba0: 0x1122_33FFu32,
                     rgba1: 0u32,
@@ -993,64 +993,64 @@ test "vtable_dispatch_roundtrip_via_all_11_bmod_layers" {
                     aux: (0u8, 0u8, 0u8, 0u8),
                     flags: 0u8,
                 })
-                marrow.UiV2.glyph_run("g1", "abc", 1.0f32, 2.0f32, 0u8, 1.0f32, 0xFFFF_FFFFu32, 0u8)
+                marrow.Ui.glyph_run("g1", "abc", 1.0f32, 2.0f32, 0u8, 1.0f32, 0xFFFF_FFFFu32, 0u8)
                 let iv: marrow.ItemView = marrow.item_view_empty()
-                marrow.UiV2.item("i1", marrow.item_view_clone(iv), box_r)
-                marrow.UiV2.r#region("reg1", box_r, true)
-                let _sp: bool = marrow.UiV2.sprite(0x55u64, box_r, box_r, 0xFFFF_FFFFu32)
-                marrow.UiV2.nine_slice(0u32, box_r, 1.0f32, false, 0xFFFF_FFFFu32)
-                marrow.UiV2.tiled_sprite(0u32, box_r, 10.0f32, false, 0.0f32, 0xFFFF_FFFFu32)
-                let te: marrow.InputResult = marrow.UiV2.text_edit("te1", "abc", "ph", 32u32, box_r, 0u8)
+                marrow.Ui.item("i1", marrow.item_view_clone(iv), box_r)
+                marrow.Ui.r#region("reg1", box_r, true)
+                let _sp: bool = marrow.Ui.sprite(0x55u64, box_r, box_r, 0xFFFF_FFFFu32)
+                marrow.Ui.nine_slice(0u32, box_r, 1.0f32, false, 0xFFFF_FFFFu32)
+                marrow.Ui.tiled_sprite(0u32, box_r, 10.0f32, false, 0.0f32, 0xFFFF_FFFFu32)
+                let te: marrow.InputResult = marrow.Ui.text_edit("te1", "abc", "ph", 32u32, box_r, 0u8)
                 assert te.value == "abc"
-                let s0: marrow.Interaction = marrow.UiV2.sense("btn1", marrow.UiRole.Button, "Go", box_r)
+                let s0: marrow.Interaction = marrow.Ui.sense("btn1", marrow.UiRole.Button, "Go", box_r)
                 assert s0.hovered
-                let s1: marrow.Interaction = marrow.UiV2.sense_ex("btn2", marrow.UiRole.Button, "Off", 0.0f32, false, false, box_r)
+                let s1: marrow.Interaction = marrow.Ui.sense_ex("btn2", marrow.UiRole.Button, "Off", 0.0f32, false, false, box_r)
                 assert !s1.hovered
-                assert marrow.UiV2.hit_test(box_r)
-                let _sa0: marrow.SlotAction = marrow.UiV2.slot("sl0", marrow.item_view_clone(iv), box_r)
-                let _sa1: marrow.SlotAction = marrow.UiV2.slot_ex("sl1", marrow.item_view_clone(iv), box_r, marrow.SLOT_FLAG_NO_HOVER_PUBLISH)
-                let _hov: Option<marrow.ItemView> = marrow.UiV2.hovered_ingredient()
+                assert marrow.Ui.hit_test(box_r)
+                let _sa0: marrow.SlotAction = marrow.Ui.slot("sl0", marrow.item_view_clone(iv), box_r)
+                let _sa1: marrow.SlotAction = marrow.Ui.slot_ex("sl1", marrow.item_view_clone(iv), box_r, marrow.SLOT_FLAG_NO_HOVER_PUBLISH)
+                let _hov: Option<marrow.ItemView> = marrow.Ui.hovered_ingredient()
                 let ex_out: [marrow.Rect; 4] = [marrow.Rect { x: 0.0f32, y: 0.0f32, w: 0.0f32, h: 0.0f32 }; 4]
-                assert marrow.UiV2.exclusions(mut ex_out) == 1u32 && ex_out[0u64].w == 40.0f32
-                marrow.UiV2.set_drag_payload(marrow.DragPayload { kind: marrow.DRAG_KIND_ITEM, key: 0x99u64, meta_hash: 7u64, amount: 5i64 })
-                let dp: marrow.DragPayload = marrow.UiV2.drag_payload()
+                assert marrow.Ui.exclusions(mut ex_out) == 1u32 && ex_out[0u64].w == 40.0f32
+                marrow.Ui.set_drag_payload(marrow.DragPayload { kind: marrow.DRAG_KIND_ITEM, key: 0x99u64, meta_hash: 7u64, amount: 5i64 })
+                let dp: marrow.DragPayload = marrow.Ui.drag_payload()
                 assert dp.kind == marrow.DRAG_KIND_ITEM && dp.key == 0x99u64 && dp.amount == 5i64
                 let ds_out: [u32; 4] = [0u32; 4]
-                assert marrow.UiV2.drag_slots(mut ds_out) == 2u32 && ds_out[1u64] == 5u32
-                let (dv, _di): (f32, marrow.Interaction) = marrow.UiV2.drag_axis("ax1", "V", 0.42f32, 0.0f32, 1.0f32, 0.1f32, false, box_r)
+                assert marrow.Ui.drag_slots(mut ds_out) == 2u32 && ds_out[1u64] == 5u32
+                let (dv, _di): (f32, marrow.Interaction) = marrow.Ui.drag_axis("ax1", "V", 0.42f32, 0.0f32, 1.0f32, 0.1f32, false, box_r)
                 assert dv > 0.39f32 && dv < 0.41f32
-                marrow.UiV2.push_clip(box_r)
-                marrow.UiV2.pop_clip()
-                marrow.UiV2.push_layer(marrow.UiLayer.Popover)
-                marrow.UiV2.pop_layer()
-                let tr: marrow.Rect = marrow.UiV2.begin_tooltip("tt1", 50.0f32, 20.0f32)
+                marrow.Ui.push_clip(box_r)
+                marrow.Ui.pop_clip()
+                marrow.Ui.push_layer(marrow.UiLayer.Popover)
+                marrow.Ui.pop_layer()
+                let tr: marrow.Rect = marrow.Ui.begin_tooltip("tt1", 50.0f32, 20.0f32)
                 assert tr.w == 50.0f32
-                marrow.UiV2.pop_layer()
-                marrow.UiV2.tooltip("tt2", "line1\nline2")
-                marrow.UiV2.set_scroll_offset("sc1", 25.0f32)
-                let sy: f32 = marrow.UiV2.scroll_offset("sc1", box_r, 200.0f32, 40.0f32, 10.0f32)
+                marrow.Ui.pop_layer()
+                marrow.Ui.tooltip("tt2", "line1\nline2")
+                marrow.Ui.set_scroll_offset("sc1", 25.0f32)
+                let sy: f32 = marrow.Ui.scroll_offset("sc1", box_r, 200.0f32, 40.0f32, 10.0f32)
                 assert sy > 24.9f32 && sy < 25.1f32
-                marrow.UiV2.capture_mouse()
-                marrow.UiV2.set_focus(0x1234u64)
+                marrow.Ui.capture_mouse()
+                marrow.Ui.set_focus(0x1234u64)
 
-                // 6: GpuV2 (11)
-                let mid: u32 = marrow.GpuV2.mesh_register(0xBEEFu64)
+                // 6: Gpu (11)
+                let mid: u32 = marrow.Gpu.mesh_register(0xBEEFu64)
                 assert mid == 1u32
-                marrow.GpuV2.mesh_draw_instanced(mid, [lt_sample_mesh_inst()])
+                marrow.Gpu.mesh_draw_instanced(mid, [lt_sample_mesh_inst()])
                 let bone_m: [f32; 12] = [0.0f32; 12]
-                assert marrow.GpuV2.bones_upload(0u16, bone_m)
+                assert marrow.Gpu.bones_upload(0u16, bone_m)
                 let p32: [u8; 32] = [0u8; 32]
-                assert marrow.GpuV2.particles_draw(0u8, p32)
-                marrow.GpuV2.set_camera(true, 1.0, 2.0, 3.0, 10.0f32, -5.0f32)
-                marrow.GpuV2.set_fov(1.25f32)
-                assert marrow.GpuV2.tex_destroy(tid)
-                marrow.GpuV2.line_draw([lt_sample_beam_seg()], false)
-                marrow.GpuV2.beam_draw([lt_sample_beam_seg()], true)
+                assert marrow.Gpu.particles_draw(0u8, p32)
+                marrow.Gpu.set_camera(true, 1.0, 2.0, 3.0, 10.0f32, -5.0f32)
+                marrow.Gpu.set_fov(1.25f32)
+                assert marrow.Gpu.tex_destroy(tid)
+                marrow.Gpu.line_draw([lt_sample_beam_seg()], false)
+                marrow.Gpu.beam_draw([lt_sample_beam_seg()], true)
                 let mv32: [u8; 32] = [0x22u8; 32]
                 let mi3: [u32; 3] = [0u32, 0u32, 0u32]
-                let mid2: u32 = marrow.GpuV2.mesh_upload_v32(0xC0DEu64, mv32, mi3, 0x03u32)
+                let mid2: u32 = marrow.Gpu.mesh_upload_v32(0xC0DEu64, mv32, mi3, 0x03u32)
                 assert mid2 == 2u32
-                assert marrow.GpuV2.mesh_unregister(mid2)
+                assert marrow.Gpu.mesh_unregister(mid2)
 
                 // 7 & 8: WorldRead (15) & WorldWrite (17)
                 marrow.WorldWrite.set_block(0i32, 3i32, 10i32, 4i32, 42u32)
@@ -1137,13 +1137,13 @@ test "vtable_dispatch_roundtrip_via_all_11_bmod_layers" {
                 marrow.Save.cfg_set("k1", "v1")
                 assert marrow.Save.cfg_get("k1", "fb") == "v1"
 
-                // 10: DataV2 (5)
-                assert marrow.DataV2.tag_has(0x777u64, item_k)
-                assert marrow.DataV2.recipe_count() == 14u32
-                assert marrow.DataV2.find_def_id(0u8, 0xFACEu64) == .Some(9u32)
-                assert marrow.DataV2.canonical_hash(0u8, 9u32) == .Some(0xFACEu64)
+                // 10: Data (5)
+                assert marrow.Data.tag_has(0x777u64, item_k)
+                assert marrow.Data.recipe_count() == 14u32
+                assert marrow.Data.find_def_id(0u8, 0xFACEu64) == .Some(9u32)
+                assert marrow.Data.canonical_hash(0u8, 9u32) == .Some(0xFACEu64)
                 let sec_out: [u8; 8] = [0u8; 8]
-                assert marrow.DataV2.read_clot_section(11u8, mut sec_out) == 4i64 && sec_out[0u64] == 0x4Du8 && sec_out[3u64] == 0x32u8
+                assert marrow.Data.read_clot_section(11u8, mut sec_out) == 4i64 && sec_out[0u64] == 0x4Du8 && sec_out[3u64] == 0x32u8
             }
         }
 
@@ -1426,15 +1426,15 @@ test "mrt_svc_dispatch_cross_mod_portbus_state_handles_cfg_pose_and_mesh_v32" {
         assert marrow.decode_u32_resp(bad_out) == .Some(0u32)
 
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.GpuV2 = marrow.BmodGpuLayer(ctx_a) } {
-                assert marrow.GpuV2.mesh_upload_v32(0u64, v32, i3, 0u32) == 0u32
-                assert marrow.GpuV2.mesh_upload_v32(0x7777u64, v31, i3, 0u32) == 0u32
-                assert marrow.GpuV2.mesh_upload_v32(0x7777u64, v0, i3, 0u32) == 0u32
-                assert marrow.GpuV2.mesh_upload_v32(0x7777u64, v32, i0, 0u32) == 0u32
-                let mid: u32 = marrow.GpuV2.mesh_upload_v32(0x7777u64, v32, i3, 0x0Au32)
+            provide { marrow.Gpu = marrow.BmodGpuLayer(ctx_a) } {
+                assert marrow.Gpu.mesh_upload_v32(0u64, v32, i3, 0u32) == 0u32
+                assert marrow.Gpu.mesh_upload_v32(0x7777u64, v31, i3, 0u32) == 0u32
+                assert marrow.Gpu.mesh_upload_v32(0x7777u64, v0, i3, 0u32) == 0u32
+                assert marrow.Gpu.mesh_upload_v32(0x7777u64, v32, i0, 0u32) == 0u32
+                let mid: u32 = marrow.Gpu.mesh_upload_v32(0x7777u64, v32, i3, 0x0Au32)
                 assert mid == 1u32
                 // Replacing same asset_hash keeps handle and updates staged upload in place.
-                assert marrow.GpuV2.mesh_upload_v32(0x7777u64, v64, i3, 0x0Bu32) == mid
+                assert marrow.Gpu.mesh_upload_v32(0x7777u64, v64, i3, 0x0Bu32) == mid
             }
         }
         let b_chk: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -1447,9 +1447,9 @@ test "mrt_svc_dispatch_cross_mod_portbus_state_handles_cfg_pose_and_mesh_v32" {
         std.hot.box_put<HostBridge>(bh, move b_chk)
 
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.GpuV2 = marrow.BmodGpuLayer(ctx_a) } {
-                assert marrow.GpuV2.mesh_unregister(1u32)
-                assert !marrow.GpuV2.mesh_unregister(1u32)
+            provide { marrow.Gpu = marrow.BmodGpuLayer(ctx_a) } {
+                assert marrow.Gpu.mesh_unregister(1u32)
+                assert !marrow.Gpu.mesh_unregister(1u32)
             }
         }
         let b_after: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -2268,9 +2268,9 @@ test "mrt_svc_dispatch_read_clot_section_port_sync_state_and_close_screen" {
         provide { LiveMrtInvoker(seen) } {
             provide { marrow.BmodDataLayer(ctx_a) } {
                 let probe: [u8; 0] = []
-                assert marrow.DataV2.read_clot_section(10u8, mut probe) == CLOT_COPY_MISS
-                assert marrow.DataV2.read_clot_section(5u8, mut probe) == CLOT_COPY_MISS
-                assert marrow.DataV2.read_clot_section(14u8, mut probe) == CLOT_COPY_MISS
+                assert marrow.Data.read_clot_section(10u8, mut probe) == CLOT_COPY_MISS
+                assert marrow.Data.read_clot_section(5u8, mut probe) == CLOT_COPY_MISS
+                assert marrow.Data.read_clot_section(14u8, mut probe) == CLOT_COPY_MISS
             }
         }
 
@@ -2289,18 +2289,18 @@ test "mrt_svc_dispatch_read_clot_section_port_sync_state_and_close_screen" {
         provide { LiveMrtInvoker(seen) } {
             provide { marrow.BmodDataLayer(ctx_a) } {
                 let probe: [u8; 0] = []
-                assert marrow.DataV2.read_clot_section(10u8, mut probe) == 8i64
+                assert marrow.Data.read_clot_section(10u8, mut probe) == 8i64
                 let got: [u8; 16] = [0u8; 16]
-                assert marrow.DataV2.read_clot_section(10u8, mut got) == 8i64
+                assert marrow.Data.read_clot_section(10u8, mut got) == 8i64
                 assert wire.get_u32_le(got, 0u64) == content.CONTENT_MAGIC
                 assert wire.get_u32_le(got, 4u64) == 0xCAFE_0001u32
                 let part: [u8; 4] = [0u8; 4]
-                assert marrow.DataV2.read_clot_section(10u8, mut part) == 8i64
+                assert marrow.Data.read_clot_section(10u8, mut part) == 8i64
                 assert wire.get_u32_le(part, 0u64) == content.CONTENT_MAGIC
-                assert marrow.DataV2.read_clot_section(11u8, mut probe) == 9i64
-                assert marrow.DataV2.read_clot_section(11u8, mut got) == 9i64 && got[0u64] == 'M' && got[3u64] == '2'
-                assert marrow.DataV2.read_clot_section(12u8, mut got) == 9i64 && got[1u64] == 'M' && got[2u64] == 'D'
-                assert marrow.DataV2.read_clot_section(13u8, mut got) == 10i64 && got[4u64] == '2'
+                assert marrow.Data.read_clot_section(11u8, mut probe) == 9i64
+                assert marrow.Data.read_clot_section(11u8, mut got) == 9i64 && got[0u64] == 'M' && got[3u64] == '2'
+                assert marrow.Data.read_clot_section(12u8, mut got) == 9i64 && got[1u64] == 'M' && got[2u64] == 'D'
+                assert marrow.Data.read_clot_section(13u8, mut got) == 10i64 && got[4u64] == '2'
             }
         }
         // Undersized out_cap for requested max_bytes returns SVC_ERR_TOO_SMALL.
@@ -2356,9 +2356,9 @@ test "mrt_svc_dispatch_read_clot_section_port_sync_state_and_close_screen" {
             provide { marrow.BmodDataLayer(ctx_a) } {
                 let probe: [u8; 0] = []
                 let got: [u8; 16] = [0u8; 16]
-                assert marrow.DataV2.read_clot_section(10u8, mut probe) == CLOT_COPY_STALE
-                assert marrow.DataV2.read_clot_section(10u8, mut got) == CLOT_COPY_STALE
-                assert marrow.DataV2.read_clot_section(11u8, mut probe) == CLOT_COPY_STALE
+                assert marrow.Data.read_clot_section(10u8, mut probe) == CLOT_COPY_STALE
+                assert marrow.Data.read_clot_section(10u8, mut got) == CLOT_COPY_STALE
+                assert marrow.Data.read_clot_section(11u8, mut probe) == CLOT_COPY_STALE
             }
         }
         // Re-opening at the same slot increments generation; stale cached gen still fails closed with -2.
@@ -2368,7 +2368,7 @@ test "mrt_svc_dispatch_read_clot_section_port_sync_state_and_close_screen" {
         provide { LiveMrtInvoker(seen) } {
             provide { marrow.BmodDataLayer(ctx_a) } {
                 let probe: [u8; 0] = []
-                assert marrow.DataV2.read_clot_section(10u8, mut probe) == CLOT_COPY_STALE
+                assert marrow.Data.read_clot_section(10u8, mut probe) == CLOT_COPY_STALE
             }
         }
 
@@ -2419,8 +2419,8 @@ test "mrt_svc_dispatch_read_clot_section_port_sync_state_and_close_screen" {
         let big_out: Vec<u8> = Vec.filled<u8>(big_len, 0u8)
         provide { LiveMrtInvoker(seen) } {
             provide { marrow.BmodDataLayer(ctx_a) } {
-                assert marrow.DataV2.read_clot_section(11u8, mut big_probe) == big_len.to_i64()
-                assert marrow.DataV2.read_clot_section(11u8, mut big_out.view_of_mut()) == big_len.to_i64()
+                assert marrow.Data.read_clot_section(11u8, mut big_probe) == big_len.to_i64()
+                assert marrow.Data.read_clot_section(11u8, mut big_out.view_of_mut()) == big_len.to_i64()
             }
         }
         assert big_out[0u64] == 0x11u8 && big_out[big_len - 1u64] == 0x99u8
@@ -2593,7 +2593,7 @@ priv layer MockFusedDyn(
                     provide { marrow.BmodCoreLayer(c0), marrow.BmodUiLayer(c0) } {
                         marrow.Core.state_handle_set(0xAA01u64)
                         marrow.Core.log(.Info, "hi-alpha")
-                        let _i: marrow.Interaction = marrow.UiV2.sense_ex("ok_btn", marrow.UiRole.Button, "OK", 0.0f32, true, false, box_r)
+                        let _i: marrow.Interaction = marrow.Ui.sense_ex("ok_btn", marrow.UiRole.Button, "OK", 0.0f32, true, false, box_r)
                     }
                     provide { marrow.BmodCoreLayer(c1), marrow.BmodWorldWriteLayer(c1), marrow.BmodSaveLayer(c1) } {
                         marrow.Core.state_handle_set(0xBB02u64)
@@ -3575,16 +3575,16 @@ test "loader_find_free_slot_run_teardown_quarantine_and_simhost_port_unregister"
         assert world_mirror.PortBus.len(b2.port_bus) == 1u64
         std.hot.box_put<HostBridge>(bh, move b2)
 
-        // SimHostV2 cross-mod port_unregister rejection (parity with runtime rtw_port_unregister_for).
+        // SimHost cross-mod port_unregister rejection (parity with runtime rtw_port_unregister_for).
         let sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = std.sync.Shared.new_mutex<marrow.SimState>(marrow.SimState.new())
         defer std.sync.Shared.release_mutex<marrow.SimState>(move sim)
         let pkey: marrow.PortEndpointKey = marrow.port_endpoint_key(0i32, 5i32, 64i32, 5i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM)
         marrow.sim_set_active_mod_slot(sim, 8u16)
-        provide { marrow.SimHostV2(sim) } {
+        provide { marrow.SimHost(sim) } {
             assert marrow.WorldWrite.port_register(0i32, 5i32, 64i32, 5i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM, marrow.PORT_ACCESS_BOTH, 64i64)
         }
         marrow.sim_set_active_mod_slot(sim, 9u16)
-        provide { marrow.SimHostV2(sim) } {
+        provide { marrow.SimHost(sim) } {
             assert !marrow.WorldWrite.port_unregister(0i32, 5i32, 64i32, 5i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM)
             assert !marrow.WorldWrite.port_register(0i32, 5i32, 64i32, 5i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM, marrow.PORT_ACCESS_BOTH, 128i64)
             assert !marrow.WorldWrite.port_unregister(0i32, 6i32, 64i32, 5i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM)
@@ -3592,13 +3592,13 @@ test "loader_find_free_slot_run_teardown_quarantine_and_simhost_port_unregister"
         let .Some(kept) = marrow.sim_port_get(sim, pkey) else { assert false; return }
         assert kept.owner_mod_slot == 8u16 && kept.capacity == 64i64
         marrow.sim_set_active_mod_slot(sim, 8u16)
-        provide { marrow.SimHostV2(sim) } {
+        provide { marrow.SimHost(sim) } {
             assert marrow.WorldWrite.port_unregister(0i32, 5i32, 64i32, 5i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM)
             assert !marrow.WorldWrite.port_unregister(0i32, 5i32, 64i32, 5i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM)
         }
         assert marrow.sim_port_get(sim, pkey).is_none()
         marrow.sim_set_active_mod_slot(sim, 9u16)
-        provide { marrow.SimHostV2(sim) } {
+        provide { marrow.SimHost(sim) } {
             assert marrow.WorldWrite.port_register(0i32, 5i32, 64i32, 5i32, mesh.FACE_EAST, marrow.PORT_DOMAIN_ITEM, marrow.PORT_ACCESS_INSERT, 32i64)
         }
         let .Some(reclaimed) = marrow.sim_port_get(sim, pkey) else { assert false; return }
@@ -3826,9 +3826,9 @@ test "read_clot_section_over_32mib_returns_copy_zero_without_truncating" {
         }
         provide { LiveMrtInvoker(seen) } {
             provide { marrow.BmodDataLayer(vctx) } {
-                assert marrow.DataV2.read_clot_section(11u8, mut probe) == over_len.to_i64()
+                assert marrow.Data.read_clot_section(11u8, mut probe) == over_len.to_i64()
                 let mod_out: [u8; 64] = [0x77u8; 64]
-                assert marrow.DataV2.read_clot_section(11u8, mut mod_out) == over_len.to_i64()
+                assert marrow.Data.read_clot_section(11u8, mut mod_out) == over_len.to_i64()
                 assert mod_out[0u64] == 0x77u8 && mod_out[63u64] == 0x77u8
             }
         }
@@ -5704,14 +5704,14 @@ test "gpu_v2_custom_tex_and_terrain_dispatch_roundtrip_caps_and_zero_alloc" {
 
         // Upload 8x1 palette atlas, bind to mesh, detach, rebind, and verify HostBridge queues + SimState.
         let (mid, tid): (u32, u32) = provide { LiveMrtInvoker(seen) } {
-            provide { marrow.GpuV2 = marrow.BmodGpuLayer(vctx) } {
-                let m: u32 = marrow.GpuV2.mesh_upload_v32(0x4242u64, v32, i3, 0u32)
-                let t: u32 = marrow.GpuV2.texture_upload_rgba8(8u32, 1u32, pal, marrow.TEX_FLAG_REPEAT | 0xF00u32)
+            provide { marrow.Gpu = marrow.BmodGpuLayer(vctx) } {
+                let m: u32 = marrow.Gpu.mesh_upload_v32(0x4242u64, v32, i3, 0u32)
+                let t: u32 = marrow.Gpu.texture_upload_rgba8(8u32, 1u32, pal, marrow.TEX_FLAG_REPEAT | 0xF00u32)
                 assert m == 1u32 && t == 1u32
-                assert !marrow.GpuV2.mesh_set_texture(0u32, t)
-                assert !marrow.GpuV2.mesh_set_texture(99u32, t)
-                assert !marrow.GpuV2.mesh_set_texture(m, 99u32)
-                assert marrow.GpuV2.mesh_set_texture(m, t)
+                assert !marrow.Gpu.mesh_set_texture(0u32, t)
+                assert !marrow.Gpu.mesh_set_texture(99u32, t)
+                assert !marrow.Gpu.mesh_set_texture(m, 99u32)
+                assert marrow.Gpu.mesh_set_texture(m, t)
                 (m, t)
             }
         }
@@ -5729,8 +5729,8 @@ test "gpu_v2_custom_tex_and_terrain_dispatch_roundtrip_caps_and_zero_alloc" {
 
         // Detach (0) coalesces pending bind in place; rebind then delete cleans upload, bind, and queues delete.
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.GpuV2 = marrow.BmodGpuLayer(vctx) } {
-                assert marrow.GpuV2.mesh_set_texture(mid, 0u32)
+            provide { marrow.Gpu = marrow.BmodGpuLayer(vctx) } {
+                assert marrow.Gpu.mesh_set_texture(mid, 0u32)
             }
         }
         let b2: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -5739,11 +5739,11 @@ test "gpu_v2_custom_tex_and_terrain_dispatch_roundtrip_caps_and_zero_alloc" {
         std.hot.box_put<HostBridge>(bh, move b2)
 
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.GpuV2 = marrow.BmodGpuLayer(vctx) } {
-                assert marrow.GpuV2.mesh_set_texture(mid, tid)
-                assert marrow.GpuV2.texture_delete(tid)
-                assert !marrow.GpuV2.texture_delete(tid)
-                assert !marrow.GpuV2.mesh_set_texture(mid, tid)
+            provide { marrow.Gpu = marrow.BmodGpuLayer(vctx) } {
+                assert marrow.Gpu.mesh_set_texture(mid, tid)
+                assert marrow.Gpu.texture_delete(tid)
+                assert !marrow.Gpu.texture_delete(tid)
+                assert !marrow.Gpu.mesh_set_texture(mid, tid)
             }
         }
         let b3: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -5759,23 +5759,23 @@ test "gpu_v2_custom_tex_and_terrain_dispatch_roundtrip_caps_and_zero_alloc" {
         let px1: [u8; 4] = [1u8, 2u8, 3u8, 255u8]
         let ids: Vec<u32> = Vec.with_capacity<u32>(256u64)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.GpuV2 = marrow.BmodGpuLayer(vctx) } {
+            provide { marrow.Gpu = marrow.BmodGpuLayer(vctx) } {
                 let k: u32 = 0u32
                 while k < marrow.GPU_TEX_MAX_LIVE {
-                    let h: u32 = marrow.GpuV2.texture_upload_rgba8(1u32, 1u32, px1, 0u32)
+                    let h: u32 = marrow.Gpu.texture_upload_rgba8(1u32, 1u32, px1, 0u32)
                     assert h != 0u32
                     ids.push(h)
                     k += 1u32
                 }
-                assert marrow.GpuV2.texture_upload_rgba8(1u32, 1u32, px1, 0u32) == 0u32
-                assert marrow.GpuV2.texture_delete(ids[0u64])
-                let replacement: u32 = marrow.GpuV2.texture_upload_rgba8(1u32, 1u32, px1, 0u32)
+                assert marrow.Gpu.texture_upload_rgba8(1u32, 1u32, px1, 0u32) == 0u32
+                assert marrow.Gpu.texture_delete(ids[0u64])
+                let replacement: u32 = marrow.Gpu.texture_upload_rgba8(1u32, 1u32, px1, 0u32)
                 assert replacement != 0u32
                 // Legacy tex_destroy on custom texture also cleans up custom tracking.
-                assert marrow.GpuV2.tex_destroy(replacement)
+                assert marrow.Gpu.tex_destroy(replacement)
                 // mesh_unregister detaches attached texture and removes pending bind.
-                assert marrow.GpuV2.mesh_set_texture(mid, ids[1u64])
-                assert marrow.GpuV2.mesh_unregister(mid)
+                assert marrow.Gpu.mesh_set_texture(mid, ids[1u64])
+                assert marrow.Gpu.mesh_unregister(mid)
             }
         }
         let b4: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -5790,8 +5790,8 @@ test "gpu_v2_custom_tex_and_terrain_dispatch_roundtrip_caps_and_zero_alloc" {
 
         // terrain_host_pass inactive -> active + zero-alloc raw dispatch check.
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.GpuV2 = marrow.BmodGpuLayer(vctx) } {
-                assert marrow.GpuV2.terrain_host_pass(0u8) == 0u32
+            provide { marrow.Gpu = marrow.BmodGpuLayer(vctx) } {
+                assert marrow.Gpu.terrain_host_pass(0u8) == 0u32
             }
         }
         let b5: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -5821,14 +5821,14 @@ test "gpu_v2_custom_tex_and_terrain_dispatch_roundtrip_caps_and_zero_alloc" {
         assert lt_raw_mrt_call(abi_vtable.SVC_GPU, slot, marrow.OP_GPU_TERRAIN_REGION_SUBMIT, bad_tr_pass.view_of(), mut out4) == 4i32
         assert marrow.decode_u32_resp(out4) == .Some(0u32)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.GpuV2 = marrow.BmodGpuLayer(vctx) } {
-                assert marrow.GpuV2.terrain_region_submit(1u8, pal) == 1u32
+            provide { marrow.Gpu = marrow.BmodGpuLayer(vctx) } {
+                assert marrow.Gpu.terrain_region_submit(1u8, pal) == 1u32
                 let tk: u32 = 1u32
                 while tk < marrow.GPU_TERRAIN_REGION_MAX_PENDING {
-                    assert marrow.GpuV2.terrain_region_submit(0u8, px1) == 1u32
+                    assert marrow.Gpu.terrain_region_submit(0u8, px1) == 1u32
                     tk += 1u32
                 }
-                assert marrow.GpuV2.terrain_region_submit(0u8, px1) == 0u32
+                assert marrow.Gpu.terrain_region_submit(0u8, px1) == 0u32
             }
         }
         let b7: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -6265,15 +6265,15 @@ test "sdk_v2_focus_clipboard_chat_key_edges_runtime_dispatch_and_zero_alloc" {
             vtable_addr: 0x1000_0000u64, host_ctx: 0u64, mod_slot: slot, granted_caps: abi_vtable.SVC_ALL_MASK,
         }
 
-        // 1. UiV2.set_focus with live uh -> promotes in OP_UI_TEXT_EDIT, stages on HostBridge, clears on 0 and uh == 0.
+        // 1. Ui.set_focus with live uh -> promotes in OP_UI_TEXT_EDIT, stages on HostBridge, clears on 0 and uh == 0.
         let search_h: u64 = prim.id_hash_full("jei.overlay.search")
         let r: marrow.Rect = marrow.Rect { x: 4.0f32, y: 4.0f32, w: 120.0f32, h: 18.0f32 }
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.UiV2 = marrow.BmodUiLayer(vctx) } {
-                marrow.UiV2.set_focus(search_h)
-                let res: marrow.InputResult = marrow.UiV2.text_edit("jei.overlay.search", "abc", "", 64u32, r, 0u8)
+            provide { marrow.Ui = marrow.BmodUiLayer(vctx) } {
+                marrow.Ui.set_focus(search_h)
+                let res: marrow.InputResult = marrow.Ui.text_edit("jei.overlay.search", "abc", "", 64u32, r, 0u8)
                 assert res.focused
-                marrow.UiV2.set_focus(0u64)
+                marrow.Ui.set_focus(0u64)
             }
         }
         let u_chk: ui.UiContext = std.hot.box_take<ui.UiContext>(uh)

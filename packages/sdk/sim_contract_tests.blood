@@ -1,6 +1,6 @@
 namespace marrow
 
-// Behaviour a mod may rely on in `SimHostV2` because the runtime service
+// Behaviour a mod may rely on in `SimHost` because the runtime service
 // (`packages/runtime/loader.blood`, `svc_dispatch_*`) does the same in the game.
 
 priv fn at_pointer(s: std.sync.Shared<std.sync.Mutex<SimState>>, x: f32, y: f32) {
@@ -20,7 +20,7 @@ test "a mod sees its own screen as open until it closes it" {
     let _ = sim_add_player(s, 1u32, 0i32, Vec3d { x: 0.0f64, y: 64.0f64, z: 0.0f64 })
     // 0 is a valid screen id, so the id alone cannot tell whether a screen is open.
     let ids: [u16; 2] = [14u16, 0u16]
-    provide { SimHostV2(s) } {
+    provide { SimHost(s) } {
         assert !WorldWrite.open_screen(9u32, 14u16, 0i32, 1i32, 64i32, 2i32)
         assert !Core.gui_screen_open()
         for i in 0u64..2u64 {
@@ -33,7 +33,7 @@ test "a mod sees its own screen as open until it closes it" {
         }
     }
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| { st.gui_screen_id = 14u32 })
-    provide { SimHostV2(s) } {
+    provide { SimHost(s) } {
         assert Core.gui_screen_open()
     }
 }
@@ -58,7 +58,7 @@ test "dropping nothing, too much or nowhere spawns no item" {
         (-32769i32, 0.5f64, 64.0f64, 0.5f64),
         (32768i32, 0.5f64, 64.0f64, 0.5f64),
     ]
-    provide { SimHostV2(s) } {
+    provide { SimHost(s) } {
         for i in 0u64..11u64 {
             let (dim, x, y, z): (i32, f64, f64, f64) = nowhere[i]
             std.r#test.assert_msg(ai.EntityId.is_null(WorldWrite.drop_item(dim, Vec3d { x, y, z }, resource.stack_new(iron, 1i64))), "dim $dim, $x $y $z")
@@ -72,7 +72,7 @@ test "dropping nothing, too much or nowhere spawns no item" {
         assert ai.EntityId.is_null(WorldWrite.drop_item(0i32, here, resource.stack_new(resource.key_empty(), 1i64)))
     }
     assert dropped_count(s) == 0u64
-    provide { SimHostV2(s) } {
+    provide { SimHost(s) } {
         assert !ai.EntityId.is_null(WorldWrite.drop_item(0i32, here, resource.stack_new(iron, 1i64)))
         assert !ai.EntityId.is_null(WorldWrite.drop_item(0i32, here, resource.stack_new(iron, most)))
         let last: Vec3d = Vec3d { x: 33554431.9f64, y: 2047.9f64, z: -33554432.0f64 }
@@ -91,8 +91,8 @@ test "a read-only field keeps its text and never submits" {
         let _: bool = st.submitted_inputs.insert("note")
     })
     let r: Rect = rect(0.0f32, 0.0f32, 80.0f32, 12.0f32)
-    provide { SimHostV2(s) } {
-        let shown: InputResult = UiV2.text_edit("note", "kept", "", 32u32, r, EDIT_FLAG_READ_ONLY)
+    provide { SimHost(s) } {
+        let shown: InputResult = Ui.text_edit("note", "kept", "", 32u32, r, EDIT_FLAG_READ_ONLY)
         assert shown.value == "kept" && !shown.changed && !shown.submitted
     }
 }
@@ -101,11 +101,11 @@ test "a text field cuts at its byte limit without splitting a character" {
     let s = sim_new()
     defer sim_close(move s)
     let r: Rect = rect(0.0f32, 0.0f32, 80.0f32, 12.0f32)
-    provide { SimHostV2(s) } {
+    provide { SimHost(s) } {
         // The snowman is three bytes, so it only fits from a limit of four.
-        assert UiV2.text_edit("name", "a\u{2603}", "", 4u32, r, 0u8).value == "a\u{2603}"
-        assert UiV2.text_edit("name", "a\u{2603}", "", 3u32, r, 0u8).value == "a"
-        assert UiV2.text_edit("name", "a\u{2603}", "", 2u32, r, 0u8).value == "a"
+        assert Ui.text_edit("name", "a\u{2603}", "", 4u32, r, 0u8).value == "a\u{2603}"
+        assert Ui.text_edit("name", "a\u{2603}", "", 3u32, r, 0u8).value == "a"
+        assert Ui.text_edit("name", "a\u{2603}", "", 2u32, r, 0u8).value == "a"
     }
 }
 
@@ -116,8 +116,8 @@ test "submitting a field lasts one frame" {
         let _: bool = st.submitted_inputs.insert("name")
     })
     sim_advance_frame(s)
-    provide { SimHostV2(s) } {
-        assert !UiV2.text_edit("name", "x", "", 8u32, rect(0.0f32, 0.0f32, 80.0f32, 12.0f32), 0u8).submitted
+    provide { SimHost(s) } {
+        assert !Ui.text_edit("name", "x", "", 8u32, rect(0.0f32, 0.0f32, 80.0f32, 12.0f32), 0u8).submitted
     }
 }
 
@@ -126,18 +126,18 @@ test "slot clicks follow the vanilla gestures" {
     defer sim_close(move s)
     let r: Rect = rect(0.0f32, 0.0f32, 18.0f32, 18.0f32)
     sim_click(s, "slot")
-    provide { SimHostV2(s) } {
-        assert UiV2.slot("slot", item_view_empty(), r) == SlotAction.PickupAll
-        assert UiV2.slot("slot", item_view_empty(), r) == SlotAction.None
+    provide { SimHost(s) } {
+        assert Ui.slot("slot", item_view_empty(), r) == SlotAction.PickupAll
+        assert Ui.slot("slot", item_view_empty(), r) == SlotAction.None
     }
     std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| { let _: bool = st.right_clicks.insert("slot") })
-    provide { SimHostV2(s) } {
-        assert UiV2.slot("slot", item_view_empty(), r) == SlotAction.PickupHalf
+    provide { SimHost(s) } {
+        assert Ui.slot("slot", item_view_empty(), r) == SlotAction.PickupHalf
     }
     sim_set_key(s, KEY_LEFT_SHIFT, true)
     sim_click(s, "slot")
-    provide { SimHostV2(s) } {
-        assert UiV2.slot("slot", item_view_empty(), r) == SlotAction.QuickMove
+    provide { SimHost(s) } {
+        assert Ui.slot("slot", item_view_empty(), r) == SlotAction.QuickMove
     }
 }
 
@@ -145,13 +145,13 @@ test "a stepped slider lands on the nearest step inside its range" {
     let s = sim_new()
     defer sim_close(move s)
     let r: Rect = rect(0.0f32, 0.0f32, 100.0f32, 10.0f32)
-    provide { SimHostV2(s) } {
-        assert UiV2.drag_axis("vol", "Volume", 0.37f32, 0.0f32, 1.0f32, 0.25f32, false, r).0 == 0.25f32
-        assert UiV2.drag_axis("vol", "Volume", 0.38f32, 0.0f32, 1.0f32, 0.25f32, false, r).0 == 0.5f32
-        assert UiV2.drag_axis("vol", "Volume", 9.0f32, 0.0f32, 1.0f32, 0.25f32, false, r).0 == 1.0f32
-        assert UiV2.drag_axis("vol", "Volume", std.f32.NAN, 0.0f32, 1.0f32, 0.25f32, false, r).0 == 0.0f32
+    provide { SimHost(s) } {
+        assert Ui.drag_axis("vol", "Volume", 0.37f32, 0.0f32, 1.0f32, 0.25f32, false, r).0 == 0.25f32
+        assert Ui.drag_axis("vol", "Volume", 0.38f32, 0.0f32, 1.0f32, 0.25f32, false, r).0 == 0.5f32
+        assert Ui.drag_axis("vol", "Volume", 9.0f32, 0.0f32, 1.0f32, 0.25f32, false, r).0 == 1.0f32
+        assert Ui.drag_axis("vol", "Volume", std.f32.NAN, 0.0f32, 1.0f32, 0.25f32, false, r).0 == 0.0f32
         // A range given backwards means the same range.
-        assert UiV2.drag_axis("vol", "Volume", 0.38f32, 1.0f32, 0.0f32, 0.25f32, false, r).0 == 0.5f32
+        assert Ui.drag_axis("vol", "Volume", 0.38f32, 1.0f32, 0.0f32, 0.25f32, false, r).0 == 0.5f32
     }
 }
 
@@ -160,16 +160,16 @@ test "a popover cannot pop the clip of the panel below it" {
     defer sim_close(move s)
     at_pointer(s, 50.0f32, 50.0f32)
     let whole: Rect = rect(0.0f32, 0.0f32, 100.0f32, 100.0f32)
-    provide { SimHostV2(s) } {
-        UiV2.push_clip(rect(0.0f32, 0.0f32, 10.0f32, 10.0f32))
-        assert !UiV2.hit_test(whole)
-        UiV2.push_layer(UiLayer.Popover)
-        assert UiV2.hit_test(whole)
-        UiV2.pop_clip()
-        UiV2.pop_layer()
-        assert !UiV2.hit_test(whole)
-        UiV2.pop_clip()
-        assert UiV2.hit_test(whole)
+    provide { SimHost(s) } {
+        Ui.push_clip(rect(0.0f32, 0.0f32, 10.0f32, 10.0f32))
+        assert !Ui.hit_test(whole)
+        Ui.push_layer(UiLayer.Popover)
+        assert Ui.hit_test(whole)
+        Ui.pop_clip()
+        Ui.pop_layer()
+        assert !Ui.hit_test(whole)
+        Ui.pop_clip()
+        assert Ui.hit_test(whole)
     }
 }
 
@@ -179,9 +179,9 @@ test "a tooltip stays on screen and clear of the pointer in every corner" {
     let corners: [(f32, f32); 4] = [(20.0f32, 10.0f32), (1900.0f32, 10.0f32), (20.0f32, 1070.0f32), (1900.0f32, 1070.0f32)]
     for (x, y) in corners {
         at_pointer(s, x, y)
-        provide { SimHostV2(s) } {
-            let t: Rect = UiV2.begin_tooltip("tip", 60.0f32, 24.0f32)
-            UiV2.pop_layer()
+        provide { SimHost(s) } {
+            let t: Rect = Ui.begin_tooltip("tip", 60.0f32, 24.0f32)
+            Ui.pop_layer()
             assert t.w == 60.0f32 && t.h == 24.0f32
             assert t.x >= 4.0f32 && t.x + t.w <= 1916.0f32
             assert t.y >= 4.0f32 && t.y + t.h <= 1076.0f32
@@ -194,7 +194,7 @@ test "a tooltip stays on screen and clear of the pointer in every corner" {
 test "fill_box includes both corners in any order" {
     let s = sim_new()
     defer sim_close(move s)
-    provide { SimHostV2(s) } {
+    provide { SimHost(s) } {
         WorldWrite.fill_box(0i32, 3i32, 70i32, -1i32, 1i32, 68i32, -4i32, 7u32)
         assert WorldRead.get_block(0i32, 1i32, 68i32, -4i32) == 7u32
         assert WorldRead.get_block(0i32, 3i32, 70i32, -1i32) == 7u32
@@ -219,7 +219,7 @@ test "a raycast reports the near face and the distance from all six sides" {
         (Vec3d { x: -3.25f64, y: 64.5f64, z: 0.5f64 }, Vec3d { x: 1.0f64, y: 0.0f64, z: 0.0f64 }, mesh.FACE_WEST),
         (Vec3d { x: 4.25f64, y: 64.5f64, z: 0.5f64 }, Vec3d { x: -1.0f64, y: 0.0f64, z: 0.0f64 }, mesh.FACE_EAST),
     ]
-    provide { SimHostV2(s) } {
+    provide { SimHost(s) } {
         WorldWrite.set_block(0i32, 0i32, 64i32, 0i32, 12u32)
         for (from, toward, face) in rays {
             let .Some(hit) = WorldRead.raycast(0i32, from, toward, 3.25f32) else {
@@ -237,7 +237,7 @@ test "a raycast reports the near face and the distance from all six sides" {
 test "damage to a mob that is gone is cancelled" {
     let s = sim_new()
     defer sim_close(move s)
-    let mob: ai.EntityId = provide { SimHostV2(s) } {
+    let mob: ai.EntityId = provide { SimHost(s) } {
         let spawned: ai.EntityId = WorldWrite.spawn_entity(9u32, 0i32, Vec3d { x: 0.0f64, y: 64.0f64, z: 0.0f64 }, 0.3f32, 1.8f32, 5.0f32)
         assert !WorldWrite.apply_damage(spawned, 1u64, 2.0f32, ai.ENTITY_NULL).cancelled
         spawned
@@ -246,7 +246,7 @@ test "damage to a mob that is gone is cancelled" {
         ai.EntityWorld.despawn(mut st.entities, mob)
     })
     assert gone
-    provide { SimHostV2(s) } {
+    provide { SimHost(s) } {
         let late: DamageEvent = WorldWrite.apply_damage(mob, 1u64, 2.0f32, ai.ENTITY_NULL)
         assert late.cancelled && late.final_damage == 0.0f32
     }
@@ -258,7 +258,7 @@ test "simulating a storage transfer moves nothing and foreign kinds are refused"
     let iron: resource.ResourceKey = resource.key_new(resource.ResourceKind.Item, 5u32, 0u32)
     let water: resource.ResourceKey = resource.key_new(resource.ResourceKind.Fluid, 5u32, 0u32)
     sim_add_storage_port(s, 0i32, 2i32, 64i32, 0i32, 0x3Fu8, resource.kind_mask_bit(resource.ResourceKind.Item), 1u64, 64i64)
-    provide { SimHostV2(s) } {
+    provide { SimHost(s) } {
         assert WorldWrite.storage_transfer(0i32, 2i32, 64i32, 0i32, mesh.FACE_UP, water, 10i64, false).moved == 0i64
         assert WorldWrite.storage_transfer(0i32, 2i32, 64i32, 0i32, mesh.FACE_UP, iron, 100i64, true)
             == TransferResult { moved: 64i64, remaining: 36i64, simulated: true }
@@ -274,11 +274,11 @@ test "a mod cannot unregister a port another mod owns" {
     let s = sim_new()
     defer sim_close(move s)
     sim_set_active_mod_slot(s, 1u16)
-    provide { SimHostV2(s) } {
+    provide { SimHost(s) } {
         assert WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM, PORT_ACCESS_BOTH, 64i64)
     }
     sim_set_active_mod_slot(s, 2u16)
-    provide { SimHostV2(s) } {
+    provide { SimHost(s) } {
         assert !WorldWrite.port_unregister(0i32, 0i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM)
     }
     assert sim_port_get(s, port_endpoint_key(0i32, 0i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM)).is_some()
@@ -287,7 +287,7 @@ test "a mod cannot unregister a port another mod owns" {
 test "saving a blob marks the world dirty" {
     let s = sim_new()
     defer sim_close(move s)
-    provide { SimHostV2(s) } { assert Save.save_blob(1u64, "x") }
+    provide { SimHost(s) } { assert Save.save_blob(1u64, "x") }
     assert std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool { st.save_dirty })
 }
 
@@ -299,8 +299,8 @@ test "only the four compiled sections can be read" {
     while id <= 14u8 {
         sim_set_clot_section(s, id, [id])
         let want: i64 = if id >= 10u8 && id <= 13u8 { 1i64 } else { -1i64 }
-        provide { SimHostV2(s) } {
-            std.test.assert_eq("section ${id}", DataV2.read_clot_section(id, mut empty), want)
+        provide { SimHost(s) } {
+            std.test.assert_eq("section ${id}", Data.read_clot_section(id, mut empty), want)
         }
         id += 1u8
     }
@@ -311,7 +311,7 @@ test "a packet longer than the buffer still reports its full length" {
     defer sim_close(move s)
     sim_push_packet(s, 7u64, 3u32, "hello")
     let small: [u8; 2] = [0u8; 2]
-    provide { SimHostV2(s) } {
+    provide { SimHost(s) } {
         assert Net.recv(7u64, mut small) == .Some((3u32, 5u32))
         assert small[0u64] == 'h' && small[1u64] == 'e'
         assert Net.recv(7u64, mut small).is_none()
