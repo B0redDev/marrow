@@ -303,27 +303,19 @@ priv fn shk_box_valid(slot: ShowcaseLiveBox) -> bool {
 }
 
 priv fn shk_try_claim_existing() -> ShowcaseLiveClaim needs { marrow.Core } {
-    let h: u64 = marrow.Core.state_handle_get()
-    if h == 0u64 {
-        return .Missing
-    }
-    match std.hot.try_box_claim<ShowcaseLiveBox>(h) {
-        .Claimed { value } => {
-            if shk_box_valid(value) {
-                .Ready { handle: h, persisted: true, slot: move value }
+    match marrow.state_try_claim<ShowcaseLiveBox>() {
+        .Ready { lease } => {
+            if shk_box_valid(lease.value) {
+                let marrow.StateLease { handle, value } = move lease
+                .Ready { handle, persisted: handle != 0u64, slot: move value }
             } else {
-                let _: Option<ShowcaseLiveBox> = std.hot.try_box_put<ShowcaseLiveBox>(h, move value)
-                let _: bool = std.hot.try_box_drop<ShowcaseLiveBox>(h)
-                marrow.Core.state_handle_set(0u64)
+                marrow.state_release<ShowcaseLiveBox>(move lease)
+                marrow.state_drop<ShowcaseLiveBox>()
                 .Missing
             }
         }
         .Busy => .Busy,
-        .Invalid => {
-            // Do not call try_box_drop on an invalid handle that may belong to another type.
-            marrow.Core.state_handle_set(0u64)
-            .Missing
-        }
+        .Missing => .Missing,
     }
 }
 
@@ -333,53 +325,23 @@ priv fn shk_acquire_live_box() -> ShowcaseLiveAcquire needs { marrow.Core } {
         .Busy => return .Busy,
         .Missing => {},
     }
-    let new_h: u64 = match std.hot.try_box_new_shared<ShowcaseLiveBox>(shk_fresh_box()) {
-        .Ok(val) => val,
-        .Err(err_box) => return .Ready { handle: 0u64, persisted: false, slot: move err_box },
-    }
-    marrow.Core.state_handle_set(new_h)
-    if marrow.Core.state_handle_get() != new_h {
-        let fallback: ShowcaseLiveBox = std.hot.try_box_into_inner<ShowcaseLiveBox>(new_h) ?? shk_fresh_box()
-        return .Ready { handle: 0u64, persisted: false, slot: move fallback }
-    }
-    match std.hot.try_box_claim<ShowcaseLiveBox>(new_h) {
-        .Claimed { value } => .Ready { handle: new_h, persisted: true, slot: move value },
-        .Busy => .Busy,
-        .Invalid => {
-            marrow.Core.state_handle_set(0u64)
-            .Ready { handle: 0u64, persisted: false, slot: shk_fresh_box() }
+    match marrow.state_init<ShowcaseLiveBox>(shk_fresh_box()) {
+        .Some(lease) => {
+            let marrow.StateLease { handle, value } = move lease
+            .Ready { handle, persisted: handle != 0u64, slot: move value }
         }
+        .None => .Busy,
     }
 }
 
 priv fn shk_release_live_box(handle: u64, persisted: bool, move slot: ShowcaseLiveBox) {
-    if persisted && handle != 0u64 {
-        let _: Option<ShowcaseLiveBox> = std.hot.try_box_put<ShowcaseLiveBox>(handle, move slot)
-    }
+    let h: u64 = if persisted { handle } else { 0u64 }
+    marrow.state_release<ShowcaseLiveBox>(marrow.StateLease { handle: h, value: move slot })
 }
 
-/// Drops any resident `std.hot` `ShowcaseState` box and resets the mod slot's `marrow.Core`
-/// state handle to `0`. Idempotent when idle, stale, or pointing at a foreign-type handle
-/// (foreign boxes are cleared from the slot without being dropped).
+/// Drops any resident `ShowcaseState` box and resets the mod slot's `marrow.Core` state handle.
 pub fn reset_showcase_v2_state() needs { marrow.Core } {
-    let h: u64 = marrow.Core.state_handle_get()
-    if h == 0u64 {
-        return
-    }
-    match std.hot.try_box_claim<ShowcaseLiveBox>(h) {
-        .Claimed { value } => {
-            let valid: bool = shk_box_valid(value)
-            let _: Option<ShowcaseLiveBox> = std.hot.try_box_put<ShowcaseLiveBox>(h, move value)
-            if valid {
-                let _: bool = std.hot.try_box_drop<ShowcaseLiveBox>(h)
-            }
-            marrow.Core.state_handle_set(0u64)
-        }
-        .Busy => {}
-        .Invalid => {
-            marrow.Core.state_handle_set(0u64)
-        }
-    }
+    marrow.state_drop<ShowcaseLiveBox>()
 }
 
 /// Returns a read-only `ShowcaseLiveSnapshot` of the anchored `ShowcaseState` box, or an

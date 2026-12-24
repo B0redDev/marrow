@@ -5745,27 +5745,19 @@ priv fn ehk_snapshot_of(live: EmberLiveState, persisted: bool) -> EmberLiveSnaps
 }
 
 priv fn ehk_try_claim_existing() -> EmberLiveClaim needs { marrow.Core } {
-    let h: u64 = marrow.Core.state_handle_get()
-    if h == 0u64 {
-        return .Missing
-    }
-    match std.hot.try_box_claim<EmberLiveBox>(h) {
-        .Claimed { value } => {
-            if ehk_box_valid(value) {
-                .Ready { handle: h, persisted: true, slot: move value }
+    match marrow.state_try_claim<EmberLiveBox>() {
+        .Ready { lease } => {
+            if ehk_box_valid(lease.value) {
+                let marrow.StateLease { handle, value } = move lease
+                .Ready { handle, persisted: handle != 0u64, slot: move value }
             } else {
-                let _: Option<EmberLiveBox> = std.hot.try_box_put<EmberLiveBox>(h, move value)
-                let _: bool = std.hot.try_box_drop<EmberLiveBox>(h)
-                marrow.Core.state_handle_set(0u64)
+                marrow.state_release<EmberLiveBox>(move lease)
+                marrow.state_drop<EmberLiveBox>()
                 .Missing
             }
         }
         .Busy => .Busy,
-        .Invalid => {
-            // Never call try_box_drop on an invalid handle that may belong to another type.
-            marrow.Core.state_handle_set(0u64)
-            .Missing
-        }
+        .Missing => .Missing,
     }
 }
 
@@ -5775,53 +5767,24 @@ priv fn ehk_acquire_live_box() -> EmberLiveAcquire needs { marrow.Core } {
         .Busy => return .Busy,
         .Missing => {},
     }
-    let new_h: u64 = match std.hot.try_box_new_shared<EmberLiveBox>(ehk_fresh_box()) {
-        .Ok(val) => val,
-        .Err(err_box) => return .Ready { handle: 0u64, persisted: false, slot: move err_box },
-    }
-    marrow.Core.state_handle_set(new_h)
-    if marrow.Core.state_handle_get() != new_h {
-        let fallback: EmberLiveBox = std.hot.try_box_into_inner<EmberLiveBox>(new_h) ?? ehk_fresh_box()
-        return .Ready { handle: 0u64, persisted: false, slot: move fallback }
-    }
-    match std.hot.try_box_claim<EmberLiveBox>(new_h) {
-        .Claimed { value } => .Ready { handle: new_h, persisted: true, slot: move value },
-        .Busy => .Busy,
-        .Invalid => {
-            marrow.Core.state_handle_set(0u64)
-            .Ready { handle: 0u64, persisted: false, slot: ehk_fresh_box() }
+    match marrow.state_init<EmberLiveBox>(ehk_fresh_box()) {
+        .Some(lease) => {
+            let marrow.StateLease { handle, value } = move lease
+            .Ready { handle, persisted: handle != 0u64, slot: move value }
         }
+        .None => .Busy,
     }
 }
 
 priv fn ehk_release_live_box(handle: u64, persisted: bool, move slot: EmberLiveBox) {
-    if persisted && handle != 0u64 {
-        let _: Option<EmberLiveBox> = std.hot.try_box_put<EmberLiveBox>(handle, move slot)
-    }
+    let h: u64 = if persisted { handle } else { 0u64 }
+    marrow.state_release<EmberLiveBox>(marrow.StateLease { handle: h, value: move slot })
 }
 
-/// Drops any resident `std.hot` `EmberLiveState` box and clears `marrow.Core.state_handle_set(0)`
-/// without erasing `EMBER_COLOR_CFG_KEY` or `EMBER_HUD_OPEN_CFG_KEY`. Idempotent when idle,
-/// stale, or foreign-typed (foreign boxes are cleared from the slot without being dropped).
+/// Drops any resident `EmberLiveState` box and resets the mod slot's `marrow.Core` state handle
+/// without erasing `EMBER_COLOR_CFG_KEY` or `EMBER_HUD_OPEN_CFG_KEY`.
 pub fn reset_live_state() needs { marrow.Core } {
-    let h: u64 = marrow.Core.state_handle_get()
-    if h == 0u64 {
-        return
-    }
-    match std.hot.try_box_claim<EmberLiveBox>(h) {
-        .Claimed { value } => {
-            let valid: bool = ehk_box_valid(value)
-            let _: Option<EmberLiveBox> = std.hot.try_box_put<EmberLiveBox>(h, move value)
-            if valid {
-                let _: bool = std.hot.try_box_drop<EmberLiveBox>(h)
-            }
-            marrow.Core.state_handle_set(0u64)
-        }
-        .Busy => {}
-        .Invalid => {
-            marrow.Core.state_handle_set(0u64)
-        }
-    }
+    marrow.state_drop<EmberLiveBox>()
 }
 
 /// Returns a read-only `EmberLiveSnapshot` of the active live state, or an empty

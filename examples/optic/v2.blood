@@ -381,27 +381,19 @@ priv fn ohk_box_valid(slot: OpticLiveBox) -> bool {
 }
 
 priv fn ohk_try_claim_existing() -> OpticLiveClaim needs { marrow.Core } {
-    let h: u64 = marrow.Core.state_handle_get()
-    if h == 0u64 {
-        return .Missing
-    }
-    match std.hot.try_box_claim<OpticLiveBox>(h) {
-        .Claimed { value } => {
-            if ohk_box_valid(value) {
-                .Ready { handle: h, persisted: true, slot: move value }
+    match marrow.state_try_claim<OpticLiveBox>() {
+        .Ready { lease } => {
+            if ohk_box_valid(lease.value) {
+                let marrow.StateLease { handle, value } = move lease
+                .Ready { handle, persisted: handle != 0u64, slot: move value }
             } else {
-                let _: Option<OpticLiveBox> = std.hot.try_box_put<OpticLiveBox>(h, move value)
-                let _: bool = std.hot.try_box_drop<OpticLiveBox>(h)
-                marrow.Core.state_handle_set(0u64)
+                marrow.state_release<OpticLiveBox>(move lease)
+                marrow.state_drop<OpticLiveBox>()
                 .Missing
             }
         }
         .Busy => .Busy,
-        .Invalid => {
-            // Do not call try_box_drop on an invalid handle that may belong to another type.
-            marrow.Core.state_handle_set(0u64)
-            .Missing
-        }
+        .Missing => .Missing,
     }
 }
 
@@ -411,53 +403,23 @@ priv fn ohk_acquire_live_box() -> OpticLiveAcquire needs { marrow.Core } {
         .Busy => return .Busy,
         .Missing => {},
     }
-    let new_h: u64 = match std.hot.try_box_new_shared<OpticLiveBox>(ohk_fresh_box()) {
-        .Ok(val) => val,
-        .Err(err_box) => return .Ready { handle: 0u64, persisted: false, slot: move err_box },
-    }
-    marrow.Core.state_handle_set(new_h)
-    if marrow.Core.state_handle_get() != new_h {
-        let fallback: OpticLiveBox = std.hot.try_box_into_inner<OpticLiveBox>(new_h) ?? ohk_fresh_box()
-        return .Ready { handle: 0u64, persisted: false, slot: move fallback }
-    }
-    match std.hot.try_box_claim<OpticLiveBox>(new_h) {
-        .Claimed { value } => .Ready { handle: new_h, persisted: true, slot: move value },
-        .Busy => .Busy,
-        .Invalid => {
-            marrow.Core.state_handle_set(0u64)
-            .Ready { handle: 0u64, persisted: false, slot: ohk_fresh_box() }
+    match marrow.state_init<OpticLiveBox>(ohk_fresh_box()) {
+        .Some(lease) => {
+            let marrow.StateLease { handle, value } = move lease
+            .Ready { handle, persisted: handle != 0u64, slot: move value }
         }
+        .None => .Busy,
     }
 }
 
 priv fn ohk_release_live_box(handle: u64, persisted: bool, move slot: OpticLiveBox) {
-    if persisted && handle != 0u64 {
-        let _: Option<OpticLiveBox> = std.hot.try_box_put<OpticLiveBox>(handle, move slot)
-    }
+    let h: u64 = if persisted { handle } else { 0u64 }
+    marrow.state_release<OpticLiveBox>(marrow.StateLease { handle: h, value: move slot })
 }
 
-/// Drops any resident `std.hot` `OpticState` box and resets the mod slot's `marrow.Core`
-/// state handle to `0`. Idempotent when idle, stale, or pointing at a foreign-type handle
-/// (foreign boxes are cleared from the slot without being dropped).
+/// Drops any resident `OpticState` box and resets the mod slot's `marrow.Core` state handle.
 pub fn reset_optic_v2_state() needs { marrow.Core } {
-    let h: u64 = marrow.Core.state_handle_get()
-    if h == 0u64 {
-        return
-    }
-    match std.hot.try_box_claim<OpticLiveBox>(h) {
-        .Claimed { value } => {
-            let valid: bool = ohk_box_valid(value)
-            let _: Option<OpticLiveBox> = std.hot.try_box_put<OpticLiveBox>(h, move value)
-            if valid {
-                let _: bool = std.hot.try_box_drop<OpticLiveBox>(h)
-            }
-            marrow.Core.state_handle_set(0u64)
-        }
-        .Busy => {}
-        .Invalid => {
-            marrow.Core.state_handle_set(0u64)
-        }
-    }
+    marrow.state_drop<OpticLiveBox>()
 }
 
 /// Returns a read-only `OpticLiveSnapshot` of the anchored `OpticState` box, or an empty

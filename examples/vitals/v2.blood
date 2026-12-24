@@ -304,27 +304,19 @@ priv fn vhk_box_valid(slot: VitalsLiveBox) -> bool {
 }
 
 priv fn vhk_try_claim_existing() -> VitalsLiveClaim needs { marrow.Core } {
-    let h: u64 = marrow.Core.state_handle_get()
-    if h == 0u64 {
-        return .Missing
-    }
-    match std.hot.try_box_claim<VitalsLiveBox>(h) {
-        .Claimed { value } => {
-            if vhk_box_valid(value) {
-                .Ready { handle: h, persisted: true, slot: move value }
+    match marrow.state_try_claim<VitalsLiveBox>() {
+        .Ready { lease } => {
+            if vhk_box_valid(lease.value) {
+                let marrow.StateLease { handle, value } = move lease
+                .Ready { handle, persisted: handle != 0u64, slot: move value }
             } else {
-                let _: Option<VitalsLiveBox> = std.hot.try_box_put<VitalsLiveBox>(h, move value)
-                let _: bool = std.hot.try_box_drop<VitalsLiveBox>(h)
-                marrow.Core.state_handle_set(0u64)
+                marrow.state_release<VitalsLiveBox>(move lease)
+                marrow.state_drop<VitalsLiveBox>()
                 .Missing
             }
         }
         .Busy => .Busy,
-        .Invalid => {
-            // Do not call try_box_drop on an invalid handle that may belong to another type.
-            marrow.Core.state_handle_set(0u64)
-            .Missing
-        }
+        .Missing => .Missing,
     }
 }
 
@@ -335,53 +327,23 @@ priv fn vhk_acquire_live_box() -> VitalsLiveAcquire needs { marrow.Core } {
         .Missing => {},
     }
     let initial_cfg: VitalsV2Config = read_vitals_config_v2()
-    let new_h: u64 = match std.hot.try_box_new_shared<VitalsLiveBox>(vhk_fresh_box_with_cfg(initial_cfg)) {
-        .Ok(val) => val,
-        .Err(err_box) => return .Ready { handle: 0u64, persisted: false, fresh: true, slot: move err_box },
-    }
-    marrow.Core.state_handle_set(new_h)
-    if marrow.Core.state_handle_get() != new_h {
-        let fallback: VitalsLiveBox = std.hot.try_box_into_inner<VitalsLiveBox>(new_h) ?? vhk_fresh_box_with_cfg(initial_cfg)
-        return .Ready { handle: 0u64, persisted: false, fresh: true, slot: move fallback }
-    }
-    match std.hot.try_box_claim<VitalsLiveBox>(new_h) {
-        .Claimed { value } => .Ready { handle: new_h, persisted: true, fresh: true, slot: move value },
-        .Busy => .Busy,
-        .Invalid => {
-            marrow.Core.state_handle_set(0u64)
-            .Ready { handle: 0u64, persisted: false, fresh: true, slot: vhk_fresh_box_with_cfg(initial_cfg) }
+    match marrow.state_init<VitalsLiveBox>(vhk_fresh_box_with_cfg(initial_cfg)) {
+        .Some(lease) => {
+            let marrow.StateLease { handle, value } = move lease
+            .Ready { handle, persisted: handle != 0u64, fresh: true, slot: move value }
         }
+        .None => .Busy,
     }
 }
 
 priv fn vhk_release_live_box(handle: u64, persisted: bool, move slot: VitalsLiveBox) {
-    if persisted && handle != 0u64 {
-        let _: Option<VitalsLiveBox> = std.hot.try_box_put<VitalsLiveBox>(handle, move slot)
-    }
+    let h: u64 = if persisted { handle } else { 0u64 }
+    marrow.state_release<VitalsLiveBox>(marrow.StateLease { handle: h, value: move slot })
 }
 
-/// Drops any resident `std.hot` `VitalsState` box and resets the mod slot's `marrow.Core`
-/// state handle to `0`. Idempotent when idle, stale, or pointing at a foreign-type handle
-/// (foreign boxes are cleared from the slot without being dropped).
+/// Drops any resident `VitalsState` box and resets the mod slot's `marrow.Core` state handle.
 pub fn reset_vitals_v2_state() needs { marrow.Core } {
-    let h: u64 = marrow.Core.state_handle_get()
-    if h == 0u64 {
-        return
-    }
-    match std.hot.try_box_claim<VitalsLiveBox>(h) {
-        .Claimed { value } => {
-            let valid: bool = vhk_box_valid(value)
-            let _: Option<VitalsLiveBox> = std.hot.try_box_put<VitalsLiveBox>(h, move value)
-            if valid {
-                let _: bool = std.hot.try_box_drop<VitalsLiveBox>(h)
-            }
-            marrow.Core.state_handle_set(0u64)
-        }
-        .Busy => {}
-        .Invalid => {
-            marrow.Core.state_handle_set(0u64)
-        }
-    }
+    marrow.state_drop<VitalsLiveBox>()
 }
 
 /// Returns a read-only `VitalsLiveSnapshot` of the anchored `VitalsState` box, or an empty

@@ -748,27 +748,19 @@ priv fn shk_snapshot_of(st: SiphonLiveState, persisted: bool) -> SiphonLiveSnaps
 }
 
 priv fn shk_try_claim_existing() -> SiphonLiveClaim needs { marrow.Core } {
-    let h: u64 = marrow.Core.state_handle_get()
-    if h == 0u64 {
-        return .Missing
-    }
-    match std.hot.try_box_claim<SiphonLiveBox>(h) {
-        .Claimed { value } => {
-            if shk_box_valid(value) {
-                .Ready { handle: h, persisted: true, slot: move value }
+    match marrow.state_try_claim<SiphonLiveBox>() {
+        .Ready { lease } => {
+            if shk_box_valid(lease.value) {
+                let marrow.StateLease { handle, value } = move lease
+                .Ready { handle, persisted: handle != 0u64, slot: move value }
             } else {
-                let _: Option<SiphonLiveBox> = std.hot.try_box_put<SiphonLiveBox>(h, move value)
-                let _: bool = std.hot.try_box_drop<SiphonLiveBox>(h)
-                marrow.Core.state_handle_set(0u64)
+                marrow.state_release<SiphonLiveBox>(move lease)
+                marrow.state_drop<SiphonLiveBox>()
                 .Missing
             }
         }
         .Busy => .Busy,
-        .Invalid => {
-            // Never call try_box_drop on an invalid handle that may belong to another type.
-            marrow.Core.state_handle_set(0u64)
-            .Missing
-        }
+        .Missing => .Missing,
     }
 }
 
@@ -778,29 +770,18 @@ priv fn shk_acquire_live_box() -> SiphonLiveAcquire needs { marrow.Core } {
         .Busy => return .Busy,
         .Missing => {},
     }
-    let new_h: u64 = match std.hot.try_box_new_shared<SiphonLiveBox>(shk_fresh_box()) {
-        .Ok(val) => val,
-        .Err(err_box) => return .Ready { handle: 0u64, persisted: false, slot: move err_box },
-    }
-    marrow.Core.state_handle_set(new_h)
-    if marrow.Core.state_handle_get() != new_h {
-        let fallback: SiphonLiveBox = std.hot.try_box_into_inner<SiphonLiveBox>(new_h) ?? shk_fresh_box()
-        return .Ready { handle: 0u64, persisted: false, slot: move fallback }
-    }
-    match std.hot.try_box_claim<SiphonLiveBox>(new_h) {
-        .Claimed { value } => .Ready { handle: new_h, persisted: true, slot: move value },
-        .Busy => .Busy,
-        .Invalid => {
-            marrow.Core.state_handle_set(0u64)
-            .Ready { handle: 0u64, persisted: false, slot: shk_fresh_box() }
+    match marrow.state_init<SiphonLiveBox>(shk_fresh_box()) {
+        .Some(lease) => {
+            let marrow.StateLease { handle, value } = move lease
+            .Ready { handle, persisted: handle != 0u64, slot: move value }
         }
+        .None => .Busy,
     }
 }
 
 priv fn shk_release_live_box(handle: u64, persisted: bool, move slot: SiphonLiveBox) {
-    if persisted && handle != 0u64 {
-        let _: Option<SiphonLiveBox> = std.hot.try_box_put<SiphonLiveBox>(handle, move slot)
-    }
+    let h: u64 = if persisted { handle } else { 0u64 }
+    marrow.state_release<SiphonLiveBox>(marrow.StateLease { handle: h, value: move slot })
 }
 
 priv fn v2_disabled_link() -> SiphonLink {
@@ -846,28 +827,10 @@ priv fn shk_hydrate(mut st: SiphonLiveState) needs { marrow.Save } {
     st.hydrated = true
 }
 
-/// Drops any resident `std.hot` `SiphonLiveState` box and clears `marrow.Core.state_handle_set(0)`
-/// without erasing `DEFAULT_SIPHON_SAVE_KEY`. Idempotent when idle, stale, or foreign-typed
-/// (foreign boxes are cleared from the slot without being dropped).
+/// Drops any resident `SiphonLiveState` box and resets the mod slot's `marrow.Core` state handle
+/// without erasing `DEFAULT_SIPHON_SAVE_KEY`.
 pub fn reset_live_state() needs { marrow.Core } {
-    let h: u64 = marrow.Core.state_handle_get()
-    if h == 0u64 {
-        return
-    }
-    match std.hot.try_box_claim<SiphonLiveBox>(h) {
-        .Claimed { value } => {
-            let valid: bool = shk_box_valid(value)
-            let _: Option<SiphonLiveBox> = std.hot.try_box_put<SiphonLiveBox>(h, move value)
-            if valid {
-                let _: bool = std.hot.try_box_drop<SiphonLiveBox>(h)
-            }
-            marrow.Core.state_handle_set(0u64)
-        }
-        .Busy => {}
-        .Invalid => {
-            marrow.Core.state_handle_set(0u64)
-        }
-    }
+    marrow.state_drop<SiphonLiveBox>()
 }
 
 /// Returns a read-only `SiphonLiveSnapshot` of the active live state, or an empty

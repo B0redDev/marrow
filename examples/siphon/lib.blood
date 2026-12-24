@@ -904,6 +904,7 @@ test "siphon_manifest_parses_cleanly" {
     assert parsed.mc[2u64] == "26.1.2"
     let expected_caps: u64 = manifest.CAP_GEN
         | manifest.CAP_MACHINE
+        | manifest.CAP_RENDER
         | manifest.CAP_HUD
         | manifest.CAP_NET
         | manifest.CAP_INPUT
