@@ -1,0 +1,576 @@
+package com.marrow.hostcore;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.classfile.ClassBuilder;
+import java.lang.classfile.ClassElement;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassHierarchyResolver;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.ClassTransform;
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.CodeElement;
+import java.lang.classfile.CodeTransform;
+import java.lang.classfile.FieldModel;
+import java.lang.classfile.Label;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.MethodTransform;
+import java.lang.classfile.TypeKind;
+import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.classfile.instruction.ReturnInstruction;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
+import java.lang.reflect.AccessFlag;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+
+/**
+ * JDK 25 {@link java.lang.classfile} bytecode hooker.
+ *
+ * <p>Replaces manual constant-pool, branch-offset, and {@code StackMapTable} rewriting with the
+ * standard JDK Class-File API. Untouched methods are copied verbatim; transformed methods have
+ * their {@code StackMapTable} frames generated automatically using the supplied
+ * {@link ClassHierarchyResolver}.
+ */
+public final class ClassFileHooker {
+
+    private ClassFileHooker() {}
+
+    /** Injection or rewrite point for a {@link Hook}. */
+    public enum Point {
+        HEAD,
+        HEAD_VETO,
+        TAIL,
+        BEFORE_INVOKE,
+        AFTER_INVOKE,
+        REDIRECT_INVOKE,
+        HEAD_FILTER_INT_ARG0,
+        HEAD_FILTER_INT_ARG1_FROM_01
+    }
+
+    /** Argument pushed onto the operand stack before invoking a static hook helper. */
+    public sealed interface Arg {
+        record This() implements Arg {}
+        record Local(TypeKind kind, int slot) implements Arg {
+            public Local {
+                Objects.requireNonNull(kind, "kind");
+                if (slot < 0) {
+                    throw new IllegalArgumentException("Negative local slot: " + slot);
+                }
+            }
+        }
+        record IntConst(int value) implements Arg {}
+        record LongConst(long value) implements Arg {}
+        record FloatConst(float value) implements Arg {}
+        record DoubleConst(double value) implements Arg {}
+        record StringConst(String value) implements Arg {
+            public StringConst {
+                Objects.requireNonNull(value, "value");
+            }
+        }
+        record NullConst() implements Arg {}
+
+        Arg THIS = new This();
+        Arg NULL = new NullConst();
+
+        static Arg iload(int slot) { return new Local(TypeKind.INT, slot); }
+        static Arg lload(int slot) { return new Local(TypeKind.LONG, slot); }
+        static Arg fload(int slot) { return new Local(TypeKind.FLOAT, slot); }
+        static Arg dload(int slot) { return new Local(TypeKind.DOUBLE, slot); }
+        static Arg aload(int slot) { return new Local(TypeKind.REFERENCE, slot); }
+        static Arg iconst(int value) { return new IntConst(value); }
+        static Arg lconst(long value) { return new LongConst(value); }
+        static Arg fconst(float value) { return new FloatConst(value); }
+        static Arg dconst(double value) { return new DoubleConst(value); }
+        static Arg sconst(String value) { return new StringConst(value); }
+
+        default void emit(CodeBuilder cb) {
+            switch (this) {
+                case This() -> cb.aload(0);
+                case Local(TypeKind kind, int slot) -> cb.loadLocal(kind, slot);
+                case IntConst(int value) -> cb.loadConstant(value);
+                case LongConst(long value) -> cb.loadConstant(value);
+                case FloatConst(float value) -> cb.loadConstant(value);
+                case DoubleConst(double value) -> cb.loadConstant(value);
+                case StringConst(String value) -> cb.loadConstant(value);
+                case NullConst() -> cb.aconst_null();
+            }
+        }
+    }
+
+    /**
+     * Matcher for an invoke instruction inside a method body.
+     *
+     * @param owner internal class name (for example {@code net/minecraft/client/Minecraft}), or {@code null} for any owner
+     * @param name method name
+     * @param desc method descriptor, or {@code null} for any descriptor
+     * @param ordinal zero-based occurrence index to match, or {@code -1} to match every occurrence
+     */
+    public record InvokeMatch(String owner, String name, String desc, int ordinal) {
+        public InvokeMatch {
+            Objects.requireNonNull(name, "name");
+            if (ordinal < -1) {
+                throw new IllegalArgumentException("ordinal must be >= -1: " + ordinal);
+            }
+        }
+
+        public static InvokeMatch all(String owner, String name, String desc) {
+            return new InvokeMatch(owner, name, desc, -1);
+        }
+
+        public static InvokeMatch first(String owner, String name, String desc) {
+            return new InvokeMatch(owner, name, desc, 0);
+        }
+
+        boolean matchesSignature(InvokeInstruction inv) {
+            if (!name.equals(inv.name().stringValue())) {
+                return false;
+            }
+            if (owner != null && !owner.equals(inv.owner().asInternalName())) {
+                return false;
+            }
+            return desc == null || desc.equals(inv.type().stringValue());
+        }
+    }
+
+    /** Synthetic or extra field added to a transformed class if absent. */
+    public record FieldSpec(int flags, String name, String desc) {
+        public FieldSpec {
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(desc, "desc");
+        }
+    }
+
+    /** Declarative static-helper hook targeting a single method signature. */
+    public record Hook(
+        String methodName,
+        String methodDesc,
+        Point point,
+        String targetOwner,
+        String targetName,
+        String targetDesc,
+        List<Arg> args,
+        InvokeMatch match,
+        boolean invertVeto,
+        boolean vetoReturnTrue,
+        boolean optional
+    ) {
+        public Hook {
+            Objects.requireNonNull(methodName, "methodName");
+            Objects.requireNonNull(methodDesc, "methodDesc");
+            Objects.requireNonNull(point, "point");
+            Objects.requireNonNull(targetOwner, "targetOwner");
+            Objects.requireNonNull(targetName, "targetName");
+            Objects.requireNonNull(targetDesc, "targetDesc");
+            args = args == null ? List.of() : List.copyOf(args);
+            boolean needsMatch = point == Point.BEFORE_INVOKE
+                || point == Point.AFTER_INVOKE
+                || point == Point.REDIRECT_INVOKE;
+            if (needsMatch && match == null) {
+                throw new IllegalArgumentException(point + " requires an InvokeMatch");
+            }
+            if (!needsMatch && match != null) {
+                throw new IllegalArgumentException(point + " does not accept an InvokeMatch");
+            }
+        }
+
+        public Hook asOptional() {
+            return new Hook(methodName, methodDesc, point, targetOwner, targetName, targetDesc,
+                args, match, invertVeto, vetoReturnTrue, true);
+        }
+
+        public static Hook head(String methodName, String methodDesc,
+                String targetOwner, String targetName, String targetDesc, Arg... args) {
+            return new Hook(methodName, methodDesc, Point.HEAD, targetOwner, targetName, targetDesc,
+                List.of(args), null, false, false, false);
+        }
+
+        public static Hook headVeto(String methodName, String methodDesc,
+                String targetOwner, String targetName, String targetDesc, Arg... args) {
+            return new Hook(methodName, methodDesc, Point.HEAD_VETO, targetOwner, targetName, targetDesc,
+                List.of(args), null, false, false, false);
+        }
+
+        public static Hook headVeto(String methodName, String methodDesc,
+                String targetOwner, String targetName, String targetDesc,
+                boolean invertVeto, boolean vetoReturnTrue, Arg... args) {
+            return new Hook(methodName, methodDesc, Point.HEAD_VETO, targetOwner, targetName, targetDesc,
+                List.of(args), null, invertVeto, vetoReturnTrue, false);
+        }
+
+        public static Hook tail(String methodName, String methodDesc,
+                String targetOwner, String targetName, String targetDesc, Arg... args) {
+            return new Hook(methodName, methodDesc, Point.TAIL, targetOwner, targetName, targetDesc,
+                List.of(args), null, false, false, false);
+        }
+
+        public static Hook beforeInvoke(String methodName, String methodDesc, InvokeMatch match,
+                String targetOwner, String targetName, String targetDesc, Arg... args) {
+            return new Hook(methodName, methodDesc, Point.BEFORE_INVOKE, targetOwner, targetName, targetDesc,
+                List.of(args), match, false, false, false);
+        }
+
+        public static Hook afterInvoke(String methodName, String methodDesc, InvokeMatch match,
+                String targetOwner, String targetName, String targetDesc, Arg... args) {
+            return new Hook(methodName, methodDesc, Point.AFTER_INVOKE, targetOwner, targetName, targetDesc,
+                List.of(args), match, false, false, false);
+        }
+
+        public static Hook redirectInvoke(String methodName, String methodDesc, InvokeMatch match,
+                String targetOwner, String targetName, String targetDesc, Arg... extraArgs) {
+            return new Hook(methodName, methodDesc, Point.REDIRECT_INVOKE, targetOwner, targetName, targetDesc,
+                List.of(extraArgs), match, false, false, false);
+        }
+
+        public static Hook filterIntArg0(String methodName, String methodDesc,
+                String targetOwner, String targetName) {
+            return new Hook(methodName, methodDesc, Point.HEAD_FILTER_INT_ARG0,
+                targetOwner, targetName, "(I)I", List.of(), null, false, false, false);
+        }
+
+        public static Hook filterIntArg1From01(String methodName, String methodDesc,
+                String targetOwner, String targetName) {
+            return new Hook(methodName, methodDesc, Point.HEAD_FILTER_INT_ARG1_FROM_01,
+                targetOwner, targetName, "(II)I", List.of(), null, false, false, false);
+        }
+    }
+
+    /**
+     * Builds a cached {@link ClassHierarchyResolver} that parses {@code .class} resources from
+     * {@code loader} without loading or initializing classes, falling back to the JDK resolver.
+     */
+    public static ClassHierarchyResolver resolverFor(ClassLoader loader) {
+        ClassHierarchyResolver base = ClassHierarchyResolver.defaultResolver();
+        if (loader != null) {
+            base = ClassHierarchyResolver.ofResourceParsing(loader).orElse(base);
+        }
+        return base.cached();
+    }
+
+    /**
+     * Builds a cached {@link ClassHierarchyResolver} that reads class headers from {@code jar}
+     * (plus the JDK default resolver) without loading any class.
+     */
+    public static ClassHierarchyResolver resolverForJar(JarFile jar) {
+        Objects.requireNonNull(jar, "jar");
+        ClassHierarchyResolver fromJar = ClassHierarchyResolver.ofResourceParsing(cd -> openJarClass(jar, cd));
+        return fromJar.orElse(ClassHierarchyResolver.defaultResolver()).cached();
+    }
+
+    /**
+     * Builds a cached {@link ClassHierarchyResolver} that resolves unknown external classes as
+     * direct subclasses of {@code java.lang.Object}. Use only for offline transforms where the
+     * full runtime classpath is unavailable and stack-map merges only need {@code Object}.
+     */
+    public static ClassHierarchyResolver offlineResolver(ClassHierarchyResolver primary) {
+        ClassHierarchyResolver base = primary != null ? primary : ClassHierarchyResolver.defaultResolver();
+        return base.orElse(cd -> ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ConstantDescs.CD_Object))
+            .cached();
+    }
+
+    private static InputStream openJarClass(JarFile jar, ClassDesc cd) {
+        String desc = cd.descriptorString();
+        if (!desc.startsWith("L") || !desc.endsWith(";")) {
+            return null;
+        }
+        String entryName = desc.substring(1, desc.length() - 1) + ".class";
+        JarEntry entry = jar.getJarEntry(entryName);
+        if (entry == null) {
+            return null;
+        }
+        try {
+            return jar.getInputStream(entry);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Applies {@code hooks} using the default JDK hierarchy resolver. */
+    public static byte[] apply(byte[] classBytes, List<Hook> hooks) {
+        return apply(classBytes, hooks, List.of(), resolverFor(null));
+    }
+
+    /** Applies {@code hooks} and {@code fields} using {@code resolver}. Returns {@code null} if nothing changed. */
+    public static byte[] apply(
+        byte[] classBytes,
+        List<Hook> hooks,
+        List<FieldSpec> fields,
+        ClassHierarchyResolver resolver
+    ) {
+        Objects.requireNonNull(classBytes, "classBytes");
+        List<Hook> hookList = hooks == null ? List.of() : hooks;
+        List<FieldSpec> fieldList = fields == null ? List.of() : fields;
+        if (hookList.isEmpty() && fieldList.isEmpty()) {
+            return null;
+        }
+        ClassHierarchyResolver effResolver = resolver != null ? resolver : resolverFor(null);
+        ClassFile cf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(effResolver));
+        ClassModel model = cf.parse(classBytes);
+
+        Set<String> existingFields = new HashSet<>();
+        for (FieldModel fm : model.fields()) {
+            existingFields.add(fm.fieldName().stringValue() + ":" + fm.fieldType().stringValue());
+        }
+        List<FieldSpec> fieldsToAdd = new ArrayList<>();
+        for (FieldSpec fs : fieldList) {
+            if (existingFields.add(fs.name() + ":" + fs.desc())) {
+                fieldsToAdd.add(fs);
+            }
+        }
+
+        boolean[] matched = new boolean[hookList.size()];
+        boolean[] anyChanged = new boolean[] { !fieldsToAdd.isEmpty() };
+
+        ClassTransform transform = new ClassTransform() {
+            @Override
+            public void accept(ClassBuilder cb, ClassElement ce) {
+                if (ce instanceof MethodModel mm && mm.code().isPresent()) {
+                    String mName = mm.methodName().stringValue();
+                    String mDesc = mm.methodType().stringValue();
+                    List<Integer> indices = null;
+                    for (int i = 0; i < hookList.size(); i++) {
+                        Hook h = hookList.get(i);
+                        if (h.methodName().equals(mName) && h.methodDesc().equals(mDesc)) {
+                            if (indices == null) {
+                                indices = new ArrayList<>();
+                            }
+                            indices.add(i);
+                        }
+                    }
+                    if (indices != null) {
+                        List<Integer> bound = indices;
+                        cb.transformMethod(mm, MethodTransform.transformingCode(
+                            new MethodHookTransform(mm, hookList, bound, matched, anyChanged)));
+                        return;
+                    }
+                }
+                cb.with(ce);
+            }
+
+            @Override
+            public void atEnd(ClassBuilder cb) {
+                for (FieldSpec fs : fieldsToAdd) {
+                    cb.withField(fs.name(), ClassDesc.ofDescriptor(fs.desc()), fs.flags());
+                }
+            }
+        };
+
+        byte[] out = cf.transformClass(model, transform);
+        for (int i = 0; i < hookList.size(); i++) {
+            Hook h = hookList.get(i);
+            if (!matched[i] && !h.optional()) {
+                throw new IllegalArgumentException(
+                    "Required hook did not match " + model.thisClass().asInternalName()
+                        + "." + h.methodName() + h.methodDesc() + " (" + h.point() + ")"
+                );
+            }
+        }
+        return anyChanged[0] ? out : null;
+    }
+
+    /** Verifies {@code classBytes} using JDK 25 {@link ClassFile#verify}. */
+    public static List<VerifyError> verify(byte[] classBytes, ClassHierarchyResolver resolver) {
+        Objects.requireNonNull(classBytes, "classBytes");
+        ClassHierarchyResolver effResolver = resolver != null ? resolver : resolverFor(null);
+        return ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(effResolver)).verify(classBytes);
+    }
+
+    private static final class MethodHookTransform implements CodeTransform {
+        private final boolean isStatic;
+        private final ClassDesc returnType;
+        private final List<Hook> allHooks;
+        private final List<Integer> indices;
+        private final int[] seenOrdinals;
+        private final boolean[] matched;
+        private final boolean[] anyChanged;
+
+        MethodHookTransform(
+            MethodModel mm,
+            List<Hook> allHooks,
+            List<Integer> indices,
+            boolean[] matched,
+            boolean[] anyChanged
+        ) {
+            this.isStatic = mm.flags().has(AccessFlag.STATIC);
+            this.returnType = mm.methodTypeSymbol().returnType();
+            this.allHooks = allHooks;
+            this.indices = indices;
+            this.seenOrdinals = new int[indices.size()];
+            this.matched = matched;
+            this.anyChanged = anyChanged;
+        }
+
+        @Override
+        public void atStart(CodeBuilder cb) {
+            int arg0Slot = isStatic ? 0 : 1;
+            for (int k = 0; k < indices.size(); k++) {
+                int idx = indices.get(k);
+                Hook h = allHooks.get(idx);
+                switch (h.point()) {
+                    case HEAD -> {
+                        emitCall(cb, h);
+                        matched[idx] = true;
+                        anyChanged[0] = true;
+                    }
+                    case HEAD_VETO -> {
+                        emitCall(cb, h);
+                        Label cont = cb.newLabel();
+                        if (h.invertVeto()) {
+                            cb.ifne(cont);
+                        } else {
+                            cb.ifeq(cont);
+                        }
+                        emitDefaultReturn(cb, returnType, h.vetoReturnTrue());
+                        cb.labelBinding(cont);
+                        matched[idx] = true;
+                        anyChanged[0] = true;
+                    }
+                    case HEAD_FILTER_INT_ARG0 -> {
+                        cb.iload(arg0Slot);
+                        cb.invokestatic(
+                            ClassDesc.ofInternalName(h.targetOwner()),
+                            h.targetName(),
+                            MethodTypeDesc.ofDescriptor(h.targetDesc()));
+                        cb.istore(arg0Slot);
+                        matched[idx] = true;
+                        anyChanged[0] = true;
+                    }
+                    case HEAD_FILTER_INT_ARG1_FROM_01 -> {
+                        cb.iload(arg0Slot);
+                        cb.iload(arg0Slot + 1);
+                        cb.invokestatic(
+                            ClassDesc.ofInternalName(h.targetOwner()),
+                            h.targetName(),
+                            MethodTypeDesc.ofDescriptor(h.targetDesc()));
+                        cb.istore(arg0Slot + 1);
+                        matched[idx] = true;
+                        anyChanged[0] = true;
+                    }
+                    default -> {}
+                }
+            }
+        }
+
+        @Override
+        public void accept(CodeBuilder cb, CodeElement el) {
+            if (el instanceof ReturnInstruction) {
+                for (int k = 0; k < indices.size(); k++) {
+                    int idx = indices.get(k);
+                    Hook h = allHooks.get(idx);
+                    if (h.point() == Point.TAIL) {
+                        emitCall(cb, h);
+                        matched[idx] = true;
+                        anyChanged[0] = true;
+                    }
+                }
+                cb.with(el);
+                return;
+            }
+            if (el instanceof InvokeInstruction inv) {
+                Hook redirect = null;
+                int redirectIdx = -1;
+                List<Integer> after = null;
+                for (int k = 0; k < indices.size(); k++) {
+                    int idx = indices.get(k);
+                    Hook h = allHooks.get(idx);
+                    Point p = h.point();
+                    if (p != Point.BEFORE_INVOKE && p != Point.AFTER_INVOKE && p != Point.REDIRECT_INVOKE) {
+                        continue;
+                    }
+                    if (!h.match().matchesSignature(inv)) {
+                        continue;
+                    }
+                    int ord = seenOrdinals[k]++;
+                    if (h.match().ordinal() != -1 && h.match().ordinal() != ord) {
+                        continue;
+                    }
+                    if (p == Point.BEFORE_INVOKE) {
+                        emitCall(cb, h);
+                        matched[idx] = true;
+                        anyChanged[0] = true;
+                    } else if (p == Point.REDIRECT_INVOKE) {
+                        if (redirect != null) {
+                            throw new IllegalArgumentException(
+                                "Multiple REDIRECT_INVOKE hooks matched "
+                                    + inv.owner().asInternalName() + "." + inv.name().stringValue()
+                                    + inv.type().stringValue());
+                        }
+                        redirect = h;
+                        redirectIdx = idx;
+                    } else {
+                        if (after == null) {
+                            after = new ArrayList<>();
+                        }
+                        after.add(idx);
+                    }
+                }
+                if (redirect != null) {
+                    emitCall(cb, redirect);
+                    matched[redirectIdx] = true;
+                    anyChanged[0] = true;
+                } else {
+                    cb.with(el);
+                }
+                if (after != null) {
+                    for (int idx : after) {
+                        emitCall(cb, allHooks.get(idx));
+                        matched[idx] = true;
+                        anyChanged[0] = true;
+                    }
+                }
+                return;
+            }
+            cb.with(el);
+        }
+
+        private static void emitCall(CodeBuilder cb, Hook h) {
+            for (Arg arg : h.args()) {
+                arg.emit(cb);
+            }
+            cb.invokestatic(
+                ClassDesc.ofInternalName(h.targetOwner()),
+                h.targetName(),
+                MethodTypeDesc.ofDescriptor(h.targetDesc()));
+        }
+
+        private static void emitDefaultReturn(CodeBuilder cb, ClassDesc ret, boolean vetoReturnTrue) {
+            switch (ret.descriptorString()) {
+                case "V" -> cb.return_();
+                case "Z" -> {
+                    if (vetoReturnTrue) {
+                        cb.iconst_1();
+                    } else {
+                        cb.iconst_0();
+                    }
+                    cb.ireturn();
+                }
+                case "I", "B", "S", "C" -> {
+                    cb.iconst_0();
+                    cb.ireturn();
+                }
+                case "J" -> {
+                    cb.lconst_0();
+                    cb.lreturn();
+                }
+                case "F" -> {
+                    cb.fconst_0();
+                    cb.freturn();
+                }
+                case "D" -> {
+                    cb.dconst_0();
+                    cb.dreturn();
+                }
+                default -> {
+                    cb.aconst_null();
+                    cb.areturn();
+                }
+            }
+        }
+    }
+}

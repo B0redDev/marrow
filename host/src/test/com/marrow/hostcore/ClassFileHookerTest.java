@@ -1,0 +1,221 @@
+package com.marrow.hostcore;
+
+import com.marrow.hostcore.ClassFileHooker.Arg;
+import com.marrow.hostcore.ClassFileHooker.FieldSpec;
+import com.marrow.hostcore.ClassFileHooker.Hook;
+import com.marrow.hostcore.ClassFileHooker.InvokeMatch;
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassHierarchyResolver;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Unit tests for {@link ClassFileHooker} using JDK 25 {@link ClassFile#verify} and live execution. */
+public final class ClassFileHookerTest {
+    private static int checks;
+    public static final List<String> LOG = new ArrayList<>();
+    public static boolean veto;
+
+    private ClassFileHookerTest() {}
+
+    public static void onHead(int x, String tag) {
+        LOG.add("head:" + x + ":" + tag);
+    }
+
+    public static void onTail(int tag) {
+        LOG.add("tail:" + tag);
+    }
+
+    public static boolean shouldVeto(int x) {
+        LOG.add("veto?" + x);
+        return veto;
+    }
+
+    public static void onBefore(String tag) {
+        LOG.add("before:" + tag);
+    }
+
+    public static void onAfter(String tag) {
+        LOG.add("after:" + tag);
+    }
+
+    public static int redirectHelper(int x, int bonus) {
+        LOG.add("redirect:" + x + ":" + bonus);
+        return x * 10 + bonus;
+    }
+
+    public static int filterArg0(int a) {
+        return a + 5;
+    }
+
+    public static int filterArg1(int a, int b) {
+        return a == 10 ? b * 3 : b;
+    }
+
+    public static final class Sample {
+        public Sample() {}
+
+        public static int helper(int x) {
+            return x + 1;
+        }
+
+        public int compute(int x) {
+            if (x < 0) {
+                return -1;
+            }
+            int a = helper(x);
+            int b = helper(a);
+            return b;
+        }
+
+        public boolean gate(int x) {
+            return x > 100;
+        }
+
+        public String greet(int x) {
+            return "hi:" + x;
+        }
+
+        public static int pair(int a, int b) {
+            return a * 100 + b;
+        }
+    }
+
+    private static final class DefiningLoader extends ClassLoader {
+        DefiningLoader(ClassLoader parent) {
+            super(parent);
+        }
+
+        Class<?> define(String name, byte[] bytes) {
+            return defineClass(name, bytes, 0, bytes.length);
+        }
+    }
+
+    private static byte[] readClassBytes(Class<?> cls) throws IOException {
+        String res = cls.getName().replace('.', '/') + ".class";
+        try (InputStream in = cls.getClassLoader().getResourceAsStream(res)) {
+            if (in == null) {
+                throw new IOException("Missing resource: " + res);
+            }
+            return in.readAllBytes();
+        }
+    }
+
+    private static void check(boolean cond, String msg) {
+        checks++;
+        if (!cond) {
+            throw new AssertionError("FAIL: " + msg);
+        }
+    }
+
+    private static void checkEq(Object expected, Object actual, String msg) {
+        checks++;
+        if (expected == null ? actual != null : !expected.equals(actual)) {
+            throw new AssertionError("FAIL: " + msg + " expected=" + expected + " actual=" + actual);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        String owner = ClassFileHookerTest.class.getName().replace('.', '/');
+        String sampleOwner = Sample.class.getName().replace('.', '/');
+        byte[] raw = readClassBytes(Sample.class);
+        ClassHierarchyResolver resolver = ClassFileHooker.resolverFor(ClassFileHookerTest.class.getClassLoader());
+
+        // 1. Empty hooks/fields returns null.
+        check(ClassFileHooker.apply(raw, List.of(), List.of(), resolver) == null, "empty apply returns null");
+
+        // 2. Optional unmatched hook returns null; required unmatched hook throws.
+        Hook missingOpt = Hook.head("nope", "()V", owner, "onTail", "(I)V", Arg.iconst(1)).asOptional();
+        check(ClassFileHooker.apply(raw, List.of(missingOpt), List.of(), resolver) == null,
+            "optional unmatched hook returns null");
+        boolean threw = false;
+        try {
+            ClassFileHooker.apply(raw, List.of(Hook.head("nope", "()V", owner, "onTail", "(I)V", Arg.iconst(1))),
+                List.of(), resolver);
+        } catch (IllegalArgumentException expected) {
+            threw = true;
+        }
+        check(threw, "required unmatched hook throws IllegalArgumentException");
+
+        // 3. Apply all hook points + injected field, verify with ClassFile.verify, and execute.
+        List<Hook> hooks = List.of(
+            Hook.head("compute", "(I)I", owner, "onHead", "(ILjava/lang/String;)V", Arg.iload(1), Arg.sconst("c")),
+            Hook.tail("compute", "(I)I", owner, "onTail", "(I)V", Arg.iconst(7)),
+            Hook.beforeInvoke("compute", "(I)I", InvokeMatch.first(sampleOwner, "helper", "(I)I"),
+                owner, "onBefore", "(Ljava/lang/String;)V", Arg.sconst("h0")),
+            Hook.afterInvoke("compute", "(I)I", InvokeMatch.first(sampleOwner, "helper", "(I)I"),
+                owner, "onAfter", "(Ljava/lang/String;)V", Arg.sconst("h0")),
+            Hook.redirectInvoke("compute", "(I)I", new InvokeMatch(sampleOwner, "helper", "(I)I", 1),
+                owner, "redirectHelper", "(II)I", Arg.iconst(2)),
+            Hook.headVeto("gate", "(I)Z", owner, "shouldVeto", "(I)Z", false, true, Arg.iload(1)),
+            Hook.headVeto("greet", "(I)Ljava/lang/String;", owner, "shouldVeto", "(I)Z", Arg.iload(1)),
+            Hook.filterIntArg0("pair", "(II)I", owner, "filterArg0"),
+            Hook.filterIntArg1From01("pair", "(II)I", owner, "filterArg1")
+        );
+        List<FieldSpec> fields = List.of(
+            new FieldSpec(Modifier.PUBLIC | ClassFile.ACC_SYNTHETIC, "marrow$tag", "I")
+        );
+        byte[] patched = ClassFileHooker.apply(raw, hooks, fields, resolver);
+        check(patched != null, "patched bytes non-null");
+        List<VerifyError> errs = ClassFileHooker.verify(patched, resolver);
+        check(errs.isEmpty(), "ClassFile.verify clean: " + errs);
+
+        // Idempotent field injection.
+        check(ClassFileHooker.apply(patched, List.of(), fields, resolver) == null,
+            "duplicate field spec is a no-op");
+
+        // Load patched Sample in a child loader and invoke.
+        Class<?> cls = new DefiningLoader(ClassFileHookerTest.class.getClassLoader()).define(Sample.class.getName(), patched);
+        Object inst = cls.getDeclaredConstructor().newInstance();
+        Field tagField = cls.getField("marrow$tag");
+        checkEq(0, tagField.getInt(inst), "injected field default 0");
+        tagField.setInt(inst, 42);
+        checkEq(42, tagField.getInt(inst), "injected field writable");
+
+        Method compute = cls.getMethod("compute", int.class);
+        LOG.clear();
+        checkEq(-1, compute.invoke(inst, -3), "early return value preserved");
+        checkEq(List.of("head:-3:c", "tail:7"), LOG, "head + tail fire on early return");
+
+        LOG.clear();
+        // helper(4)=5, redirectHelper(5, 2)=52
+        checkEq(52, compute.invoke(inst, 4), "ordinal-1 redirect computes 52");
+        checkEq(List.of("head:4:c", "before:h0", "after:h0", "redirect:5:2", "tail:7"), LOG,
+            "exact hook execution order");
+
+        Method gate = cls.getMethod("gate", int.class);
+        Method greet = cls.getMethod("greet", int.class);
+        veto = false;
+        checkEq(Boolean.FALSE, gate.invoke(inst, 5), "gate unvetoed");
+        checkEq("hi:5", greet.invoke(inst, 5), "greet unvetoed");
+        veto = true;
+        checkEq(Boolean.TRUE, gate.invoke(inst, 5), "gate vetoed returns true");
+        checkEq(null, greet.invoke(inst, 5), "greet vetoed returns null");
+
+        Method pair = cls.getMethod("pair", int.class, int.class);
+        // a=5 -> filterArg0=10; b=4 -> filterArg1(10, 4)=12 -> 10*100+12=1012
+        checkEq(1012, pair.invoke(null, 5, 4), "HEAD_FILTER_INT_ARG0 + ARG1_FROM_01 chain");
+        // a=1 -> filterArg0=6; b=4 -> filterArg1(6, 4)=4 -> 604
+        checkEq(604, pair.invoke(null, 1, 4), "HEAD_FILTER_INT_ARG1_FROM_01 non-matching branch");
+
+        // 4. Duplicate REDIRECT_INVOKE on same call site is rejected.
+        boolean dupThrew = false;
+        try {
+            ClassFileHooker.apply(raw, List.of(
+                Hook.redirectInvoke("compute", "(I)I", InvokeMatch.first(sampleOwner, "helper", "(I)I"),
+                    owner, "redirectHelper", "(II)I", Arg.iconst(1)),
+                Hook.redirectInvoke("compute", "(I)I", InvokeMatch.first(sampleOwner, "helper", "(I)I"),
+                    owner, "redirectHelper", "(II)I", Arg.iconst(2))
+            ), List.of(), resolver);
+        } catch (IllegalArgumentException expected) {
+            dupThrew = true;
+        }
+        check(dupThrew, "duplicate REDIRECT_INVOKE throws");
+
+        System.out.println("[ClassFileHookerTest] PASS (" + checks + " checks)");
+    }
+}
