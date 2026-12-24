@@ -562,6 +562,8 @@ pub struct HostBridge {
     pub port_bus: world_mirror.PortBus
     /// Queued raw `Vertex32` mesh uploads staged by `Gpu.mesh_upload_v32` for `gl_live` to drain into `Batch3D`.
     pub pending_mesh_uploads: Vec<marrow.MeshUploadV32>
+    /// Owning mod slot for each entry in `sim.light_draws` (`0xFFFF_FFFF` when pushed directly).
+    pub light_draw_owners: Vec<u32>
     /// Queued 1-based `mesh_id` handles removed by `Gpu.mesh_unregister` for `gl_live` to free on the GPU thread.
     pub pending_mesh_unregisters: Vec<u32>
     /// Queued custom RGBA8 2D texture uploads staged by `Gpu.texture_upload_rgba8` for the GL thread to drain into `Batch3D`.
@@ -872,6 +874,8 @@ pub struct RuntimeCore {
     pub beams: gpu.BeamRenderer
     /// Depth-occluded alpha-blended 3D wireframe renderer flushed on `HOOK_WORLD_RENDER_INSTANCED`.
     pub beams_alpha: gpu.BeamRenderer
+    /// This frame's lights of `Gpu.light_draw`, packed for `QUERY_LIGHTS`.
+    pub lights: Vec<u8>
     /// Depth-tested instanced 3D mesh renderer flushed on `HOOK_WORLD_RENDER_INSTANCED`.
     pub meshes: gpu.MeshRenderer
     /// Batched 3D billboard particle renderer flushed on `HOOK_WORLD_RENDER_INSTANCED`.
@@ -1079,6 +1083,7 @@ pub fn HostBridge.new() -> HostBridge {
         mod_ids: empty_slot_mod_ids(),
         port_bus: world_mirror.PortBus.with_capacity(4u64),
         pending_mesh_uploads: Vec.new<marrow.MeshUploadV32>(),
+        light_draw_owners: Vec.new<u32>(),
         pending_mesh_unregisters: Vec.new<u32>(),
         pending_tex_uploads: Vec.new<marrow.TexUploadRgba8>(),
         pending_mesh_tex_binds: Vec.new<marrow.MeshTexBind>(),
@@ -1832,6 +1837,7 @@ pub fn RuntimeCore.new() -> RuntimeCore {
         gpu: offline_gpu(),
         beams: gpu.BeamRenderer.new(),
         beams_alpha: gpu.BeamRenderer.new(),
+        lights: Vec.new<u8>(),
         meshes: gpu.MeshRenderer.new(),
         particles: gpu.ParticleRenderer.new(),
         particle_cutout: Vec.new<u8>(),
