@@ -3307,6 +3307,11 @@ pub layer RuntimeWorldRead(h: u64): marrow.WorldRead needs { sys.SysC } {
         defer std.hot.box_put<HostBridge>(h, move b)
         rtw_port_query_neighbor(b, dim, x, y, z, face, domain)
     }
+    fn player_selected_slot(player_id: u64) -> u32 {
+        let b: HostBridge = std.hot.box_take<HostBridge>(h)
+        defer std.hot.box_put<HostBridge>(h, move b)
+        svc_wr_player_selected_slot(b, player_id)
+    }
 }
 
 /// Live capability-split implementation of `marrow.WorldWrite` (`SVC_WORLD_WRITE`, 19 methods).

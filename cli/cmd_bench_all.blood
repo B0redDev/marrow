@@ -882,6 +882,20 @@ pub fn validate_bench_receipt_json(filename: str, raw: str) -> Result<BenchRecei
     let gen_at: str = ba_require_str_field(raw, "generated_at")?
     let bytes: u64 = raw.len()
 
+    if schema == "marrow.mc264_receipt/1" {
+        let _mc: str = ba_require_str_field(raw, "minecraft_version")?
+        let _sha: str = ba_require_str_field(raw, "client_jar_sha1")?
+        let _mach: str = ba_require_obj_field(raw, "machine")?
+        let _proto: str = ba_require_obj_field(raw, "protocol")?
+        return .Ok(BenchReceiptInfo {
+            file: filename.clone(),
+            schema_version: move schema,
+            receipt_type: "mc264_receipt",
+            generated_at: move gen_at,
+            bytes: bytes,
+        })
+    }
+
     if schema == "marrow.ab_receipt/1" {
         let _st: str = ba_require_str_field(raw, "status")?
         let _proto: str = ba_require_obj_field(raw, "protocol")?

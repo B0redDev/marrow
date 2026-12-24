@@ -5104,9 +5104,7 @@ priv fn svc_dispatch_world_read(
             return abi_vtable.SVC_ERR_TOO_SMALL
         }
         let player_id: u64 = wire.get_u64_le(in_bytes, 0u64)
-        let b: HostBridge = std.hot.box_take<HostBridge>(bh)
-        let slot: u32 = svc_wr_player_selected_slot(b, player_id)
-        std.hot.box_put<HostBridge>(bh, move b)
+        let slot: u32 = provide { RuntimeWorldRead(bh) } { marrow.WorldRead.player_selected_slot(player_id) }
         svc_reply_u32(out_ptr, out_cap, slot)
     } else {
         abi_vtable.SVC_ERR_UNKNOWN_OP

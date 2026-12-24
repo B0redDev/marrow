@@ -531,7 +531,7 @@ test "emit_fused_dispatch_v2 emits 0-arg calls inside strict lexical provide san
     assert all_caps_code.contains("marrow.Admin = marrow.BmodAdminLayer(ctx)")
     assert all_caps_code.contains("marrow.Ui = marrow.BmodUiLayer(ctx)")
     assert all_caps_code.contains("marrow.Gpu = marrow.BmodGpuLayer(ctx)")
-    assert all_caps_code.contains("marrow.WorldRead = marrow.BmodWorldReadLayer(ctx)")
+    assert all_caps_code.contains("marrow.WorldRead = RuntimeWorldRead(bh)")
     assert all_caps_code.contains("marrow.WorldWrite = marrow.BmodWorldWriteLayer(ctx)")
     assert all_caps_code.contains("marrow.Save = marrow.BmodSaveLayer(ctx)")
     assert all_caps_code.contains("marrow.Data = marrow.BmodDataLayer(ctx)")

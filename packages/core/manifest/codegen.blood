@@ -246,6 +246,10 @@ priv fn push_bmod_provide_list(mut b: std.bytes.Bytes, caps_mask: u64) {
 }
 
 priv fn push_bmod_provide_list_for_svc(mut b: std.bytes.Bytes, svc: u64) {
+    push_provide_list_inner(mut b, svc, false)
+}
+
+priv fn push_provide_list_inner(mut b: std.bytes.Bytes, svc: u64, direct_runtime: bool) {
     let first: bool = true
     if (svc & SVC_BIT_CORE) != 0u64 {
         push_provide_binding(mut b, mut first, "marrow.Core = marrow.BmodCoreLayer(ctx)")
@@ -269,7 +273,11 @@ priv fn push_bmod_provide_list_for_svc(mut b: std.bytes.Bytes, svc: u64) {
         push_provide_binding(mut b, mut first, "marrow.Gpu = marrow.BmodGpuLayer(ctx)")
     }
     if (svc & SVC_BIT_WORLD_READ) != 0u64 {
-        push_provide_binding(mut b, mut first, "marrow.WorldRead = marrow.BmodWorldReadLayer(ctx)")
+        if direct_runtime {
+            push_provide_binding(mut b, mut first, "marrow.WorldRead = RuntimeWorldRead(bh)")
+        } else {
+            push_provide_binding(mut b, mut first, "marrow.WorldRead = marrow.BmodWorldReadLayer(ctx)")
+        }
     }
     if (svc & SVC_BIT_WORLD_WRITE) != 0u64 {
         push_provide_binding(mut b, mut first, "marrow.WorldWrite = marrow.BmodWorldWriteLayer(ctx)")
@@ -557,7 +565,7 @@ pub fn emit_fused_dispatch_v2_with_namespaces(
                     push_hex_u64(mut b, hook_svc)
                     b.push_str("u64 }\n")
                     b.push_str("                provide { ")
-                    push_bmod_provide_list_for_svc(mut b, hook_svc)
+                    push_provide_list_inner(mut b, hook_svc, true)
                     b.push_str(" } {\n")
                     b.push_str("                    let _ = ")
                     b.push_str(slot_ns[s])
