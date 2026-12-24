@@ -521,6 +521,7 @@ public final class HostCoreRuntime {
     private volatile int mountedClotCount;
     private volatile int discoveredClotCount;
     private volatile Msh2ShapeReader shapeReader;
+    private volatile McntDefs.BlockDef[] blockDefs = new McntDefs.BlockDef[0];
     private volatile ItemDef88[] itemDefs = new ItemDef88[0];
     private volatile Map<Long, ItemDef88> itemDefsByHash = Collections.emptyMap();
 
@@ -2349,6 +2350,19 @@ public final class HostCoreRuntime {
             return baseDefIndex;
         }
         int nextBase = baseDefIndex;
+        try {
+            McntDefs.BlockDef[] prevBlocks = baseDefIndex == 0 ? new McntDefs.BlockDef[0] : this.blockDefs;
+            McntDefs.BlockDef[] decodedBlocks = McntDefs.decodeBlocksFromMcnt(mcntRaw, prevBlocks.length);
+            if (prevBlocks.length == 0) {
+                this.blockDefs = decodedBlocks;
+            } else if (decodedBlocks.length > 0) {
+                McntDefs.BlockDef[] merged = java.util.Arrays.copyOf(prevBlocks, prevBlocks.length + decodedBlocks.length);
+                System.arraycopy(decodedBlocks, 0, merged, prevBlocks.length, decodedBlocks.length);
+                this.blockDefs = merged;
+            }
+        } catch (IllegalArgumentException e) {
+            diagRing.warn("MCNT_BLOCK_PARSE_FAIL", "Failed parsing MCNT block table: " + e.getMessage());
+        }
         try {
             ItemDef88[] decoded = ItemDef88.decodeTableFromMcnt(mcntRaw, baseDefIndex);
             installItemDefs(decoded, baseDefIndex == 0);
@@ -4883,6 +4897,7 @@ public final class HostCoreRuntime {
     public ComponentInternBridge componentBridge() { return componentBridge; }
     public PlayerInvSync playerInvSync() { return playerInvSync; }
     public Msh2ShapeReader shapeReader() { return shapeReader; }
+    public McntDefs.BlockDef[] blockDefs() { return blockDefs.clone(); }
     public ItemDef88[] itemDefs() { return itemDefs.clone(); }
     public PortMirrorContainer.Store portStore() { return portStore; }
     public InputDpiNormalizer inputNormalizer() { return inputNormalizer; }

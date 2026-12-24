@@ -26,6 +26,47 @@ public final class Mc264HooksTest {
         }
     }
 
+    private static void testDecodeBlocksFromMcnt() {
+        byte[] name = "ember:forge".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        int blkOff = ItemDef88.MCNT_HEADER_AND_DIR_BYTES;
+        int poolOff = blkOff + McntDefs.STRIDE_BLOCK;
+        int total = poolOff + name.length;
+        java.nio.ByteBuffer buf = java.nio.ByteBuffer.allocate(total).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        buf.putInt(0, ItemDef88.MCNT_MAGIC);
+        buf.putInt(4, ItemDef88.MCNT_VERSION);
+        buf.putLong(16, total);
+        buf.putInt(24, poolOff);
+        buf.putInt(28, name.length);
+        int dir = ItemDef88.MCNT_HEADER_BYTES + McntDefs.TBL_BLOCK * ItemDef88.MCNT_DIR_ENTRY_BYTES;
+        buf.putInt(dir, blkOff);
+        buf.putInt(dir + 4, 1);
+        buf.putInt(dir + 8, McntDefs.STRIDE_BLOCK);
+        buf.putLong(blkOff, 0x1122334455667788L);
+        buf.putInt(blkOff + 8, 0);
+        buf.putInt(blkOff + 12, name.length);
+        buf.putFloat(blkOff + 16, 3.5f);
+        buf.putFloat(blkOff + 20, 6.0f);
+        buf.put(blkOff + 24, (byte) 13);
+        buf.put(blkOff + 25, (byte) 2);
+        buf.put(blkOff + 26, (byte) McntDefs.RENDER_CUTOUT);
+        buf.putShort(blkOff + 28, (short) 1);
+        buf.putShort(blkOff + 30, (short) 4);
+        buf.putInt(blkOff + 32, McntDefs.BLK_REQUIRES_TOOL | McntDefs.BLK_EMITS_REDSTONE);
+        buf.putInt(blkOff + 36, 7);
+        buf.putInt(blkOff + 40, 8);
+        buf.putInt(blkOff + 44, 0xFF884422);
+        buf.position(poolOff);
+        buf.put(name);
+        McntDefs.BlockDef[] defs = McntDefs.decodeBlocksFromMcnt(buf.array(), 5);
+        check(defs.length == 1, "decoded 1 block");
+        McntDefs.BlockDef d = defs[0];
+        check(d.defId() == 5 && "ember:forge".equals(d.id()) && d.idHash() == 0x1122334455667788L, "block identity");
+        check(d.hardness() == 3.5f && d.blastRes() == 6.0f && d.lightLevel() == 13, "block strength/light");
+        check(d.minToolTier() == 2 && d.renderLayer() == McntDefs.RENDER_CUTOUT && d.toolKindMask() == 1, "block tool/layer");
+        check(d.stateBits() == 4 && d.flags() == (McntDefs.BLK_REQUIRES_TOOL | McntDefs.BLK_EMITS_REDSTONE), "block flags");
+        check(d.modelId() == 7 && d.lootTableId() == 8 && d.mapColor() == 0xFF884422, "block ids/color");
+    }
+
     private static Path findMc264Jar() {
         String env = System.getenv("MARROW_MC264_JAR");
         if (env != null && !env.isBlank()) {
@@ -54,6 +95,7 @@ public final class Mc264HooksTest {
         check(Mc264Hooks.patchClass("java/lang/Object", new byte[0], false, null) == null, "untargeted returns null");
         check(HostCoreAgent.parseMcVersion("26.4.1") == HostAbi.MC_26_4_1, "parseMcVersion(26.4.1) == MC_26_4_1");
         check(HostAbi.MC_26_4_1 == 260401, "MC_26_4_1 == 260401");
+        testDecodeBlocksFromMcnt();
 
         Path jarPath = findMc264Jar();
         int verified = 0;

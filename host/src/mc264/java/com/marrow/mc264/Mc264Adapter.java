@@ -5,6 +5,8 @@ import com.marrow.hostcore.HostAbi;
 import com.marrow.hostcore.HostCoreRuntime;
 import com.marrow.hostcore.HostDiagRing;
 import com.marrow.hostcore.InputDpiNormalizer;
+import com.marrow.hostcore.ItemDef88;
+import com.marrow.hostcore.McntDefs;
 import com.marrow.hostcore.OffHeapRegion;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
@@ -33,11 +35,13 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
@@ -315,12 +319,102 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
     // Static hook entrypoints called by Mc264Hooks
     // -----------------------------------------------------------------------
 
+    private volatile boolean contentRegistered;
+
+    /**
+     * Registers all loaded {@code MCNT} blocks, block-items, and standalone items into
+     * {@link BuiltInRegistries} before freeze. Idempotent across repeated calls.
+     *
+     * @return total number of newly registered block and item entries.
+     */
+    public synchronized int registerLoadedContent() {
+        if (contentRegistered) {
+            return 0;
+        }
+        contentRegistered = true;
+        McntDefs.BlockDef[] blocks = runtime.blockDefs();
+        ItemDef88[] items = runtime.itemDefs();
+        java.util.HashMap<String, Block> byId = new java.util.HashMap<>(Math.max(16, blocks.length * 2));
+        java.util.HashMap<Integer, Block> byDefId = new java.util.HashMap<>(Math.max(16, blocks.length * 2));
+        int registered = 0;
+        for (McntDefs.BlockDef bd : blocks) {
+            Identifier parsed = Identifier.tryParse(bd.id());
+            if (parsed == null) {
+                runtime.diagnostics().warn("MCNT_BLOCK_ID", "Skipping invalid block ID: " + bd.id());
+                continue;
+            }
+            if (BuiltInRegistries.BLOCK.containsKey(parsed)) {
+                Block existing = BuiltInRegistries.BLOCK.getValue(parsed);
+                byId.put(bd.id(), existing);
+                byDefId.put(bd.defId(), existing);
+                continue;
+            }
+            float hardness = Float.isFinite(bd.hardness()) ? bd.hardness() : 1.5f;
+            float blastRes = Float.isFinite(bd.blastRes()) && bd.blastRes() >= 0.0f ? bd.blastRes() : Math.max(0.0f, hardness);
+            BlockBehaviour.Properties props = BlockBehaviour.Properties.of().strength(hardness, blastRes);
+            int light = Math.clamp(bd.lightLevel(), 0, 15);
+            if (light > 0) {
+                props.lightLevel(state -> light);
+            }
+            if ((bd.flags() & McntDefs.BLK_REQUIRES_TOOL) != 0) {
+                props.requiresCorrectToolForDrops();
+            }
+            if ((bd.flags() & McntDefs.BLK_OPAQUE) == 0
+                || bd.renderLayer() != McntDefs.RENDER_SOLID
+                || (bd.flags() & McntDefs.BLK_SUB_BOX_SHAPE) != 0) {
+                props.noOcclusion();
+            }
+            boolean signalSource = (bd.flags() & McntDefs.BLK_EMITS_REDSTONE) != 0;
+            MarrowBlock blk = registerBlock(bd.defId(), bd.id(), props, signalSource, Shapes.block(), Shapes.block());
+            byId.put(bd.id(), blk);
+            byDefId.put(bd.defId(), blk);
+            registered++;
+        }
+        for (ItemDef88 it : items) {
+            Identifier parsed = Identifier.tryParse(it.id);
+            if (parsed == null) {
+                runtime.diagnostics().warn("MCNT_ITEM_ID", "Skipping invalid item ID: " + it.id);
+                continue;
+            }
+            if (BuiltInRegistries.ITEM.containsKey(parsed)) {
+                continue;
+            }
+            Item.Properties props = new Item.Properties();
+            if (it.durability > 0) {
+                props.durability(it.durability);
+            } else {
+                props.stacksTo(Math.clamp(it.maxStack <= 0 ? 64 : it.maxStack, 1, 99));
+            }
+            if ((it.flags & ItemDef88.ITEM_FIREPROOF) != 0) {
+                props.fireResistant();
+            }
+            props.rarity(switch (it.rarity) {
+                case ItemDef88.RARITY_UNCOMMON -> Rarity.UNCOMMON;
+                case ItemDef88.RARITY_RARE -> Rarity.RARE;
+                case ItemDef88.RARITY_EPIC -> Rarity.EPIC;
+                default -> Rarity.COMMON;
+            });
+            Block paired = byId.get(it.id);
+            if (paired == null && it.category == ItemDef88.ITEM_BLOCK_ITEM) {
+                paired = byDefId.get(it.blockId);
+            }
+            if (paired != null) {
+                registerBlockItem(it.defId, it.id, paired, props);
+            } else {
+                registerItem(it.defId, it.id, props);
+            }
+            registered++;
+        }
+        return registered;
+    }
+
     public static void onBeforeRegistryFreeze() {
         Mc264Adapter ad = active;
         if (ad == null) {
             return;
         }
         ad.runtime.ensureContentLoaded();
+        ad.registerLoadedContent();
         if (ad.runtime.isDedicatedServer()) {
             ad.runtime.ensureServerInitialized();
         }

@@ -20,6 +20,117 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class McntDefs {
     public static final int TBL_BLOCK = 0;
     public static final int STRIDE_BLOCK = 48;
+    public static final int RENDER_SOLID = 0;
+    public static final int RENDER_CUTOUT = 1;
+    public static final int RENDER_TRANSLUCENT = 2;
+    public static final int BLK_REQUIRES_TOOL = 1 << 0;
+    public static final int BLK_OPAQUE = 1 << 1;
+    public static final int BLK_TICKLESS = 1 << 2;
+    public static final int BLK_REPLACEABLE = 1 << 3;
+    public static final int BLK_WATERLOGGABLE = 1 << 4;
+    public static final int BLK_SUB_BOX_SHAPE = 1 << 5;
+    public static final int BLK_EMITS_REDSTONE = 1 << 6;
+    private static final int MAX_BLOCKS = 1_000_000;
+
+    /** Decoded 48-byte {@code MCNT} {@code TBL_BLOCK} record matching {@code content/codec.blood}. */
+    public record BlockDef(
+        int defId,
+        String id,
+        long idHash,
+        float hardness,
+        float blastRes,
+        int lightLevel,
+        int minToolTier,
+        int renderLayer,
+        int toolKindMask,
+        int stateBits,
+        int flags,
+        int modelId,
+        int lootTableId,
+        int mapColor
+    ) {}
+
+    /**
+     * Decodes {@code TBL_BLOCK} records from a raw {@code MCNT} v1 section, assigning
+     * {@code defId = baseDefIndex + i}. Rejects malformed headers, strides, or bounds.
+     */
+    public static BlockDef[] decodeBlocksFromMcnt(byte[] mcnt, int baseDefIndex) {
+        if (baseDefIndex < 0) {
+            throw new IllegalArgumentException("baseDefIndex must be non-negative: " + baseDefIndex);
+        }
+        if (mcnt == null || mcnt.length < ItemDef88.MCNT_HEADER_AND_DIR_BYTES) {
+            throw new IllegalArgumentException("MCNT too short for header and directory");
+        }
+        if (Xxh64.le32(mcnt, 0) != ItemDef88.MCNT_MAGIC) {
+            throw new IllegalArgumentException("bad MCNT magic");
+        }
+        long total = Xxh64.le64(mcnt, 16);
+        if (total < ItemDef88.MCNT_HEADER_AND_DIR_BYTES || total > mcnt.length) {
+            throw new IllegalArgumentException("bad MCNT total length: " + total);
+        }
+        long poolOff = Integer.toUnsignedLong(Xxh64.le32(mcnt, 24));
+        long poolLen = Integer.toUnsignedLong(Xxh64.le32(mcnt, 28));
+        boolean poolValid = poolLen == 0L
+            ? (poolOff == 0L || (poolOff >= ItemDef88.MCNT_HEADER_AND_DIR_BYTES && poolOff <= total))
+            : (poolOff >= ItemDef88.MCNT_HEADER_AND_DIR_BYTES && poolOff <= total && poolLen <= total - poolOff);
+        if (!poolValid) {
+            throw new IllegalArgumentException("MCNT string pool out of bounds");
+        }
+        int dirBase = ItemDef88.MCNT_HEADER_BYTES + TBL_BLOCK * ItemDef88.MCNT_DIR_ENTRY_BYTES;
+        long blkOff = Integer.toUnsignedLong(Xxh64.le32(mcnt, dirBase));
+        long blkCnt = Integer.toUnsignedLong(Xxh64.le32(mcnt, dirBase + 4));
+        int stride = Xxh64.le32(mcnt, dirBase + 8);
+        if (blkCnt == 0L) {
+            if (stride != 0 && stride != STRIDE_BLOCK) {
+                throw new IllegalArgumentException("bad TBL_BLOCK stride: " + stride);
+            }
+            return new BlockDef[0];
+        }
+        if (stride != STRIDE_BLOCK || blkCnt > MAX_BLOCKS || blkCnt > Integer.MAX_VALUE - baseDefIndex) {
+            throw new IllegalArgumentException("bad TBL_BLOCK stride/count: " + stride + "/" + blkCnt);
+        }
+        long byteLen = blkCnt * STRIDE_BLOCK;
+        if (blkOff < ItemDef88.MCNT_HEADER_AND_DIR_BYTES || blkOff > total || byteLen > total - blkOff) {
+            throw new IllegalArgumentException("TBL_BLOCK out of bounds");
+        }
+        int count = (int) blkCnt;
+        int base = (int) blkOff;
+        int po = (int) poolOff;
+        java.nio.charset.CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT);
+        BlockDef[] out = new BlockDef[count];
+        for (int i = 0; i < count; i++) {
+            int at = base + i * STRIDE_BLOCK;
+            long idHash = Xxh64.le64(mcnt, at);
+            long nameOff = Integer.toUnsignedLong(Xxh64.le32(mcnt, at + 8));
+            long nameLen = Integer.toUnsignedLong(Xxh64.le32(mcnt, at + 12));
+            String id = "";
+            if (nameLen > 0L && nameOff <= poolLen && nameLen <= poolLen - nameOff) {
+                try {
+                    id = decoder.reset().decode(java.nio.ByteBuffer.wrap(mcnt, po + (int) nameOff, (int) nameLen)).toString();
+                } catch (java.nio.charset.CharacterCodingException ignored) {
+                    id = "";
+                }
+            }
+            float hardness = Float.intBitsToFloat(Xxh64.le32(mcnt, at + 16));
+            float blastRes = Float.intBitsToFloat(Xxh64.le32(mcnt, at + 20));
+            int lightLevel = mcnt[at + 24] & 0xFF;
+            int minToolTier = mcnt[at + 25] & 0xFF;
+            int renderLayer = mcnt[at + 26] & 0xFF;
+            int toolKindMask = (mcnt[at + 28] & 0xFF) | ((mcnt[at + 29] & 0xFF) << 8);
+            int stateBits = (mcnt[at + 30] & 0xFF) | ((mcnt[at + 31] & 0xFF) << 8);
+            int flags = Xxh64.le32(mcnt, at + 32);
+            int modelId = Xxh64.le32(mcnt, at + 36);
+            int lootTableId = Xxh64.le32(mcnt, at + 40);
+            int mapColor = Xxh64.le32(mcnt, at + 44);
+            out[i] = new BlockDef(
+                baseDefIndex + i, id, idHash, hardness, blastRes, lightLevel, minToolTier,
+                renderLayer, toolKindMask, stateBits, flags, modelId, lootTableId, mapColor
+            );
+        }
+        return out;
+    }
     public static final String FIELD_DEF_ID = "marrowDefId";
     public static final String CHANNEL_MARROW_RAW = "marrow:raw";
     public static final int MAX_CHANNELS = 256;
