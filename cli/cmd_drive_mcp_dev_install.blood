@@ -2265,11 +2265,13 @@ priv fn prism_cfg_has_java_location(existing_raw: str) -> bool {
     false
 }
 
-priv fn prism_extract_existing_clot(existing_raw: str) -> str {
+priv const PRISM_CLOT_ARG_PREFIX: str = "-Dmarrow.clot="
+
+/// Returns the decoded `[General]` `JvmArgs` tokens of an `instance.cfg`.
+priv fn prism_cfg_jvm_tokens(existing_raw: str) -> Vec<str> {
     let lines: Vec<str> = doc_split_lines(existing_raw)
     let in_general: bool = !prism_cfg_has_general_header(lines)
-    let prefix: str = "-Dmarrow.clot="
-    let found: str = ""
+    let out: Vec<str> = Vec.new<str>()
     let li: u64 = 0u64
     while li < lines.len() {
         let trimmed: str = lines[li].trim().clone()
@@ -2288,17 +2290,21 @@ priv fn prism_extract_existing_clot(existing_raw: str) -> str {
         }
         if trimmed[0u64..eq].trim() == "JvmArgs" {
             let val_raw: str = trimmed[eq + 1u64..trimmed.len()].clone()
-            let toks: Vec<str> = prism_split_jvm_args(prism_unescape_ini_value(val_raw))
-            let ti: u64 = 0u64
-            while ti < toks.len() {
-                let tok: str = toks[ti].clone()
-                ti += 1u64
-                if tok.starts_with(prefix) && tok.len() > prefix.len() {
-                    let val: str = tok[prefix.len()..tok.len()].clone()
-                    if is_safe_cfg_value(val) {
-                        found = move val
-                    }
-                }
+            for tok in prism_split_jvm_args(prism_unescape_ini_value(val_raw)) {
+                out.push(tok.clone())
+            }
+        }
+    }
+    out
+}
+
+priv fn prism_extract_existing_clot(existing_raw: str) -> str {
+    let found: str = ""
+    for tok in prism_cfg_jvm_tokens(existing_raw) {
+        if tok.starts_with(PRISM_CLOT_ARG_PREFIX) && tok.len() > PRISM_CLOT_ARG_PREFIX.len() {
+            let val: str = tok[PRISM_CLOT_ARG_PREFIX.len()..tok.len()].clone()
+            if is_safe_cfg_value(val) {
+                found = move val
             }
         }
     }

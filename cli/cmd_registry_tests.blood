@@ -436,6 +436,62 @@ test "registry_add_clot_layer_e2e_local" {
         assert cmd_add(["add", "badclot", "--instance", inst.clone(), "--home", home.clone(), "--registry", reg.clone(), "--json"]) == 1u8
         let bad_out: str = e2e_test_take(cap)
         assert bad_out.contains(".clot header validation")
+
+        // In a PrismLauncher instance the mod is staged and joins the launch settings, after the player's own .clot.
+        let pinst: str = pjoin_os(root, "My Pack")
+        let cfg_path: str = pjoin_os(pinst, "instance.cfg")
+        let own: str = prism_fwd_slashes(pjoin_os(root, "own.clot"))
+        let ob: pack.ClotBuilder = pack.ClotBuilder.new()
+        let _oi: u32 = ob.add_mod("own", "0.1.0", 2u8, 0u64, 0u64)
+        assert fs_write_bytes(own, pack.ClotBuilder.finish(move ob).view_of())
+        let args: Vec<str> = [
+            "-Xmx6G", "-Xss8m", "-javaagent:/my games/marrow/marrow-agent-core.jar", "-Dmarrow.mc=26.4.1", "-Dmarrow.clot=${own}",
+        ]
+        let jvm: str = prism_escape_ini_value(prism_encode_jvm_args_str(args))
+        let cfg0: str = "[General]\nConfigVersion=1.3\nInstanceType=OneSix\nname=My Pack\nOverrideJavaArgs=true\nJvmArgs=${jvm}\nnotes=keep\n"
+        assert fs_write_text(cfg_path, cfg0)
+        assert fs_write_text(pjoin_os(pjoin_os(pinst, "patches"), "com.marrow.agent.json"), "{}")
+        assert fs_mkdir_all(pjoin_os(pinst, "minecraft"))
+
+        let add_args: Vec<str> = ["add", "gamma", "--instance", pinst.clone(), "--home", home.clone(), "--registry", reg.clone()]
+        assert cmd_add(add_args) == 0u8
+        assert e2e_test_take(cap).contains("linked 1 mod(s)")
+        let staged: str = pjoin_os(pjoin_os(pjoin_os(pjoin_os(pinst, "minecraft"), "marrow"), "mods"), "gamma.clot")
+        assert std.bytes.eq((fs_read_bytes(staged) ?? Vec.new<u8>()).view_of(), clot_bytes.view_of())
+        let sep: str = if is_win() { ";" } else { ":" }
+        let cfg1: str = fs_read_text(cfg_path) ?? ""
+        assert prism_extract_existing_clot(cfg1) == "${own}${sep}${prism_fwd_slashes(prism_to_abs_path(staged))}"
+        let toks: Vec<str> = prism_cfg_jvm_tokens(cfg1)
+        assert toks.contains("-Xmx6G") && toks.contains("-javaagent:/my games/marrow/marrow-agent-core.jar")
+        assert toks.contains("-Dmarrow.mc=26.4.1") && cfg1.contains("notes=keep\n")
+
+        // Running it again changes nothing. sync restores a deleted file.
+        assert cmd_add(add_args) == 0u8
+        let _again: str = e2e_test_take(cap)
+        assert (fs_read_text(cfg_path) ?? "") == cfg1
+        fs_remove_quiet(staged)
+        let sync_args: Vec<str> = ["sync", "--instance", pinst.clone(), "--home", home.clone(), "--registry", reg.clone()]
+        assert cmd_sync(sync_args) == 0u8
+        let _restored: str = e2e_test_take(cap)
+        assert fs_exists(staged) && (fs_read_text(cfg_path) ?? "") == cfg1
+
+        // update --apply replaces the staged file, and the launch settings keep pointing at it.
+        let nb: pack.ClotBuilder = pack.ClotBuilder.new()
+        let _ni: u32 = nb.add_mod("gamma", "0.1.1", 2u8, 0u64, 0u64)
+        let new_clot: Vec<u8> = pack.ClotBuilder.finish(move nb)
+        let new_b3: str = fmt_hex_bytes(std.hash.blake3(new_clot.view_of()))
+        assert new_b3 != clot_b3 && fs_write_bytes(pjoin_os(files_dir, "gamma-new.clot"), new_clot.view_of())
+        assert fs_write_text(pjoin_os(pjoin_os(reg, "mods"), "gamma.json"), "{\"schema\":1,\"id\":\"gamma\",\"name\":\"Gamma\",\"needs_pc_access\":false,\"versions\":[{\"version\":\"0.1.1\",\"mc\":\"26.4.1\",\"sdk_schema_hash\":\"${want_hash}\",\"layers\":[{\"kind\":\"code\",\"blake3\":\"${packed[0u64].blake3}\",\"size\":${packed[0u64].size},\"urls\":[\"files/${packed[0u64].file}\"]},{\"kind\":\"${host_kind}\",\"blake3\":\"${new_b3}\",\"size\":${new_clot.len()},\"urls\":[\"files/gamma-new.clot\"]}]}]}")
+        assert cmd_update(["update", "--apply", "--instance", pinst.clone(), "--home", home.clone(), "--registry", reg.clone()]) == 0u8
+        assert e2e_test_take(cap).contains("linked 1 mod(s)")
+        assert std.bytes.eq((fs_read_bytes(staged) ?? Vec.new<u8>()).view_of(), new_clot.view_of())
+        assert (fs_read_text(cfg_path) ?? "") == cfg1
+
+        // A mod that the player's own .clot already contains is never loaded twice.
+        assert fs_write_bytes(own, clot_bytes.view_of())
+        assert cmd_sync(sync_args) == 0u8
+        assert e2e_test_take(cap).contains("gamma: not linked, the instance already loads it")
+        assert prism_extract_existing_clot(fs_read_text(cfg_path) ?? "") == own
     }
 }
 

@@ -2083,7 +2083,14 @@ priv fn cmd_add(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys
         cli_err_out(opts.as_json, error)
         return 1u8
     }
+    let linked: str = match link_prism_instance(home, inst, lock.mc, lock.mods.view_of()) {
+        .Ok { value } => move value,
+        .Err { error } => { cli_err_out(opts.as_json, error); return 1u8 },
+    }
     print_plan_result(opts.as_json, "add", inst, false, plan)
+    if !opts.as_json {
+        out_line(linked)
+    }
     0u8
 }
 
@@ -2724,6 +2731,108 @@ priv fn cmd_play(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sy
     0u8
 }
 
+priv fn clot_mod_ids(path: str) -> Vec<str> needs { std.sys.Fs } {
+    let ids: Vec<str> = Vec.new<str>()
+    let .Some(raw) = fs_read_bytes(path) else {
+        return ids
+    }
+    if pack.verify_header(raw.view_of()) is .Err {
+        return ids
+    }
+    let i: u32 = 0u32
+    while i < pack.mod_count(raw.view_of()) {
+        ids.push(slice_to_str_lossy(pack.mod_id_slice(raw.view_of(), i)))
+        i += 1u32
+    }
+    ids
+}
+
+/// Stages the ready-built `mods` into a PrismLauncher instance made by `marrow install` and lists them
+/// in its `-Dmarrow.clot=` setting, after any `.clot` the player added by hand. Returns a line for the
+/// player. Other directories keep only the lockfile, which the Marrow launcher reads itself.
+priv fn link_prism_instance(home: str, inst: str, mc: str, mods: [LockedStoreMod]) -> Result<str, str> needs { std.sys.Fs, std.sys.Env } {
+    let cfg_path: str = pjoin_os(inst, "instance.cfg")
+    let patch: Option<str> = fs_read_text(pjoin_os(pjoin_os(inst, "patches"), prism_patch_filename(mc)))
+    let (.Some(patch_raw), .Some(cfg_raw)) = (patch, fs_read_text(cfg_path)) else {
+        return .Ok("saved ${STORE_LOCK_FILENAME} in '${inst}'; it is not a PrismLauncher instance made by `marrow install`, so no launch settings were changed")
+    }
+    if patch_raw.contains(PRISM_CLOT_ARG_PREFIX) {
+        return .Err("'${inst}' lists its mods in the component patch; re-run `marrow install --prism` without --patch-jvm-args")
+    }
+
+    let mods_dir: str = pjoin_os(pjoin_os(pjoin_os(inst, play_prism_game_subdir(inst)), "marrow"), "mods")
+    let planned: Vec<str> = play_planned_clot_paths(mods_dir, mods)
+    let paths: Vec<str> = Vec.new<str>()
+    let loaded: Set<str> = Set.new<str>()
+    for seg in prism_extract_existing_clot(cfg_raw).split(if is_win() { ";" } else { ":" }) {
+        if seg.is_empty() || planned.contains(prism_fwd_slashes(prism_to_abs_path(seg))) {
+            continue
+        }
+        for id in clot_mod_ids(seg) {
+            let _ins: bool = loaded.insert(id.clone())
+        }
+        paths.push(seg.clone())
+    }
+
+    let notes: std.bytes.Bytes = std.bytes.Bytes.new()
+    let ready: Vec<LockedStoreMod> = Vec.new<LockedStoreMod>()
+    let host_kind: Option<str> = host_clot_layer_kind_for(host_os(), host_cpu())
+    let i: u64 = 0u64
+    while i < mods.len() {
+        let m: LockedStoreMod = clone_locked_mod(mods[i])
+        m.layers = select_layers_for_host(mods[i].layers.view_of(), "", host_kind.clone(), marrow.SDK_SCHEMA_HASH)
+        i += 1u64
+        let .Some(layer) = play_find_clot_layer(m) else {
+            notes.push_str("\n  ${m.id}: not linked, no ready-built .clot for this computer")
+            continue
+        }
+        let dup: bool = false
+        if layer_store_path(home, layer.blake3) is .Ok { value } {
+            for id in clot_mod_ids(value) {
+                dup = dup || loaded.contains(id)
+            }
+        }
+        if dup {
+            notes.push_str("\n  ${m.id}: not linked, the instance already loads it from your own .clot")
+            continue
+        }
+        ready.push(move m)
+    }
+    match stage_play_clots(home, mods_dir, ready.view_of()) {
+        .Ok { value } => {
+            for p in value {
+                paths.push(p.clone())
+            }
+        },
+        .Err { error } => return .Err(error),
+    }
+
+    let managed: Vec<str> = Vec.new<str>()
+    for tok in prism_cfg_jvm_tokens(cfg_raw) {
+        if prism_is_managed_jvm_arg(tok, "") && !tok.starts_with(PRISM_CLOT_ARG_PREFIX) {
+            managed.push(tok.clone())
+        }
+    }
+    if !paths.is_empty() {
+        let clot_list: str = match join_clot_paths_for(paths.view_of(), is_win()) {
+            .Ok { value } => move value,
+            .Err { error } => return .Err(error),
+        }
+        if !prism_is_safe_clot_list(clot_list) {
+            return .Err("unsafe .clot path in '${clot_list}'")
+        }
+        managed.push("${PRISM_CLOT_ARG_PREFIX}${clot_list}")
+    }
+    let spec: PrismLaunchSpec = PrismLaunchSpec {
+        mc_ver: mc.clone(), agent_jar: "", dll_path: "", metal_dylib_path: "", clot_path: "", mvmap_path: "", game_dir: "",
+    }
+    let text: str = prism_merge_instance_cfg(cfg_raw, pbase(inst), spec, managed).text
+    if text != cfg_raw && !reg_write_text_atomic(cfg_path, text) {
+        return .Err("could not write '${cfg_path}'")
+    }
+    .Ok("linked ${ready.len()} mod(s) to '${inst}'; restart PrismLauncher if it is open${bytes_to_str_lossy(notes)}")
+}
+
 priv fn cmd_sync(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Process } {
     let opts: RegCliOpts = match parse_reg_opts(args) {
         .Ok { value } => move value,
@@ -2772,7 +2881,14 @@ priv fn cmd_sync(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sy
         cli_err_out(opts.as_json, error)
         return 1u8
     }
+    let linked: str = match link_prism_instance(home, inst, lock.mc, lock.mods.view_of()) {
+        .Ok { value } => move value,
+        .Err { error } => { cli_err_out(opts.as_json, error); return 1u8 },
+    }
     print_plan_result(opts.as_json, "sync", inst, false, plan)
+    if !opts.as_json {
+        out_line(linked)
+    }
     0u8
 }
 
@@ -2820,6 +2936,7 @@ priv fn cmd_update(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.
         i += 1u64
     }
 
+    let linked: str = ""
     // Check-only by default: never auto-update without explicit `--apply`.
     if opts.apply && !opts.plan_only && !updates.is_empty() {
         if check_pc_access_gate(updates.view_of(), opts.allow_pc) is .Err { error } {
@@ -2839,6 +2956,10 @@ priv fn cmd_update(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.
         if save_lock(inst, lock) is .Err { error } {
             cli_err_out(opts.as_json, error)
             return 1u8
+        }
+        match link_prism_instance(home, inst, lock.mc, lock.mods.view_of()) {
+            .Ok { value } => { linked = move value },
+            .Err { error } => { cli_err_out(opts.as_json, error); return 1u8 },
         }
     }
 
@@ -2874,6 +2995,7 @@ priv fn cmd_update(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.
         }
         if applied {
             out_line("updated ${updates.len()} mod(s)")
+            out_line(linked)
         } else {
             out_line("${updates.len()} update(s) available (re-run with --apply to install)")
         }
