@@ -346,6 +346,11 @@ test "registry_clot_url_schema_and_selection" {
     let .Ok { value: parsed_dyn } = parse_store_lock(lock_dyn) else { assert false; return }
     assert parsed_dyn.mods[0u64].layers[0u64].sdk_op_counts.len() == 13u64
     assert parsed_dyn.mods[0u64].layers[0u64].sdk_op_counts[7u64] == 20u32
+    // Among compatible prefixes the newest Marrow build wins, whatever the registry order.
+    dyn_layers.push(RegLayer { kind: "clot-windows-x86_64", blake3: h_art.clone(), size: 30u64, sdk_schema_hash: format_sdk_schema_hash(h171), sdk_op_counts: c171.clone(), bmod_abi: 4u32, marrow_version: "0.3.10", urls: ["https://github.com/MarrowMC/registry/releases/download/t2/w.clot"] })
+    dyn_layers.push(RegLayer { kind: "clot-windows-x86_64", blake3: h_code.clone(), size: 30u64, sdk_schema_hash: format_sdk_schema_hash(h171), sdk_op_counts: c171.clone(), bmod_abi: 4u32, marrow_version: "0.3.9", urls: ["https://github.com/MarrowMC/registry/releases/download/t3/w.clot"] })
+    let sel_newest: Vec<RegLayer> = select_layers_for_host(dyn_layers.view_of(), "", .Some("clot-windows-x86_64"), marrow.SDK_SCHEMA_HASH)
+    assert sel_newest.len() == 1u64 && sel_newest[0u64].blake3 == h_art
     // Appending an exact-match layer wins over the earlier 171-op prefix.
     dyn_layers.push(RegLayer { kind: "clot-windows-x86_64", blake3: h_win_new.clone(), size: 40u64, sdk_schema_hash: format_sdk_schema_hash(marrow.SDK_SCHEMA_HASH), sdk_op_counts: [], bmod_abi: 4u32, marrow_version: "0.3.4", urls: ["https://github.com/MarrowMC/registry/releases/download/t2/w.clot"] })
     let sel_exact: Vec<RegLayer> = select_layers_for_host(dyn_layers.view_of(), "", .Some("clot-windows-x86_64"), marrow.SDK_SCHEMA_HASH)
