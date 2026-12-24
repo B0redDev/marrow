@@ -26,6 +26,59 @@ public final class Mc264HooksTest {
         }
     }
 
+    private static void testVersionPolicy() throws Exception {
+        byte[] ver = "0.3.1".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate(VersionPolicy.MMET_HEADER_BYTES + ver.length)
+            .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        bb.putInt(0, VersionPolicy.FOURCC_MMET);
+        bb.putInt(4, VersionPolicy.MMET_FORMAT_VERSION);
+        bb.putInt(8, HostAbi.MC_26_4_1);
+        bb.putInt(12, VersionPolicy.BMOD_ABI_VERSION);
+        bb.putInt(16, 3);
+        bb.putInt(20, VersionPolicy.NET_ABI_VERSION);
+        bb.putLong(24, 0x8609CD4896C848AFL);
+        bb.putLong(32, 0xCAFEBABE12345678L);
+        bb.putInt(40, 5141);
+        bb.putInt(44, ver.length);
+        bb.position(VersionPolicy.MMET_HEADER_BYTES);
+        bb.put(ver);
+        VersionPolicy.ClotMeta meta = VersionPolicy.decodeMmet(bb.array());
+        check(meta != null && meta.mcCode() == 260401 && "0.3.1".equals(meta.marrowVersion()), "MMET decode");
+        check(meta.requiredPackHash() == 0xCAFEBABE12345678L && meta.worldDataVersion() == 5141, "MMET hashes/dv");
+        check(VersionPolicy.checkClotCompat("pack.clot", meta, HostAbi.MC_26_4_1, true).ok(), "MMET matching ok");
+        VersionPolicy.Verdict mcBad = VersionPolicy.checkClotCompat("pack.clot", meta, HostAbi.MC_26_1_2, true);
+        check("CLOT_MC_MISMATCH".equals(mcBad.code()) && mcBad.message().contains("26.4.1"), "CLOT_MC_MISMATCH");
+        VersionPolicy.ClotMeta oldAbi = new VersionPolicy.ClotMeta(260401, 1, 2, 1, 0L, 0L, 5141, "0.2.0");
+        check("CLOT_ABI_MISMATCH".equals(VersionPolicy.checkClotCompat("old.clot", oldAbi, 260401, true).code()), "CLOT_ABI_MISMATCH");
+        check(VersionPolicy.checkClotCompat("assets.clot", oldAbi, 260401, false).ok(), "asset-only clot ignores bmod abi");
+
+        // World lock downgrade refusal & upgrade/pack-change warnings
+        Path wd = java.nio.file.Files.createTempDirectory("marrow-wlock-");
+        try {
+            HostDiagRing diag = new HostDiagRing();
+            VersionPolicy.writeWorldLock(wd, HostAbi.MC_26_4_1, 0x1111L, java.util.List.of(Path.of("pack.clot")));
+            check(VersionPolicy.checkWorldLock(wd, HostAbi.MC_26_4_1, 0x1111L, diag).ok(), "same world lock ok");
+            VersionPolicy.Verdict down = VersionPolicy.checkWorldLock(wd, HostAbi.MC_26_1_2, 0x1111L, diag);
+            check("WORLD_DOWNGRADE_REFUSED".equals(down.code()) && down.message().contains("5141"), "WORLD_DOWNGRADE_REFUSED");
+            check(VersionPolicy.checkWorldLock(wd, HostAbi.MC_26_4_1, 0x2222L, diag).ok(), "pack change warns only");
+            check(diag.snapshot().stream().anyMatch(e -> "WORLD_PACK_CHANGED".equals(e.code())), "WORLD_PACK_CHANGED logged");
+        } finally {
+            java.nio.file.Files.deleteIfExists(wd.resolve(".marrow").resolve("pack.lock.json"));
+            java.nio.file.Files.deleteIfExists(wd.resolve(".marrow"));
+            java.nio.file.Files.deleteIfExists(wd);
+        }
+
+        // MHS1 handshake
+        byte[] frame = VersionPolicy.encodeHandshake(HostAbi.MC_26_4_1, 0xABCDL);
+        VersionPolicy.Handshake hs = VersionPolicy.decodeHandshake(frame);
+        check(VersionPolicy.verifyHandshake(HostAbi.MC_26_4_1, 0xABCDL, hs).ok(), "MHS1 exact ok");
+        check(VersionPolicy.verifyHandshake(HostAbi.MC_26_4_1, 0L, hs).ok(), "MHS1 server-only allows client mods");
+        check("NET_HANDSHAKE_MC".equals(VersionPolicy.verifyHandshake(HostAbi.MC_26_1_2, 0xABCDL, hs).code()), "NET_HANDSHAKE_MC");
+        check("NET_HANDSHAKE_PACK".equals(VersionPolicy.verifyHandshake(HostAbi.MC_26_4_1, 0x9999L, hs).code()), "NET_HANDSHAKE_PACK");
+        check("NET_HANDSHAKE_ABI".equals(VersionPolicy.verifyHandshake(HostAbi.MC_26_4_1, 0xABCDL,
+            new VersionPolicy.Handshake(99, HostAbi.MC_26_4_1, 3, 0xABCDL)).code()), "NET_HANDSHAKE_ABI");
+    }
+
     private static void testDecodeBlocksFromMcnt() {
         byte[] name = "ember:forge".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         int blkOff = ItemDef88.MCNT_HEADER_AND_DIR_BYTES;
@@ -96,6 +149,7 @@ public final class Mc264HooksTest {
         check(HostCoreAgent.parseMcVersion("26.4.1") == HostAbi.MC_26_4_1, "parseMcVersion(26.4.1) == MC_26_4_1");
         check(HostAbi.MC_26_4_1 == 260401, "MC_26_4_1 == 260401");
         testDecodeBlocksFromMcnt();
+        testVersionPolicy();
 
         Path jarPath = findMc264Jar();
         int verified = 0;

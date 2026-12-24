@@ -8,6 +8,7 @@ import com.marrow.hostcore.InputDpiNormalizer;
 import com.marrow.hostcore.ItemDef88;
 import com.marrow.hostcore.McntDefs;
 import com.marrow.hostcore.OffHeapRegion;
+import com.marrow.hostcore.VersionPolicy;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import java.nio.file.Path;
@@ -738,9 +739,23 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         if (ad == null || packet == null || !(packet.payload() instanceof MarrowPayload mp)) {
             return false;
         }
-        long senderId = listener instanceof ServerGamePacketListenerImpl game ? game.player.getId() : 0L;
+        String channel = mp.type().id().toString();
         byte[] data = mp.data();
-        ad.runtime.pushNetC2s(senderId, mp.type().id().toString(), data, 0, data.length);
+        if (VersionPolicy.HANDSHAKE_CHANNEL.equals(channel)) {
+            VersionPolicy.Handshake hs = VersionPolicy.decodeHandshake(data);
+            VersionPolicy.Verdict v = VersionPolicy.verifyHandshake(
+                ad.runtime.mcVersion(), ad.runtime.requiredPackHash(), hs
+            );
+            if (!v.ok()) {
+                ad.runtime.diagnostics().warn(v.code(), v.message());
+                if (listener != null) {
+                    listener.disconnect(net.minecraft.network.chat.Component.literal(v.message()));
+                }
+            }
+            return true;
+        }
+        long senderId = listener instanceof ServerGamePacketListenerImpl game ? game.player.getId() : 0L;
+        ad.runtime.pushNetC2s(senderId, channel, data, 0, data.length);
         return true;
     }
 
@@ -752,8 +767,33 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         if (ad == null || packet == null || !(packet.payload() instanceof MarrowPayload mp)) {
             return false;
         }
+        String channel = mp.type().id().toString();
         byte[] data = mp.data();
-        ad.runtime.pushNetS2c(mp.type().id().toString(), data, 0, data.length);
+        if (VersionPolicy.HANDSHAKE_CHANNEL.equals(channel)) {
+            VersionPolicy.Handshake srvHs = VersionPolicy.decodeHandshake(data);
+            if (srvHs != null) {
+                VersionPolicy.Verdict v = VersionPolicy.verifyHandshake(
+                    srvHs.mcCode(), srvHs.requiredPackHash(),
+                    new VersionPolicy.Handshake(
+                        VersionPolicy.NET_ABI_VERSION,
+                        ad.runtime.mcVersion(),
+                        VersionPolicy.BMOD_ABI_VERSION,
+                        ad.runtime.requiredPackHash()
+                    )
+                );
+                if (!v.ok()) {
+                    ad.runtime.diagnostics().warn(v.code(), v.message());
+                }
+            }
+            if (listener != null) {
+                byte[] reply = VersionPolicy.encodeHandshake(ad.runtime.mcVersion(), ad.runtime.requiredPackHash());
+                listener.send(new ServerboundCustomPayloadPacket(
+                    new MarrowPayload(MarrowPayload.typeFor(VersionPolicy.HANDSHAKE_CHANNEL), reply)
+                ));
+            }
+            return true;
+        }
+        ad.runtime.pushNetS2c(channel, data, 0, data.length);
         return true;
     }
 

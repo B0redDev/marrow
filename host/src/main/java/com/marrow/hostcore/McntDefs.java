@@ -136,7 +136,8 @@ public final class McntDefs {
     public static final int MAX_CHANNELS = 256;
     public static final List<String> DEFAULT_CHANNELS = List.of(
         CHANNEL_MARROW_RAW,
-        ContainerTransfer.CHANNEL
+        ContainerTransfer.CHANNEL,
+        VersionPolicy.HANDSHAKE_CHANNEL
     );
 
     private static final ConcurrentHashMap<Integer, ItemDef88> ITEM_DEFS = new ConcurrentHashMap<>();

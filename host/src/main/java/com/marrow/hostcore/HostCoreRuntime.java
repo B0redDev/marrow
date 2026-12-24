@@ -521,6 +521,7 @@ public final class HostCoreRuntime {
     private volatile int mountedClotCount;
     private volatile int discoveredClotCount;
     private volatile Msh2ShapeReader shapeReader;
+    private volatile long requiredPackHash;
     private volatile McntDefs.BlockDef[] blockDefs = new McntDefs.BlockDef[0];
     private volatile ItemDef88[] itemDefs = new ItemDef88[0];
     private volatile Map<Long, ItemDef88> itemDefsByHash = Collections.emptyMap();
@@ -2220,6 +2221,7 @@ public final class HostCoreRuntime {
         Arrays.fill(discoveredClots, null);
         mountedClotCount = 0;
         discoveredClotCount = 0;
+        requiredPackHash = 0L;
         contentLoaded = false;
         hasContentDefs = false;
         virtualPack.clear();
@@ -2245,6 +2247,28 @@ public final class HostCoreRuntime {
             if (!Files.isRegularFile(abs)) {
                 diagRing.warn("CLOT_MISSING", "Clot file not found: " + abs);
                 continue;
+            }
+            long clotReqHash = 0L;
+            try {
+                byte[] mmetRaw = ClotReader.readBinSubtable(abs, VersionPolicy.FOURCC_MMET);
+                if (mmetRaw != null) {
+                    VersionPolicy.ClotMeta meta = VersionPolicy.decodeMmet(mmetRaw);
+                    boolean hasBmod = ClotReader.readBinSubtable(abs, VersionPolicy.FOURCC_BMOD) != null;
+                    String fn = abs.getFileName() != null ? abs.getFileName().toString() : abs.toString();
+                    VersionPolicy.Verdict v = VersionPolicy.checkClotCompat(fn, meta, this.mcVersion, hasBmod);
+                    if (!v.ok()) {
+                        diagRing.error(v.code(), v.message());
+                        continue;
+                    }
+                    if (meta != null) {
+                        clotReqHash = meta.requiredPackHash();
+                    }
+                }
+            } catch (IOException | IllegalArgumentException e) {
+                diagRing.warn("CLOT_MMET_READ_FAIL", "Could not read MMET from " + abs + ": " + e.getMessage());
+            }
+            if (clotReqHash != 0L) {
+                requiredPackHash = Long.rotateLeft(requiredPackHash, 13) ^ clotReqHash;
             }
             int discSlot = disc++;
             discoveredClots[discSlot] = abs;
@@ -2978,6 +3002,15 @@ public final class HostCoreRuntime {
         }
         if (newWorldDir != null) {
             Path abs = newWorldDir.toAbsolutePath();
+            VersionPolicy.Verdict wv = VersionPolicy.checkWorldLock(abs, this.mcVersion, this.requiredPackHash, diagRing);
+            if (!wv.ok()) {
+                if (Boolean.getBoolean(VersionPolicy.PROP_ALLOW_WORLD_DOWNGRADE)) {
+                    diagRing.warn(wv.code(), "Override active (-D" + VersionPolicy.PROP_ALLOW_WORLD_DOWNGRADE + "=true): " + wv.message());
+                } else {
+                    diagRing.error(wv.code(), wv.message());
+                    throw new IllegalStateException(wv.message());
+                }
+            }
             Path prevWorldDir = this.worldDir;
             this.worldDir = abs;
             if (prevWorldDir != null && !abs.equals(prevWorldDir)) {
@@ -3056,6 +3089,13 @@ public final class HostCoreRuntime {
         }
         int out = dispatchIfActive(HostAbi.HOOK_WORLD_SAVE);
         drainServerCommands();
+        if (dir != null && Files.isDirectory(dir)) {
+            try {
+                VersionPolicy.writeWorldLock(dir, this.mcVersion, this.requiredPackHash, activeClotPaths());
+            } catch (IOException e) {
+                diagRing.warn("WORLD_LOCK_WRITE_FAIL", "Failed writing .marrow/pack.lock.json in " + dir + ": " + e.getMessage());
+            }
+        }
         return out;
     }
 
@@ -4946,6 +4986,8 @@ public final class HostCoreRuntime {
     public ComponentInternBridge componentBridge() { return componentBridge; }
     public PlayerInvSync playerInvSync() { return playerInvSync; }
     public Msh2ShapeReader shapeReader() { return shapeReader; }
+    /** Combined {@code required_pack_hash} across mounted {@code .clot} {@code MMET} records (excludes client-only mods). */
+    public long requiredPackHash() { return requiredPackHash; }
     public McntDefs.BlockDef[] blockDefs() { return blockDefs.clone(); }
     public ItemDef88[] itemDefs() { return itemDefs.clone(); }
     public PortMirrorContainer.Store portStore() { return portStore; }
