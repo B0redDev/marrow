@@ -475,6 +475,18 @@ test "registry_add_clot_layer_e2e_local" {
         let _restored: str = e2e_test_take(cap)
         assert fs_exists(staged) && (fs_read_text(cfg_path) ?? "") == cfg1
 
+        // update --apply replaces the staged file, and the launch settings keep pointing at it.
+        let nb: pack.ClotBuilder = pack.ClotBuilder.new()
+        let _ni: u32 = nb.add_mod("gamma", "0.1.1", 2u8, 0u64, 0u64)
+        let new_clot: Vec<u8> = pack.ClotBuilder.finish(move nb)
+        let new_b3: str = fmt_hex_bytes(std.hash.blake3(new_clot.view_of()))
+        assert new_b3 != clot_b3 && fs_write_bytes(pjoin_os(files_dir, "gamma-new.clot"), new_clot.view_of())
+        assert fs_write_text(pjoin_os(pjoin_os(reg, "mods"), "gamma.json"), "{\"schema\":1,\"id\":\"gamma\",\"name\":\"Gamma\",\"needs_pc_access\":false,\"versions\":[{\"version\":\"0.1.1\",\"mc\":\"26.4.1\",\"sdk_schema_hash\":\"${want_hash}\",\"layers\":[{\"kind\":\"code\",\"blake3\":\"${packed[0u64].blake3}\",\"size\":${packed[0u64].size},\"urls\":[\"files/${packed[0u64].file}\"]},{\"kind\":\"${host_kind}\",\"blake3\":\"${new_b3}\",\"size\":${new_clot.len()},\"urls\":[\"files/gamma-new.clot\"]}]}]}")
+        assert cmd_update(["update", "--apply", "--instance", pinst.clone(), "--home", home.clone(), "--registry", reg.clone()]) == 0u8
+        assert e2e_test_take(cap).contains("linked 1 mod(s)")
+        assert std.bytes.eq((fs_read_bytes(staged) ?? Vec.new<u8>()).view_of(), new_clot.view_of())
+        assert (fs_read_text(cfg_path) ?? "") == cfg1
+
         // A mod that the player's own .clot already contains is never loaded twice.
         assert fs_write_bytes(own, clot_bytes.view_of())
         assert cmd_sync(sync_args) == 0u8
