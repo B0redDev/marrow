@@ -1265,100 +1265,26 @@ public final class HostNetPayloadBridge {
     }
 
     private static final class CallerClassLoaderResolver {
-        private static final class Java8CallerContext extends SecurityManager {
-            Class<?>[] stack() {
-                return getClassContext();
-            }
-        }
-
         private static final String SELF = HostNetPayloadBridge.class.getName();
         private static final String BRIDGE = "com.marrow.bridge.MarrowBridge";
         private static final String AGENT = "com.marrow.hostcore.HostCoreAgent";
         private static final String RUNTIME = "com.marrow.hostcore.HostCoreRuntime";
-
-        private static final Object STACK_WALKER;
-        private static final Method WALK_METHOD;
-        private static final Method FRAME_GET_CLASS;
-        private static final Java8CallerContext JAVA8_CTX;
-        private static final Function<Stream<?>, ClassLoader> WALKER_FN =
-                new Function<Stream<?>, ClassLoader>() {
-                    @Override
-                    public ClassLoader apply(Stream<?> stream) {
-                        Iterator<?> it = stream.iterator();
-                        while (it.hasNext()) {
-                            Object frame = it.next();
-                            try {
-                                Class<?> cls = (Class<?>) FRAME_GET_CLASS.invoke(frame);
-                                ClassLoader cl = acceptFrame(cls);
-                                if (cl != null) {
-                                    return cl;
-                                }
-                            } catch (ReflectiveOperationException | RuntimeException ignored) {
-                                // Fall through to next strategy if frame inspection fails.
-                                return null;
-                            }
-                        }
-                        return null;
-                    }
-                };
-
-        static {
-            Object walker = null;
-            Method walk = null;
-            Method getCls = null;
-            try {
-                Class<?> swCls = Class.forName("java.lang.StackWalker");
-                Class<?> optCls = Class.forName("java.lang.StackWalker$Option");
-                Object retain = optCls.getField("RETAIN_CLASS_REFERENCE").get(null);
-                walker = swCls.getMethod("getInstance", optCls).invoke(null, retain);
-                walk = swCls.getMethod("walk", Function.class);
-                Class<?> frameCls = Class.forName("java.lang.StackWalker$StackFrame");
-                getCls = frameCls.getMethod("getDeclaringClass");
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-                // Java 8 runtime or restricted stack walker; fall back to getClassContext/TCCL.
-                walker = null;
-                walk = null;
-                getCls = null;
-            }
-            STACK_WALKER = walker;
-            WALK_METHOD = walk;
-            FRAME_GET_CLASS = getCls;
-
-            Java8CallerContext ctx = null;
-            if (walker == null) {
-                try {
-                    ctx = new Java8CallerContext();
-                } catch (RuntimeException ignored) {
-                    // SecurityManager creation blocked; fall back to TCCL.
-                    ctx = null;
-                }
-            }
-            JAVA8_CTX = ctx;
-        }
+        private static final StackWalker STACK_WALKER =
+                StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
         private CallerClassLoaderResolver() {}
 
         static ClassLoader findCallerClassLoader() {
-            if (STACK_WALKER != null) {
-                try {
-                    return (ClassLoader) WALK_METHOD.invoke(STACK_WALKER, WALKER_FN);
-                } catch (ReflectiveOperationException | RuntimeException ignored) {
-                    // Fall through to TCCL.
-                    return null;
-                }
-            }
-            if (JAVA8_CTX != null) {
-                Class<?>[] stack = JAVA8_CTX.stack();
-                if (stack != null) {
-                    for (int i = 0; i < stack.length; i++) {
-                        ClassLoader cl = acceptFrame(stack[i]);
-                        if (cl != null) {
-                            return cl;
-                        }
+            return STACK_WALKER.walk(stream -> {
+                Iterator<StackWalker.StackFrame> it = stream.iterator();
+                while (it.hasNext()) {
+                    ClassLoader cl = acceptFrame(it.next().getDeclaringClass());
+                    if (cl != null) {
+                        return cl;
                     }
                 }
-            }
-            return null;
+                return null;
+            });
         }
 
         private static ClassLoader acceptFrame(Class<?> cls) {

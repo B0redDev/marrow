@@ -3809,9 +3809,6 @@ public final class MarrowBridge {
         if (t instanceof VirtualMachineError) {
             throw (VirtualMachineError) t;
         }
-        if (t instanceof ThreadDeath) {
-            throw (ThreadDeath) t;
-        }
     }
 
     private static void reportError(String hook, Throwable t) {

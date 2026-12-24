@@ -4741,7 +4741,7 @@ public final class VirtualPackV2Test {
                             return null;
                         }
                         try {
-                            return new java.net.URL("mem", "local", -1, "/root/" + name, new java.net.URLStreamHandler() {
+                            return java.net.URL.of(java.net.URI.create("mem://local/root/" + name), new java.net.URLStreamHandler() {
                                 @Override
                                 protected java.net.URLConnection openConnection(java.net.URL u) {
                                     return new java.net.URLConnection(u) {

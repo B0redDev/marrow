@@ -30,7 +30,7 @@ Use the move to Minecraft `26.4.1` to remove five full problem classes before ex
 - [x] **M0.2** Commit `plan.md` to `main`.
 
 ### Phase 1: Thin JDK 25 Host for `26.4.1`
-- [ ] **M1.1 Drop Java 8, JNI, and legacy `1.7.10` / `1.21.1` adapters.**
+- [x] **M1.1 Drop Java 8, JNI, and legacy `1.7.10` / `1.21.1` adapters.**
   - Delete `MinecraftAdapter17`, `Mc17PatchPlan`, `WorldIdMap17`, `MinecraftAdapter21`, `Mc21PatchPlan`, `VanillaChunkEntityAttrib21`, `JniNativeBackend`, and their dedicated test suites (`MinecraftAdapter17Test`, `MinecraftAdapter21Test`, `VanillaChunkEntityAttrib21Test`).
   - Move `FfmNativeBackend` from `host/src/main/java25/` into `host/src/main/java/com/marrow/hostcore/`.
   - Switch `host/src/build-core.ps1` and `host/src/build-core.sh` to `--release 25` only (remove `Multi-Release: true`, `--jni-only`, Java 8 fallback, and `MARROW_JAVA8_HOME`).

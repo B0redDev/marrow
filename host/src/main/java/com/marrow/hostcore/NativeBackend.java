@@ -133,37 +133,15 @@ public interface NativeBackend {
         region.putBytes(offset, src, srcOff, len);
     }
 
-    /**
-     * Creates the preferred backend for the current JVM: {@code FfmNativeBackend} on Java 22+
-     * when the multi-release overlay is present, and {@link JniNativeBackend} on Java 8..21.
-     */
+    /** Creates the JDK 25 Foreign Function & Memory native backend. */
     static NativeBackend create() {
         String forced = System.getProperty(BACKEND_PROPERTY, "").trim().toLowerCase(Locale.ROOT);
-        if ("jni".equals(forced)) {
-            return new JniNativeBackend();
+        if (!forced.isEmpty() && !"ffm".equals(forced)) {
+            throw new IllegalStateException(
+                "Unsupported " + BACKEND_PROPERTY + "=" + forced + "; Marrow requires the JDK 25 FFM backend"
+            );
         }
-        int feature = javaFeatureVersion();
-        if ("ffm".equals(forced) || feature >= FFM_MIN_JAVA_FEATURE) {
-            try {
-                Class<?> cls = Class.forName(
-                    "com.marrow.hostcore.FfmNativeBackend",
-                    true,
-                    NativeBackend.class.getClassLoader()
-                );
-                return (NativeBackend) cls.getDeclaredConstructor().newInstance();
-            } catch (ReflectiveOperationException | LinkageError e) {
-                if ("ffm".equals(forced)) {
-                    throw new IllegalStateException(
-                        "Forced FFM backend failed to load on Java " + feature, e
-                    );
-                }
-                System.err.println(
-                    "[Marrow] FFM backend unavailable on Java " + feature
-                        + " (" + e + "); falling back to JNI backend"
-                );
-            }
-        }
-        return new JniNativeBackend();
+        return new FfmNativeBackend();
     }
 
     /** Parses the running JVM feature version (for example, {@code 8} for {@code "1.8"}, {@code 25} for {@code "25"}). */

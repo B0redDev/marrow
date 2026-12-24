@@ -186,7 +186,7 @@ public final class VesselRuntimeTest {
                 | (bytes[3] & 0xFF);
             int major = ((bytes[6] & 0xFF) << 8) | (bytes[7] & 0xFF);
             checkEq(Integer.valueOf(0xCAFEBABE), Integer.valueOf(magic), "classfile magic");
-            checkEq(Integer.valueOf(52), Integer.valueOf(major), "VesselRuntime compiled to Java 8 (major 52)");
+            checkEq(Integer.valueOf(69), Integer.valueOf(major), "VesselRuntime compiled to Java 25 (major 69)");
 
             checkConstantPool(bytes, "VesselRuntime", false);
             passed++;
@@ -202,7 +202,7 @@ public final class VesselRuntimeTest {
             check(nBytes != null && nBytes.length > 10, "read " + nc.getSimpleName() + ".class bytes");
             if (nBytes != null) {
                 int nMajor = ((nBytes[6] & 0xFF) << 8) | (nBytes[7] & 0xFF);
-                checkEq(Integer.valueOf(52), Integer.valueOf(nMajor), nc.getSimpleName() + " major 52");
+                checkEq(Integer.valueOf(69), Integer.valueOf(nMajor), nc.getSimpleName() + " major 69");
                 boolean allowReflect = "LayoutInspector".equals(nc.getSimpleName());
                 checkConstantPool(nBytes, nc.getSimpleName(), allowReflect);
             }

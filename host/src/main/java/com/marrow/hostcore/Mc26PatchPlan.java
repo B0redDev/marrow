@@ -1222,18 +1222,11 @@ public final class Mc26PatchPlan {
         if (classBytes == null || internalName == null) {
             return null;
         }
-        // Mc26PatchPlan has no local StackMapTable shifter: PackRepository.<init> delegates to
-        // Mc21PatchPlan.patchPackRepositoryInit (vanilla 26.1.2 PackRepository.<init> has no
-        // StackMapTable), and all other hooks (including Minecraft.<init> tail) use
-        // ClassFilePatcherV2.patch, which remaps ITEM_Uninitialized (tag 8) offsets below 65535.
         if (CLS_PACK_REPOSITORY.equals(internalName)) {
-            return Mc21PatchPlan.patchPackRepositoryInit(classBytes, DESC_PACK_REPOSITORY_INIT, HostAbi.MC_26_1_2);
+            return patchPackRepositoryInit(classBytes, DESC_PACK_REPOSITORY_INIT, HostAbi.MC_26_1_2);
         }
         if (!dedicatedServer && CLS_CARDINAL_LIGHTING.equals(internalName)) {
-            // Minecraft 26.1.2 replaced ClientLevel.getShade(Direction, boolean)F with the
-            // CardinalLighting record (private final face fields accessed via byFace and the six
-            // accessors). Reuse Mc21PatchPlan's shared 8-byte StackMapTable-aware prologue helper.
-            return Mc21PatchPlan.patchFloatReturnOneWhenOldLightingDisabled(
+            return patchFloatReturnOneWhenOldLightingDisabled(
                 classBytes, CARDINAL_LIGHTING_METHODS, CARDINAL_LIGHTING_DESCS);
         }
         List<MethodHook> hooks = hooksFor(internalName, dedicatedServer, headless, useBootstrapBridge);
@@ -1241,5 +1234,145 @@ public final class Mc26PatchPlan {
             return null;
         }
         return ClassFilePatcherV2.patch(classBytes, hooks);
+    }
+
+    private static java.lang.classfile.ClassFile offlineClassFile() {
+        java.lang.classfile.ClassHierarchyResolver resolver =
+            java.lang.classfile.ClassHierarchyResolver.defaultResolver().orElse(
+                cd -> java.lang.classfile.ClassHierarchyResolver.ClassHierarchyInfo.ofClass(
+                    java.lang.constant.ConstantDescs.CD_Object));
+        return java.lang.classfile.ClassFile.of(
+            java.lang.classfile.ClassFile.ClassHierarchyResolverOption.of(resolver));
+    }
+
+    private static boolean hasStaticInvoke(
+        java.lang.classfile.CodeModel code,
+        String ownerInternal,
+        String name,
+        String desc
+    ) {
+        for (java.lang.classfile.CodeElement el : code) {
+            if (el instanceof java.lang.classfile.instruction.InvokeInstruction inv
+                && inv.owner().asInternalName().equals(ownerInternal)
+                && inv.name().stringValue().equals(name)
+                && inv.type().stringValue().equals(desc)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static byte[] patchPackRepositoryInit(byte[] classBytes, String initDesc, int versionTag) {
+        if (classBytes == null || classBytes.length < 24 || initDesc == null) {
+            return null;
+        }
+        if (!initDesc.startsWith("([") || !initDesc.endsWith(")V")) {
+            throw new IllegalArgumentException("Expected single array-parameter constructor descriptor: " + initDesc);
+        }
+        String arrayDesc = initDesc.substring(1, initDesc.length() - 2);
+        String bridgeOwner = "com/marrow/bridge/MarrowBridge";
+        String wrapDesc = "([Ljava/lang/Object;I)[Ljava/lang/Object;";
+        java.lang.classfile.ClassFile cf = offlineClassFile();
+        java.lang.classfile.ClassModel model = cf.parse(classBytes);
+        boolean matched = false;
+        for (java.lang.classfile.MethodModel mm : model.methods()) {
+            if ("<init>".equals(mm.methodName().stringValue())
+                && initDesc.equals(mm.methodType().stringValue())
+                && mm.code().isPresent()) {
+                if (hasStaticInvoke(mm.code().get(), bridgeOwner, "wrapPackSources", wrapDesc)) {
+                    return null;
+                }
+                matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            return null;
+        }
+        java.lang.constant.ClassDesc cdBridge = java.lang.constant.ClassDesc.ofInternalName(bridgeOwner);
+        java.lang.constant.MethodTypeDesc mtdWrap = java.lang.constant.MethodTypeDesc.ofDescriptor(wrapDesc);
+        java.lang.constant.ClassDesc cdArray = java.lang.constant.ClassDesc.ofDescriptor(arrayDesc);
+        java.lang.classfile.CodeTransform prepend = new java.lang.classfile.CodeTransform() {
+            @Override
+            public void atStart(java.lang.classfile.CodeBuilder cb) {
+                cb.aload(1);
+                cb.loadConstant(versionTag);
+                cb.invokestatic(cdBridge, "wrapPackSources", mtdWrap);
+                cb.checkcast(cdArray);
+                cb.astore(1);
+            }
+
+            @Override
+            public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement el) {
+                cb.with(el);
+            }
+        };
+        return cf.transformClass(model, java.lang.classfile.ClassTransform.transformingMethodBodies(
+            mm -> "<init>".equals(mm.methodName().stringValue()) && initDesc.equals(mm.methodType().stringValue()),
+            prepend));
+    }
+
+    static byte[] patchFloatReturnOneWhenOldLightingDisabled(
+        byte[] classBytes,
+        String[] methodNames,
+        String[] methodDescs
+    ) {
+        if (classBytes == null || classBytes.length < 24 || methodNames == null || methodDescs == null
+            || methodNames.length == 0 || methodNames.length != methodDescs.length) {
+            return null;
+        }
+        for (int i = 0; i < methodNames.length; i++) {
+            String mn = methodNames[i];
+            String md = methodDescs[i];
+            if (mn == null || mn.isEmpty() || md == null || !md.startsWith("(") || !md.endsWith(")F")) {
+                return null;
+            }
+        }
+        java.lang.classfile.ClassFile cf = offlineClassFile();
+        java.lang.classfile.ClassModel model;
+        try {
+            model = cf.parse(classBytes);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        String bridgeOwner = "com/marrow/bridge/MarrowBridge";
+        String fnName = "isShaderDisableOldLighting";
+        String fnDesc = "()Z";
+        java.util.Set<String> targets = new java.util.HashSet<>();
+        for (int i = 0; i < methodNames.length; i++) {
+            targets.add(methodNames[i] + methodDescs[i]);
+        }
+        java.util.Set<String> toPatch = new java.util.HashSet<>();
+        for (java.lang.classfile.MethodModel mm : model.methods()) {
+            String key = mm.methodName().stringValue() + mm.methodType().stringValue();
+            if (targets.contains(key) && mm.code().isPresent()
+                && !hasStaticInvoke(mm.code().get(), bridgeOwner, fnName, fnDesc)) {
+                toPatch.add(key);
+            }
+        }
+        if (toPatch.isEmpty()) {
+            return null;
+        }
+        java.lang.constant.ClassDesc cdBridge = java.lang.constant.ClassDesc.ofInternalName(bridgeOwner);
+        java.lang.constant.MethodTypeDesc mtdFn = java.lang.constant.MethodTypeDesc.ofDescriptor(fnDesc);
+        java.lang.classfile.CodeTransform prepend = new java.lang.classfile.CodeTransform() {
+            @Override
+            public void atStart(java.lang.classfile.CodeBuilder cb) {
+                java.lang.classfile.Label cont = cb.newLabel();
+                cb.invokestatic(cdBridge, fnName, mtdFn);
+                cb.ifeq(cont);
+                cb.fconst_1();
+                cb.freturn();
+                cb.labelBinding(cont);
+            }
+
+            @Override
+            public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement el) {
+                cb.with(el);
+            }
+        };
+        return cf.transformClass(model, java.lang.classfile.ClassTransform.transformingMethodBodies(
+            mm -> toPatch.contains(mm.methodName().stringValue() + mm.methodType().stringValue()),
+            prepend));
     }
 }

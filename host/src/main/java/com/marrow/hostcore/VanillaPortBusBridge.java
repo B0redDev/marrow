@@ -2827,9 +2827,6 @@ public final class VanillaPortBusBridge {
         if (t instanceof VirtualMachineError) {
             throw (VirtualMachineError) t;
         }
-        if (t instanceof ThreadDeath) {
-            throw (ThreadDeath) t;
-        }
         if (t instanceof AssertionError) {
             throw (AssertionError) t;
         }

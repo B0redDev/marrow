@@ -139,7 +139,6 @@ public final class HostCoreLifecycleStressTest {
                 + " forced='" + forced + "'"
                 + " backend=" + realBackend.backendName()
                 + " hasNativeAddr=" + (probe.address() != 0L)
-                + " unsafe=" + JniNativeBackend.isUnsafeAvailable()
                 + " seed=0x" + Long.toHexString(seed)
         );
 
@@ -3310,7 +3309,7 @@ public final class HostCoreLifecycleStressTest {
 
         // 2b. Boot.install cleans up partial adapter installs when player inventory allocation throws
         // on both 1.21.1 and 26.1.2, without clearing unrelated callbacks when install fails earlier.
-        String[] partialVersions = new String[] { "1.21.1", "26.1.2" };
+        String[] partialVersions = new String[] { "26.1.2" };
         for (int vi = 0; vi < partialVersions.length; vi++) {
             final String ver = partialVersions[vi];
             final List<ClassFileTransformer> pvAdded = new ArrayList<ClassFileTransformer>();

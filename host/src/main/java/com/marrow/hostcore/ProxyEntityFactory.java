@@ -4280,21 +4280,7 @@ public final class ProxyEntityFactory {
         }
         Object bootAdapter = HostCoreAgent.Boot.activeAdapter();
         Object dispatcher = MarrowBridge.dispatcher;
-        if (mcVersion == MC_1_7_10) {
-            Object hooks17 = MarrowBridge.hooks17;
-            publishEffectToAdapter17(bootAdapter, wireId, effect);
-            if (dispatcher != bootAdapter) {
-                publishEffectToAdapter17(dispatcher, wireId, effect);
-            }
-            if (hooks17 != bootAdapter && hooks17 != dispatcher) {
-                publishEffectToAdapter17(hooks17, wireId, effect);
-            }
-        } else if (mcVersion == MC_1_21_1) {
-            publishEffectToAdapter21(bootAdapter, wireId, effect);
-            if (dispatcher != bootAdapter) {
-                publishEffectToAdapter21(dispatcher, wireId, effect);
-            }
-        } else if (mcVersion == MC_26_1_2) {
+        if (mcVersion == MC_26_1_2) {
             Object active26 = MinecraftAdapter26.active();
             publishEffectToAdapter26(bootAdapter, wireId, effect);
             if (dispatcher != bootAdapter) {
@@ -4303,18 +4289,6 @@ public final class ProxyEntityFactory {
             if (active26 != bootAdapter && active26 != dispatcher) {
                 publishEffectToAdapter26(active26, wireId, effect);
             }
-        }
-    }
-
-    private static void publishEffectToAdapter17(Object candidate, int wireId, Object effect) {
-        if (candidate instanceof MinecraftAdapter17) {
-            ((MinecraftAdapter17) candidate).registerCustomEffect(wireId, effect);
-        }
-    }
-
-    private static void publishEffectToAdapter21(Object candidate, int wireId, Object effect) {
-        if (candidate instanceof MinecraftAdapter21) {
-            ((MinecraftAdapter21) candidate).registerCustomEffect(wireId, effect);
         }
     }
 
@@ -4643,116 +4617,36 @@ public final class ProxyEntityFactory {
     }
 
     private static final class ClinitCallerResolver {
-        private static final class Java8CallerContext extends SecurityManager {
-            Class<?>[] stack() {
-                return getClassContext();
-            }
-        }
-
-        private static final Object STACK_WALKER;
-        private static final Method WALK_METHOD;
-        private static final Method FRAME_GET_CLASS;
-        private static final Method FRAME_GET_METHOD;
-        private static final Java8CallerContext JAVA8_CTX;
-        private static final Function<Stream<?>, Class<?>> CLINIT_WALKER_FN =
-                new Function<Stream<?>, Class<?>>() {
-                    @Override
-                    public Class<?> apply(Stream<?> stream) {
-                        Iterator<?> it = stream.iterator();
-                        while (it.hasNext()) {
-                            Object frame = it.next();
-                            try {
-                                Class<?> cls = (Class<?>) FRAME_GET_CLASS.invoke(frame);
-                                if (isInternalCallerFrame(cls)) {
-                                    continue;
-                                }
-                                Object methodName = FRAME_GET_METHOD.invoke(frame);
-                                return "<clinit>".equals(methodName) ? cls : null;
-                            } catch (ReflectiveOperationException | RuntimeException ignored) {
-                                return null;
-                            }
-                        }
-                        return null;
-                    }
-                };
-
-        static {
-            Object walker = null;
-            Method walk = null;
-            Method getCls = null;
-            Method getMtd = null;
-            try {
-                Class<?> swCls = Class.forName("java.lang.StackWalker");
-                Class<?> optCls = Class.forName("java.lang.StackWalker$Option");
-                Object retain = optCls.getField("RETAIN_CLASS_REFERENCE").get(null);
-                walker = swCls.getMethod("getInstance", optCls).invoke(null, retain);
-                walk = swCls.getMethod("walk", Function.class);
-                Class<?> frameCls = Class.forName("java.lang.StackWalker$StackFrame");
-                getCls = frameCls.getMethod("getDeclaringClass");
-                getMtd = frameCls.getMethod("getMethodName");
-            } catch (ReflectiveOperationException | RuntimeException ignored) {
-                walker = null;
-                walk = null;
-                getCls = null;
-                getMtd = null;
-            }
-            STACK_WALKER = walker;
-            WALK_METHOD = walk;
-            FRAME_GET_CLASS = getCls;
-            FRAME_GET_METHOD = getMtd;
-            Java8CallerContext ctx = null;
-            if (walker == null) {
-                try {
-                    ctx = new Java8CallerContext();
-                } catch (RuntimeException ignored) {
-                    ctx = null;
-                }
-            }
-            JAVA8_CTX = ctx;
-        }
+        private static final StackWalker STACK_WALKER =
+                StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
         private ClinitCallerResolver() {}
 
         static boolean hasStackWalker() {
-            return STACK_WALKER != null;
+            return true;
         }
 
         static Class<?> findClinitCallerViaStackWalker() {
-            if (STACK_WALKER == null) {
+            return STACK_WALKER.walk(stream -> {
+                Iterator<StackWalker.StackFrame> it = stream.iterator();
+                while (it.hasNext()) {
+                    StackWalker.StackFrame frame = it.next();
+                    Class<?> cls = frame.getDeclaringClass();
+                    if (isInternalCallerFrame(cls)) {
+                        continue;
+                    }
+                    return "<clinit>".equals(frame.getMethodName()) ? cls : null;
+                }
                 return null;
-            }
-            try {
-                return (Class<?>) WALK_METHOD.invoke(STACK_WALKER, CLINIT_WALKER_FN);
-            } catch (ReflectiveOperationException | RuntimeException ignored) {
-                return null;
-            }
+            });
         }
 
         static Class<?> findJava8ImmediateCaller() {
-            if (JAVA8_CTX == null) {
-                return null;
-            }
-            Class<?>[] stack = JAVA8_CTX.stack();
-            if (stack == null) {
-                return null;
-            }
-            for (int i = 0; i < stack.length; i++) {
-                if (!isInternalCallerFrame(stack[i])) {
-                    return stack[i];
-                }
-            }
             return null;
         }
 
         static Class<?> findJava8CallerByInternalName(String expectedInternal) {
-            if (expectedInternal == null) {
-                return null;
-            }
-            Class<?> immediate = findJava8ImmediateCaller();
-            if (immediate == null) {
-                return null;
-            }
-            return expectedInternal.replace('/', '.').equals(immediate.getName()) ? immediate : null;
+            return null;
         }
     }
 

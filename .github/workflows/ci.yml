@@ -283,15 +283,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Temurin JDK 8
-        id: java8
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "8"
-          # Adoptium Temurin 8 ships x64 macOS builds (run under Rosetta 2 on macos-15 arm64).
-          architecture: x64
-
       - name: Set up Temurin JDK 25
         id: java25
         uses: actions/setup-java@v4
@@ -304,23 +295,18 @@ jobs:
         shell: bash
         env:
           MARROW_JDK25_HOME: ${{ steps.java25.outputs.path }}
-          MARROW_JAVA8_HOME: ${{ steps.java8.outputs.path }}
-          MARROW_REQUIRE_JAVA8: "1"
         run: |
           set -euo pipefail
           bash host/src/build-core.sh
           "$MARROW_JDK25_HOME/bin/jar" --validate --file host/build/marrow-bridge-core.jar
           "$MARROW_JDK25_HOME/bin/jar" --validate --file host/build/marrow-agent-core.jar
           "$MARROW_JDK25_HOME/bin/java" --enable-native-access=ALL-UNNAMED -jar host/build/marrow-agent-core.jar --self-test
-          "$MARROW_JAVA8_HOME/bin/java" -jar host/build/marrow-agent-core.jar --self-test
 
       - name: Build and test unified host-core (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         env:
           MARROW_JDK25_HOME: ${{ steps.java25.outputs.path }}
-          MARROW_JAVA8_HOME: ${{ steps.java8.outputs.path }}
-          MARROW_REQUIRE_JAVA8: "1"
         run: |
           $ErrorActionPreference = 'Stop'
           pwsh -NoProfile -File host/src/build-core.ps1
@@ -330,8 +316,6 @@ jobs:
           & (Join-Path $env:MARROW_JDK25_HOME 'bin\jar.exe') --validate --file host/build/marrow-agent-core.jar
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & (Join-Path $env:MARROW_JDK25_HOME 'bin\java.exe') --enable-native-access=ALL-UNNAMED -jar host/build/marrow-agent-core.jar --self-test
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & (Join-Path $env:MARROW_JAVA8_HOME 'bin\java.exe') -jar host/build/marrow-agent-core.jar --self-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build and test host/probe (Windows)
@@ -345,8 +329,6 @@ jobs:
       - name: Build and test host/probe (POSIX)
         if: runner.os != 'Windows'
         shell: bash
-        env:
-          JAVA_8_HOME: ${{ steps.java8.outputs.path }}
         run: |
           set -euo pipefail
           bash host/probe/build.sh

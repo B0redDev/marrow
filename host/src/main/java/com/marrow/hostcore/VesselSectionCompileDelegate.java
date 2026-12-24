@@ -3170,9 +3170,6 @@ public final class VesselSectionCompileDelegate
         if (t instanceof VirtualMachineError) {
             throw (VirtualMachineError) t;
         }
-        if (t instanceof ThreadDeath) {
-            throw (ThreadDeath) t;
-        }
     }
 
     @SuppressWarnings("unchecked")

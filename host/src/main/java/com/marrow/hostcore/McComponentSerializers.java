@@ -1537,18 +1537,19 @@ public final class McComponentSerializers {
             }
         }
 
-        private static volatile AdapterFieldPair adapter21Fields;
         private static volatile AdapterFieldPair adapter26Fields;
-        private static volatile boolean adapter21Probed;
         private static volatile boolean adapter26Probed;
 
         private static AdapterFieldPair resolveAdapterFields(boolean isModern26) {
-            if (isModern26 ? adapter26Probed : adapter21Probed) {
-                return isModern26 ? adapter26Fields : adapter21Fields;
+            if (!isModern26) {
+                return null;
+            }
+            if (adapter26Probed) {
+                return adapter26Fields;
             }
             AdapterFieldPair pair = null;
             try {
-                Class<?> cls = isModern26 ? MinecraftAdapter26.class : MinecraftAdapter21.class;
+                Class<?> cls = MinecraftAdapter26.class;
                 Field fActive = cls.getDeclaredField("active");
                 Field fServer = cls.getDeclaredField("serverInstance");
                 Field fMc = cls.getDeclaredField("minecraftInstance");
@@ -1561,13 +1562,8 @@ public final class McComponentSerializers {
                     throw (VirtualMachineError) t;
                 }
             }
-            if (isModern26) {
-                adapter26Fields = pair;
-                adapter26Probed = true;
-            } else {
-                adapter21Fields = pair;
-                adapter21Probed = true;
-            }
+            adapter26Fields = pair;
+            adapter26Probed = true;
             return pair;
         }
 

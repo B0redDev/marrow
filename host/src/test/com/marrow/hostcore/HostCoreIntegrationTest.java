@@ -101,11 +101,9 @@ public final class HostCoreIntegrationTest {
             testDiagnosticsReachAgentState(tmpRoot);
             testWorldEventGateAndBlockEvents(tmpRoot);
             testInputRenderAndCameraOverride(tmpRoot);
-            testWorldIdMapPersistence(tmpRoot);
             testBridgeWiringAndShutdown(tmpRoot);
             testConcurrentDualDomainRings(tmpRoot);
             testAgentSelfTest();
-            testAgentBootInstall17AndShutdown(tmpRoot);
             testAgentBootDefaultAttributesTransformer(tmpRoot);
             testCoreClassTransformerLoaderIsolation(tmpRoot);
             testClientTickPollControlGating(tmpRoot);
@@ -120,10 +118,8 @@ public final class HostCoreIntegrationTest {
             testInventoryMirrorNoPreCommitOnReject(tmpRoot);
             testStreamMinecraftFontsAndResourcePackOverride(tmpRoot);
             testAgentPathTraversalAndTransformCacheAbi(tmpRoot);
-            testWorldIdMapCorruptFilePreservation(tmpRoot);
             testPlayerInvHighBitMetaIdAndPortListener();
             testMarrowBridgeAdditiveTrampolines();
-            testMc17AndMc26CommandCombatPayloadHooks();
             System.out.println("[HostCoreIntegrationTest] ALL PASS (" + checks + " checks)");
         } finally {
             deleteRecursive(tmpRoot);
@@ -740,30 +736,6 @@ public final class HostCoreIntegrationTest {
         rt.shutdown();
     }
 
-    private static void testWorldIdMapPersistence(Path tmp) {
-        Path worldDir = tmp.resolve("save-world");
-        MockBackend b1 = new MockBackend();
-        HostCoreRuntime rt1 = new HostCoreRuntime(b1, tmp.resolve("g17a"), HostAbi.MC_1_7_10, true, false, false);
-        rt1.init();
-        rt1.worldIdMap17().reconcileBlocks("marrow:conduit", "marrow:alloy_smelter");
-        rt1.worldIdMap17().reconcileItems("marrow:yeta_wrench");
-        int conduitId = rt1.worldIdMap17().blockId("marrow:conduit");
-        int wrenchId = rt1.worldIdMap17().itemId("marrow:yeta_wrench");
-        check(conduitId >= WorldIdMap17.BLOCK_ID_MIN, "conduit id allocated");
-        check(wrenchId >= WorldIdMap17.ITEM_ID_MIN, "wrench id allocated");
-        rt1.onWorldSave(worldDir);
-        check(Files.isRegularFile(worldDir.resolve("data").resolve("marrow").resolve("registry_remap.msav")), "remap file saved");
-        rt1.shutdown();
-
-        MockBackend b2 = new MockBackend();
-        HostCoreRuntime rt2 = new HostCoreRuntime(b2, tmp.resolve("g17b"), HostAbi.MC_1_7_10, true, false, false);
-        rt2.init();
-        rt2.onWorldLoad(worldDir);
-        checkEq(conduitId, rt2.worldIdMap17().blockId("marrow:conduit"), "conduit id restored");
-        checkEq(wrenchId, rt2.worldIdMap17().itemId("marrow:yeta_wrench"), "wrench id restored");
-        rt2.shutdown();
-    }
-
     private static void testBridgeWiringAndShutdown(Path tmp) {
         MockBackend backend = new MockBackend();
         backend.hooksMask = HostAbi.HOOK_CLIENT_TICK | HostAbi.HOOK_SERVER_TICK | HostAbi.HOOK_SHUTDOWN;
@@ -889,128 +861,6 @@ public final class HostCoreIntegrationTest {
         check(json != null && json.contains("\"ok\":true"), "self-test JSON ok");
         check(json.contains("\"abiVersion\":1"), "self-test JSON abiVersion");
         check(json.contains("\"frameBytes\":4096"), "self-test JSON frameBytes");
-    }
-
-    private static void testAgentBootInstall17AndShutdown(Path tmp) throws Exception {
-        Path gameDir = tmp.resolve("boot17-game");
-        Path cacheDir = tmp.resolve("boot17-cache");
-        Files.createDirectories(gameDir);
-        byte[] mvmap = buildMvmap(
-            HostAbi.MC_1_7_10,
-            new String[][] {
-                { Mc17PatchPlan.MC_MINECRAFT_SERVER, Mc17PatchPlan.MC_MINECRAFT_SERVER }
-            },
-            new String[][] {
-                { Mc17PatchPlan.MC_MINECRAFT_SERVER, "tick", "()V", "u", "()V" }
-            }
-        );
-        Path mvmapFile = tmp.resolve("boot17.mvmap");
-        Files.write(mvmapFile, mvmap);
-
-        final List<ClassFileTransformer> added = new ArrayList<ClassFileTransformer>();
-        final List<ClassFileTransformer> removed = new ArrayList<ClassFileTransformer>();
-        Instrumentation inst = (Instrumentation) Proxy.newProxyInstance(
-            Instrumentation.class.getClassLoader(),
-            new Class<?>[] { Instrumentation.class },
-            new InvocationHandler() {
-                @Override
-                public Object invoke(Object proxy, Method method, Object[] args) {
-                    String name = method.getName();
-                    if ("addTransformer".equals(name) && args != null && args.length >= 1) {
-                        added.add((ClassFileTransformer) args[0]);
-                        return null;
-                    }
-                    if ("removeTransformer".equals(name) && args != null && args.length == 1) {
-                        removed.add((ClassFileTransformer) args[0]);
-                        return Boolean.TRUE;
-                    }
-                    Class<?> ret = method.getReturnType();
-                    if (ret == boolean.class) {
-                        return Boolean.FALSE;
-                    }
-                    if (ret == int.class) {
-                        return Integer.valueOf(0);
-                    }
-                    if (ret == long.class) {
-                        return Long.valueOf(0L);
-                    }
-                    return null;
-                }
-            }
-        );
-
-        String[] managedProps = {
-            "marrow.mc", "marrow.headless", "marrow.server", "marrow.agent",
-            "marrow.dll", "marrow.clot", "marrow.mvmap", "marrow.mcpt", "marrow.cache_dir"
-        };
-        Map<String, String> savedProps = new LinkedHashMap<String, String>();
-        for (int i = 0; i < managedProps.length; i++) {
-            String key = managedProps[i];
-            savedProps.put(key, System.getProperty(key));
-            System.clearProperty(key);
-        }
-        System.setProperty("marrow.mvmap", mvmapFile.toAbsolutePath().toString());
-        System.setProperty("marrow.cache_dir", cacheDir.toAbsolutePath().toString());
-
-        HostCoreRuntime rt = null;
-        MinecraftAdapter17 adapter17 = null;
-        ClassFileTransformer adapterTx = null;
-        HostCoreAgent.CoreClassTransformer coreTx = null;
-        try {
-            rt = HostCoreAgent.Boot.install(inst, "mc=1.7.10,headless=true,server=true", null, gameDir);
-            check(rt != null && rt == HostCoreAgent.Boot.activeRuntime(), "Boot.install sets activeRuntime");
-            checkEq(HostAbi.MC_1_7_10, rt.mcVersion(), "Boot.install mcVersion == 10710");
-            check(HostCoreAgent.Boot.activeAdapter() instanceof MinecraftAdapter17,
-                "Boot.install registers MinecraftAdapter17");
-            adapter17 = (MinecraftAdapter17) HostCoreAgent.Boot.activeAdapter();
-            check(adapter17.isInstalled(), "MinecraftAdapter17 is installed");
-            check(MarrowBridge.dispatcher == adapter17, "MarrowBridge.dispatcher wired to MinecraftAdapter17");
-            check(MarrowBridge.hooks17 == adapter17, "MarrowBridge.hooks17 wired to MinecraftAdapter17");
-            check(MarrowBridge.errorSink == adapter17, "MarrowBridge.errorSink wired to MinecraftAdapter17");
-
-            adapterTx = HostCoreAgent.Boot.activeAdapterTransformer();
-            coreTx = HostCoreAgent.Boot.activeTransformer();
-            check(adapterTx instanceof Mc17PatchPlan.PlanTransformer,
-                "Boot.install registers Mc17PatchPlan.PlanTransformer");
-            check(coreTx != null, "Boot.install registers CoreClassTransformer");
-            check(coreTx.isHeadless(), "Boot.install propagates headless=true to CoreClassTransformer");
-            check(coreTx.isDedicatedServer(), "Boot.install propagates server=true to CoreClassTransformer");
-            checkEq(2, added.size(), "Boot.install registers plan and core transformers");
-            check(added.get(0) == adapterTx, "Mc17PatchPlan.PlanTransformer registered before CoreClassTransformer");
-            check(added.get(1) == coreTx, "CoreClassTransformer registered second");
-
-            check(rt.legacyComponentSerializer() != null, "Legacy1710Serializer active for 1.7.10");
-            check(rt.modernComponentSerializer() == null, "ModernComponentSerializer absent for 1.7.10");
-            check(rt.getVirtualPack() != null, "VirtualPackV2 active for 1.7.10");
-            checkEq(VirtualPackV2.PACK_FORMAT_1_7_10, rt.getVirtualPack().packFormat(),
-                "VirtualPackV2 uses pack_format 1 for 1.7.10");
-            check(rt.getVirtualPack().isLegacyPluralFallbackEnabled(),
-                "VirtualPackV2 enables legacy plural fallback for 1.7.10");
-            check(hasDiagCode(rt.diagnostics(), "MC17_PLAN_READY"), "MC17_PLAN_READY recorded in HostDiagRing");
-            check(hasDiagCode(rt.diagnostics(), "MC17_PLAN_INCOMPLETE"),
-                "MC17_PLAN_INCOMPLETE recorded for partial 1.7.10 MVMAP");
-        } finally {
-            HostCoreAgent.Boot.shutdown();
-            for (Map.Entry<String, String> entry : savedProps.entrySet()) {
-                if (entry.getValue() == null) {
-                    System.clearProperty(entry.getKey());
-                } else {
-                    System.setProperty(entry.getKey(), entry.getValue());
-                }
-            }
-        }
-
-        check(adapter17 != null && !adapter17.isInstalled(), "MinecraftAdapter17 uninstalled on Boot.shutdown");
-        check(rt != null && rt.isShutdown(), "HostCoreRuntime shut down on Boot.shutdown");
-        check(MarrowBridge.dispatcher == null, "MarrowBridge.dispatcher cleared on shutdown");
-        check(MarrowBridge.hooks17 == null, "MarrowBridge.hooks17 cleared on shutdown");
-        check(MarrowBridge.errorSink == null, "MarrowBridge.errorSink cleared on shutdown");
-        check(HostCoreAgent.Boot.activeRuntime() == null, "activeRuntime cleared on shutdown");
-        check(HostCoreAgent.Boot.activeAdapter() == null, "activeAdapter cleared on shutdown");
-        check(HostCoreAgent.Boot.activeTransformer() == null, "activeTransformer cleared on shutdown");
-        check(HostCoreAgent.Boot.activeAdapterTransformer() == null, "activeAdapterTransformer cleared on shutdown");
-        check(removed.contains(adapterTx) && removed.contains(coreTx), "transformers removed on shutdown");
-        HostCoreAgent.Boot.shutdown();
     }
 
     /** Synthetic {@code DefaultAttributes} holder with a {@code static final} immutable map. */
@@ -1228,35 +1078,6 @@ public final class HostCoreIntegrationTest {
             HostCoreAgent.Boot.shutdown();
             check(removed.equals(added), "1.21.1 class-only removes all transformers on shutdown");
 
-            // 3. 1.21.1 with DefaultAttributes and SUPPLIERS mapped installs eagerly and wraps before registerEntitiesModern.
-            added.clear();
-            removed.clear();
-            ProxyEntityFactory.resetForTest();
-            MarrowBridge.setDefaultAttributesWrapper(null);
-            System.setProperty("marrow.mvmap", mapped21Map.toAbsolutePath().toString());
-            HostCoreAgent.Boot.install(recordingInstrumentation(added, removed, -1), "mc=1.21.1,headless=true", null, gameDir);
-            ClassFileTransformer daTx21 = HostCoreAgent.Boot.activeDefaultAttributesTransformer();
-            check(daTx21 != null, "1.21.1 mapped installs eager DefaultAttributes transformer");
-            check(added.contains(daTx21), "1.21.1 eager DefaultAttributes transformer registered on Instrumentation");
-            checkEq(2, added.size(), "1.21.1 mapped registers core and DefaultAttributes transformers");
-            check(added.get(1) == daTx21, "1.21.1 registers DefaultAttributes transformer after core transformer");
-            check(MarrowBridge.defaultAttributesWrapper != null, "1.21.1 installs bridge DefaultAttributes wrapper");
-            byte[] patched21 = daTx21.transform(parent, fakeInternal, null, null, fakeRaw);
-            check(patched21 != null, "1.21.1 eager transformer patches DefaultAttributes before registerEntitiesModern");
-            ProxyEntityFactory.stageDefaultAttributes(
-                Collections.<Object, Object>singletonMap("mod:slime_21", "slime_21_attrs")
-            );
-            Class<?> loaded21 = new ByteArrayClassLoader(parent).define(fakeBinary, patched21);
-            Map<?, ?> suppliers21 = (Map<?, ?>) loaded21.getField("SUPPLIERS").get(null);
-            checkEq("pig_attrs", suppliers21.get("vanilla:pig"), "1.21.1 wrapped SUPPLIERS keeps vanilla entry");
-            checkEq("slime_21_attrs", suppliers21.get("mod:slime_21"), "1.21.1 wrapped SUPPLIERS exposes staged entry");
-            HostCoreAgent.Boot.shutdown();
-            check(HostCoreAgent.Boot.activeDefaultAttributesTransformer() == null,
-                "1.21.1 clears activeDefaultAttributesTransformer on shutdown");
-            check(removed.equals(added), "1.21.1 mapped removes every transformer on shutdown (zero leaks)");
-            check(MarrowBridge.defaultAttributesWrapper == null,
-                "1.21.1 restores defaultAttributesWrapper to null on shutdown");
-
             // 4. 26.1.2 default identity SymbolTable installs eager transformer and removes it on shutdown.
             added.clear();
             removed.clear();
@@ -1295,42 +1116,6 @@ public final class HostCoreIntegrationTest {
             checkEq("slime_26_attrs", suppliers26.get("mod:slime_26"), "26.1.2 wrapped SUPPLIERS exposes staged entry");
             HostCoreAgent.Boot.shutdown();
             check(removed.equals(added), "26.1.2 mapped removes every transformer on shutdown (zero leaks)");
-
-            // 6. 1.21.1 install failure after registering DefaultAttributes transformer removes it and restores sentinel.
-            added.clear();
-            removed.clear();
-            ProxyEntityFactory.resetForTest();
-            MarrowBridge.setDefaultAttributesWrapper(sentinelWrapper);
-            System.setProperty("marrow.mvmap", mapped21Map.toAbsolutePath().toString());
-            MockBackend failingBackend = new MockBackend() {
-                @Override
-                public synchronized OffHeapRegion allocAligned(long bytes, long align) {
-                    if (bytes == PlayerInvSync.PLAYER_INV_SNAPSHOT_BYTES) {
-                        throw new IllegalStateException("injected adapter21 install failure");
-                    }
-                    return super.allocAligned(bytes, align);
-                }
-            };
-            boolean failed21 = false;
-            try {
-                HostCoreAgent.Boot.install(
-                    recordingInstrumentation(added, removed, -1),
-                    "mc=1.21.1,headless=true",
-                    null,
-                    gameDir,
-                    failingBackend
-                );
-            } catch (IllegalStateException expected) {
-                failed21 = true;
-            }
-            check(failed21, "1.21.1 propagates adapter install failure");
-            checkEq(2, added.size(), "1.21.1 registered core and DefaultAttributes transformers before failure");
-            check(removed.equals(added), "1.21.1 install failure removes core and DefaultAttributes transformers");
-            check(HostCoreAgent.Boot.activeDefaultAttributesTransformer() == null,
-                "1.21.1 install failure leaves activeDefaultAttributesTransformer null");
-            check(HostCoreAgent.Boot.activeRuntime() == null, "1.21.1 install failure leaves activeRuntime null");
-            check(MarrowBridge.defaultAttributesWrapper == sentinelWrapper,
-                "1.21.1 install failure restores prior defaultAttributesWrapper");
 
             // 7. 26.1.2 install failure when addTransformer rejects the DefaultAttributes transformer cleans up prior ones.
             added.clear();
@@ -1732,10 +1517,10 @@ public final class HostCoreIntegrationTest {
         byte[] agentHash = Blake3.hash("agent-sep".getBytes(StandardCharsets.UTF_8));
         byte[] mvmap = buildMvmap(HostAbi.MC_1_7_10,
             new String[][] {
-                { Mc17PatchPlan.MC_MINECRAFT, "net/minecraft/client/Minecraft" }
+                { "net/minecraft/client/Minecraft", "net/minecraft/client/Minecraft" }
             },
             new String[][] {
-                { Mc17PatchPlan.MC_MINECRAFT, "startGame", "()V", "startGame", "()V" }
+                { "net/minecraft/client/Minecraft", "startGame", "()V", "startGame", "()V" }
             }
         );
 
@@ -1774,29 +1559,6 @@ public final class HostCoreIntegrationTest {
             "length-prefixed stage blocks delimiter collision"
         );
 
-        // Shared raw TransformCache passed to windowed vs headless Mc17PatchPlan transformers.
-        HostDiagRing diag = new HostDiagRing();
-        SymbolTable sym = SymbolTable.parse(mvmap);
-        TransformCache shared = new TransformCache(cacheDir, agentHash, sym.imageHash(), diag);
-        Mc17PatchPlan windowedPlan = Mc17PatchPlan.resolve(sym, false, false, diag);
-        Mc17PatchPlan headlessPlan = Mc17PatchPlan.resolve(sym, true, false, diag);
-        Mc17PatchPlan.PlanTransformer windowedTx = windowedPlan.createTransformer(shared);
-        Mc17PatchPlan.PlanTransformer headlessTx = headlessPlan.createTransformer(shared);
-        byte[] rawMc = buildVoidMethodCallingDisplayCreate("net/minecraft/client/Minecraft", "startGame");
-
-        byte[] w1 = windowedTx.transform(null, "net/minecraft/client/Minecraft", null, null, rawMc);
-        check(w1 != null && !Arrays.equals(rawMc, w1), "windowed 1.7.10 class patched");
-        checkEq(1L, shared.missCount(), "windowed cold miss");
-        byte[] h1 = headlessTx.transform(null, "net/minecraft/client/Minecraft", null, null, rawMc);
-        check(h1 != null && !Arrays.equals(rawMc, h1), "headless 1.7.10 class patched");
-        checkEq(2L, shared.missCount(), "headless misses instead of reusing windowed entry");
-        check(!Arrays.equals(w1, h1), "headless and windowed patched bytecode differ");
-        byte[] h2 = headlessTx.transform(null, "net/minecraft/client/Minecraft", null, null, rawMc);
-        check(Arrays.equals(h1, h2), "headless repeat hits headless cache entry");
-        checkEq(1L, shared.hitCount(), "headless warm hit");
-        byte[] w2 = windowedTx.transform(null, "net/minecraft/client/Minecraft", null, null, rawMc);
-        check(Arrays.equals(w1, w2), "windowed repeat hits windowed cache entry");
-        checkEq(2L, shared.hitCount(), "windowed warm hit");
     }
 
     private static void testBlockEventDimensionIsolation(Path tmp) throws Exception {
@@ -3493,70 +3255,6 @@ public final class HostCoreIntegrationTest {
         }
     }
 
-    private static void testWorldIdMapCorruptFilePreservation(Path tmp) throws IOException {
-        Path worldDir = tmp.resolve("corrupt-world");
-        Path remapDir = worldDir.resolve("data").resolve("marrow");
-        Files.createDirectories(remapDir);
-        final Path remapFile = remapDir.resolve(WorldIdMap17.REMAP_FILE_NAME);
-
-        // 1. Valid save then corrupt CRC, truncated header, and garbage payloads.
-        WorldIdMap17 valid = new WorldIdMap17();
-        valid.reconcileBlocks("marrow:alpha");
-        valid.writeFile(remapFile);
-        byte[] badCrc = Files.readAllBytes(remapFile);
-        badCrc[badCrc.length - 1] ^= 0x01;
-        byte[][] corruptSamples = new byte[][] {
-            badCrc,
-            new byte[] { 'M', 'T', 'L', 'V' },
-            new byte[] { 0x01, 0x02, 0x03, 0x04, 0x05 }
-        };
-        for (int i = 0; i < corruptSamples.length; i++) {
-            byte[] sample = corruptSamples[i];
-            Files.write(remapFile, sample);
-            expectThrows(IllegalArgumentException.class, "readFile rejects corrupt sample " + i, new ThrowingRunnable() {
-                @Override public void run() throws Exception { WorldIdMap17.readFile(remapFile); }
-            });
-            check(Arrays.equals(sample, Files.readAllBytes(remapFile)), "readFile did not alter corrupt file " + i);
-
-            expectThrows(IOException.class, "empty writeFile refuses to overwrite corrupt sample " + i, new ThrowingRunnable() {
-                @Override public void run() throws Exception { new WorldIdMap17().writeFile(remapFile); }
-            });
-            check(Arrays.equals(sample, Files.readAllBytes(remapFile)), "empty writeFile preserved corrupt file " + i);
-            checkEq(1, remapDir.toFile().list().length, "no leftover temp file after refused write " + i);
-        }
-
-        // 2. HostCoreRuntime.onWorldLoad + onWorldSave must not clobber the corrupt file with an empty map.
-        Files.write(remapFile, badCrc);
-        MockBackend b = new MockBackend();
-        HostCoreRuntime rt = new HostCoreRuntime(b, tmp.resolve("g17-corrupt"), HostAbi.MC_1_7_10, true, false, false);
-        try {
-            rt.init();
-            rt.onWorldLoad(worldDir);
-            check(hasDiagCode(rt.diagnostics(), "WORLD_ID_MAP_LOAD_FAIL"), "diag WORLD_ID_MAP_LOAD_FAIL");
-            rt.onWorldSave(worldDir);
-            check(hasDiagCode(rt.diagnostics(), "WORLD_ID_MAP_SAVE_SKIPPED"), "diag WORLD_ID_MAP_SAVE_SKIPPED");
-            check(Arrays.equals(badCrc, Files.readAllBytes(remapFile)), "onWorldSave preserved corrupt file");
-        } finally {
-            rt.shutdown();
-        }
-
-        // 3. Valid write over valid file succeeds atomically with zero leftover temp files.
-        Path okFile = tmp.resolve("ok-world").resolve("data").resolve("marrow").resolve(WorldIdMap17.REMAP_FILE_NAME);
-        valid.writeFile(okFile);
-        valid.reconcileBlocks("marrow:alpha", "marrow:beta");
-        valid.writeFile(okFile);
-        checkEq(1, okFile.getParent().toFile().list().length, "no leftover temp file after atomic replace");
-        checkEq(valid.blockId("marrow:beta"), WorldIdMap17.readFile(okFile).blockId("marrow:beta"), "beta persisted");
-
-        // 4. Root path rejected cleanly with IAE.
-        final Path root = tmp.toAbsolutePath().getRoot();
-        if (root != null) {
-            expectThrows(IllegalArgumentException.class, "writeFile rejects root path", new ThrowingRunnable() {
-                @Override public void run() throws Exception { valid.writeFile(root); }
-            });
-        }
-    }
-
     private static void testPlayerInvHighBitMetaIdAndPortListener() {
         checkEq(1008, PlayerInvSync.PLAYER_INV_SNAPSHOT_BYTES, "42 * 24 == 1008");
         PlayerInvSync sync = new PlayerInvSync();
@@ -3855,8 +3553,7 @@ public final class HostCoreIntegrationTest {
             check(MarrowBridge.lastError() == boomRt, "lastError captured latest RuntimeException");
 
             final Throwable[] fatalErrors = new Throwable[] {
-                new InternalError("synthetic-vme"),
-                new ThreadDeath()
+                new InternalError("synthetic-vme")
             };
             for (int f = 0; f < fatalErrors.length; f++) {
                 final Throwable fatal = fatalErrors[f];
@@ -3878,7 +3575,7 @@ public final class HostCoreIntegrationTest {
                         "trampoline " + i + " rethrew exact " + fatal.getClass().getSimpleName());
                 }
             }
-            checkEq(15L, MarrowBridge.errorCount(), "fatal errors reported to errorSink before rethrow");
+            checkEq(10L, MarrowBridge.errorCount(), "fatal errors reported to errorSink before rethrow");
 
             // 8. oldLighting bypass fast-path flag toggle and reset.
             check(!prevDisableOldLighting, "shaderDisableOldLighting defaults to false");
@@ -3926,421 +3623,6 @@ public final class HostCoreIntegrationTest {
         "com/paulscode/librarylwjglopenal/20100824/librarylwjglopenal-20100824.jar",
         "com/paulscode/soundsystem/20120107/soundsystem-20120107.jar"
     };
-
-    private static void testMc17AndMc26CommandCombatPayloadHooks() throws Exception {
-        // 1. Mc17PatchPlan hook contracts, auxHooks() isolation, and executable bytecode semantics.
-        final String synthInternal = "com/marrow/hostcore/SynthMc17HookTarget";
-        final String synthBinary = synthInternal.replace('/', '.');
-        String[][] baseClasses = new String[][] {
-            { Mc17PatchPlan.MC_COMMAND_HANDLER, synthInternal },
-            { Mc17PatchPlan.MC_ENTITY_LIVING_BASE, synthInternal },
-            { Mc17PatchPlan.MC_NET_HANDLER_PLAY_SERVER, synthInternal }
-        };
-        String[][] baseMethods = new String[][] {
-            {
-                Mc17PatchPlan.MC_COMMAND_HANDLER, "executeCommand",
-                "(Lnet/minecraft/command/ICommandSender;Ljava/lang/String;)I",
-                "execCmd", "(Ljava/lang/Object;Ljava/lang/String;)I"
-            },
-            {
-                Mc17PatchPlan.MC_ENTITY_LIVING_BASE, "attackEntityFrom",
-                "(Lnet/minecraft/util/DamageSource;F)Z",
-                "hurt17", "(Ljava/lang/Object;F)Z"
-            },
-            {
-                Mc17PatchPlan.MC_NET_HANDLER_PLAY_SERVER, "processVanilla250Packet",
-                "(Lnet/minecraft/network/play/client/C17PacketCustomPayload;)V",
-                "recvC2s", "(Ljava/lang/Object;)V"
-            }
-        };
-        SymbolTable baseSym17 = SymbolTable.parse(buildMvmap(HostAbi.MC_1_7_10, baseClasses, baseMethods));
-        HostDiagRing diag17 = new HostDiagRing();
-        Mc17PatchPlan basePlan17 = Mc17PatchPlan.resolve(baseSym17, false, false, diag17);
-        check(!basePlan17.resolvedClasses().containsKey(Mc17PatchPlan.MC_ENTITY_LIVING_BASE),
-            "Mc17PatchPlan keeps EntityLivingBase outside tracked resolvedClasses()");
-        check(!basePlan17.resolvedClasses().containsKey(Mc17PatchPlan.MC_NET_HANDLER_PLAY_CLIENT),
-            "Mc17PatchPlan keeps NetHandlerPlayClient outside tracked resolvedClasses()");
-        checkEq(1, basePlan17.auxHooks().size(), "client Mc17PatchPlan exposes 1 auxHooks() entry");
-        check(!basePlan17.auxHooks().get(0).isResolved(),
-            "S3F aux hook stays unresolved when NetHandlerPlayClient is absent");
-        check(hasDiagCode(diag17, "MC17_HOOK_AUX_UNMAPPED"),
-            "unresolved S3F aux hook records MC17_HOOK_AUX_UNMAPPED diagnostic");
-        for (Mc17PatchPlan.HookSpec u : basePlan17.optionalUnresolved()) {
-            check(!"net.handleCustomPayload".equals(u.id),
-                "S3F aux hook does not enter optionalUnresolved()");
-        }
-        Mc17PatchPlan serverBasePlan17 = Mc17PatchPlan.resolve(baseSym17, false, true, new HostDiagRing());
-        checkEq(0, serverBasePlan17.auxHooks().size(),
-            "dedicated-server Mc17PatchPlan omits client-only auxHooks()");
-
-        Mc17PatchPlan.HookSpec cmdSpec17 = findMc17Spec(basePlan17.allSpecs(), "cmd.executeCommand");
-        check(cmdSpec17 != null && cmdSpec17.isResolved() && !cmdSpec17.clientOnly && !cmdSpec17.optional,
-            "cmd.executeCommand resolved as required shared hook");
-        MethodHook cmdHook17 = cmdSpec17.methodHook;
-        check(cmdHook17.point == Point.HEAD_VETO && cmdHook17.vetoReturnTrue && !cmdHook17.invertVeto,
-            "cmd.executeCommand is HEAD_VETO with returnTrueOnVeto=true");
-        checkEq(Mc17PatchPlan.BRIDGE_CLASS, cmdHook17.targetOwner, "cmd.executeCommand targets MarrowBridge");
-        checkEq("onCommandExecVeto", cmdHook17.targetName, "cmd.executeCommand calls onCommandExecVeto");
-        checkEq("(Ljava/lang/Object;Ljava/lang/String;)Z", cmdHook17.targetDesc,
-            "cmd.executeCommand descriptor matches onCommandExecVeto");
-        checkEq(2, cmdHook17.args.length, "cmd.executeCommand passes 2 args");
-        check(cmdHook17.args[0] == Arg.ALOAD_1 && cmdHook17.args[1] == Arg.ALOAD_2,
-            "cmd.executeCommand passes ALOAD_1, ALOAD_2");
-
-        Mc17PatchPlan.HookSpec dmgSpec17 = findMc17Spec(basePlan17.allSpecs(), "entity.living.attackEntityFrom");
-        check(dmgSpec17 != null && dmgSpec17.isResolved() && !dmgSpec17.clientOnly && !dmgSpec17.optional,
-            "entity.living.attackEntityFrom resolved as required shared hook");
-        MethodHook dmgHook17 = dmgSpec17.methodHook;
-        check(dmgHook17.point == Point.HEAD_VETO && !dmgHook17.vetoReturnTrue && !dmgHook17.invertVeto,
-            "entity.living.attackEntityFrom is HEAD_VETO returning false on veto");
-        checkEq(Mc17PatchPlan.BRIDGE_CLASS, dmgHook17.targetOwner, "attackEntityFrom targets MarrowBridge");
-        checkEq("onCombatDamage", dmgHook17.targetName, "attackEntityFrom calls onCombatDamage");
-        checkEq("(Ljava/lang/Object;Ljava/lang/Object;F)Z", dmgHook17.targetDesc,
-            "attackEntityFrom descriptor matches onCombatDamage");
-        checkEq(3, dmgHook17.args.length, "attackEntityFrom passes 3 args");
-        check(dmgHook17.args[0] == Arg.ALOAD_0
-                && dmgHook17.args[1] == Arg.ALOAD_1
-                && dmgHook17.args[2] == Arg.FLOAD_2,
-            "attackEntityFrom passes ALOAD_0, ALOAD_1, FLOAD_2");
-
-        Mc17PatchPlan.HookSpec c2sSpec17 = findMc17Spec(basePlan17.allSpecs(), "net.processVanilla250Packet");
-        check(c2sSpec17 != null && c2sSpec17.isResolved() && !c2sSpec17.clientOnly && c2sSpec17.optional,
-            "net.processVanilla250Packet resolved as optional shared hook");
-        MethodHook c2sHook17 = c2sSpec17.methodHook;
-        check(c2sHook17.point == Point.HEAD, "net.processVanilla250Packet is HEAD");
-        checkEq(Mc17PatchPlan.BRIDGE_CLASS, c2sHook17.targetOwner, "processVanilla250Packet targets MarrowBridge");
-        checkEq("onCustomPayloadC2sWithHandler", c2sHook17.targetName,
-            "processVanilla250Packet calls onCustomPayloadC2sWithHandler");
-        checkEq("(Ljava/lang/Object;Ljava/lang/Object;)V", c2sHook17.targetDesc,
-            "processVanilla250Packet descriptor matches onCustomPayloadC2sWithHandler");
-        checkEq(2, c2sHook17.args.length, "processVanilla250Packet passes 2 args");
-        check(c2sHook17.args[0] == Arg.ALOAD_0 && c2sHook17.args[1] == Arg.ALOAD_1,
-            "processVanilla250Packet passes ALOAD_0, ALOAD_1");
-
-        // Extended 1.7.10 MVMAP with NetHandlerPlayClient.handleCustomPayload activates auxHooks().
-        String[][] extClasses = new String[][] {
-            { Mc17PatchPlan.MC_COMMAND_HANDLER, synthInternal },
-            { Mc17PatchPlan.MC_ENTITY_LIVING_BASE, synthInternal },
-            { Mc17PatchPlan.MC_NET_HANDLER_PLAY_SERVER, synthInternal },
-            { Mc17PatchPlan.MC_NET_HANDLER_PLAY_CLIENT, synthInternal }
-        };
-        String[][] extMethods = new String[][] {
-            baseMethods[0],
-            baseMethods[1],
-            baseMethods[2],
-            {
-                Mc17PatchPlan.MC_NET_HANDLER_PLAY_CLIENT, "handleCustomPayload",
-                "(Lnet/minecraft/network/play/server/S3FPacketCustomPayload;)V",
-                "recvS2c", "(Ljava/lang/Object;)V"
-            }
-        };
-        SymbolTable extSym17 = SymbolTable.parse(buildMvmap(HostAbi.MC_1_7_10, extClasses, extMethods));
-        Mc17PatchPlan extPlan17 = Mc17PatchPlan.resolve(extSym17, false, false, new HostDiagRing());
-        checkEq(basePlan17.allSpecs().size(), extPlan17.allSpecs().size(),
-            "resolved aux hook does not alter allSpecs() size");
-        checkEq(basePlan17.totalResolvedHooks() + 1, extPlan17.totalResolvedHooks(),
-            "resolved aux hook increments totalResolvedHooks() by 1");
-        Mc17PatchPlan.HookSpec s3fSpec = extPlan17.auxHooks().get(0);
-        check(s3fSpec.isResolved() && "net.handleCustomPayload".equals(s3fSpec.id),
-            "S3F aux hook resolves when NetHandlerPlayClient is mapped");
-        check(s3fSpec.methodHook.point == Point.HEAD
-                && "onCustomPayloadS2c17".equals(s3fSpec.methodHook.targetName)
-                && "(Ljava/lang/Object;Ljava/lang/Object;)V".equals(s3fSpec.methodHook.targetDesc)
-                && s3fSpec.methodHook.args.length == 2
-                && s3fSpec.methodHook.args[0] == Arg.ALOAD_0
-                && s3fSpec.methodHook.args[1] == Arg.ALOAD_1,
-            "S3F aux hook targets MarrowBridge.onCustomPayloadS2c17(ALOAD_0, ALOAD_1)");
-
-        // Execute patched synthetic 1.7.10 class to confirm veto return values and handler forwarding.
-        byte[] rawSynth17 = buildSynthMc17HookTarget(synthInternal);
-        byte[] patchedSynth17 = extPlan17.patchClass(synthInternal, rawSynth17);
-        check(patchedSynth17 != null && patchedSynth17.length > rawSynth17.length,
-            "patched synthetic 1.7.10 hook target class");
-        final long prevMask = MarrowBridge.activeHooksMask;
-        final MarrowBridge.Dispatcher prevDispatcher = MarrowBridge.dispatcher;
-        try {
-            final AtomicBoolean vetoCmd = new AtomicBoolean(false);
-            final AtomicBoolean vetoDmg = new AtomicBoolean(false);
-            final AtomicReference<Object> seenCmdSrc = new AtomicReference<Object>();
-            final AtomicReference<String> seenCmd = new AtomicReference<String>();
-            final AtomicReference<Object> seenVictim = new AtomicReference<Object>();
-            final AtomicReference<Object> seenDmgSrc = new AtomicReference<Object>();
-            final float[] seenAmt = new float[1];
-            final AtomicReference<Object> seenC2sHandler = new AtomicReference<Object>();
-            final AtomicReference<Object> seenC2sPkt = new AtomicReference<Object>();
-            final AtomicReference<Object> seenS2cHandler = new AtomicReference<Object>();
-            final AtomicReference<Object> seenS2cPkt = new AtomicReference<Object>();
-            MarrowBridge.activeHooksMask = MarrowBridge.HOOK_COMMAND_EXEC_BIT | MarrowBridge.HOOK_COMBAT_DAMAGE_BIT;
-            MarrowBridge.dispatcher = new NoOpBridgeDispatcher() {
-                @Override
-                public boolean onCommandExecVeto(Object source, String command) {
-                    seenCmdSrc.set(source);
-                    seenCmd.set(command);
-                    return vetoCmd.get();
-                }
-
-                @Override
-                public boolean onCombatDamage(Object victim, Object damageSource, float amount) {
-                    seenVictim.set(victim);
-                    seenDmgSrc.set(damageSource);
-                    seenAmt[0] = amount;
-                    return vetoDmg.get();
-                }
-
-                @Override
-                public void onCustomPayloadC2sWithHandler(Object handler, Object packet) {
-                    seenC2sHandler.set(handler);
-                    seenC2sPkt.set(packet);
-                }
-
-                @Override
-                public void onCustomPayloadS2c17(Object handler, Object packet) {
-                    seenS2cHandler.set(handler);
-                    seenS2cPkt.set(packet);
-                }
-            };
-            Class<?> synthCls = defineOneClass(synthBinary, patchedSynth17);
-            Object inst = synthCls.getConstructor().newInstance();
-            Method mExec = synthCls.getMethod("execCmd", Object.class, String.class);
-            Method mHurt = synthCls.getMethod("hurt17", Object.class, float.class);
-            Method mC2s = synthCls.getMethod("recvC2s", Object.class);
-            Method mS2c = synthCls.getMethod("recvS2c", Object.class);
-
-            Object sender = new Object();
-            Object dmgSrc = new Object();
-            Object pktC2s = new Object();
-            Object pktS2c = new Object();
-
-            checkEq(42, ((Integer) mExec.invoke(inst, sender, "/vanilla")).intValue(),
-                "unvetoed executeCommand falls through to body (42)");
-            check(seenCmdSrc.get() == sender && "/vanilla".equals(seenCmd.get()),
-                "executeCommand forwarded sender and command");
-            vetoCmd.set(true);
-            checkEq(1, ((Integer) mExec.invoke(inst, sender, "/modcmd")).intValue(),
-                "vetoed executeCommand returns 1 (iconst_1; ireturn)");
-
-            check(Boolean.TRUE.equals(mHurt.invoke(inst, dmgSrc, Float.valueOf(6.5f))),
-                "unvetoed attackEntityFrom falls through to body (true)");
-            check(seenVictim.get() == inst && seenDmgSrc.get() == dmgSrc,
-                "attackEntityFrom forwarded victim and damageSource");
-            checkEq(6.5d, seenAmt[0], "attackEntityFrom forwarded float amount");
-            vetoDmg.set(true);
-            check(Boolean.FALSE.equals(mHurt.invoke(inst, dmgSrc, Float.valueOf(6.5f))),
-                "vetoed attackEntityFrom returns false");
-
-            mC2s.invoke(inst, pktC2s);
-            check(seenC2sHandler.get() == inst && seenC2sPkt.get() == pktC2s,
-                "processVanilla250Packet forwarded handler (this) and packet");
-            mS2c.invoke(inst, pktS2c);
-            check(seenS2cHandler.get() == inst && seenS2cPkt.get() == pktS2c,
-                "handleCustomPayload aux hook forwarded handler (this) and packet");
-        } finally {
-            MarrowBridge.activeHooksMask = prevMask;
-            MarrowBridge.dispatcher = prevDispatcher;
-        }
-
-        // 2. Mc26PatchPlan command-veto and combat-damage hook contracts (outside ALL_SPECS).
-        checkEq(54, Mc26PatchPlan.allSpecs().size(), "Mc26PatchPlan ALL_SPECS count stays 54");
-        MethodHook legacyCmd26 = Mc26PatchPlan.commandsHook();
-        check(legacyCmd26.point == Point.HEAD
-                && "performPrefixedCommand".equals(legacyCmd26.methodName)
-                && "onCommandExec".equals(legacyCmd26.targetName),
-            "Mc26PatchPlan.commandsHook() preserves legacy performPrefixedCommand descriptor");
-
-        MethodHook cmdVeto26 = Mc26PatchPlan.commandVetoHook();
-        check(cmdVeto26.point == Point.HEAD_VETO && !cmdVeto26.vetoReturnTrue && !cmdVeto26.invertVeto,
-            "Mc26PatchPlan.commandVetoHook() is HEAD_VETO");
-        checkEq("performCommand", cmdVeto26.methodName, "commandVetoHook targets performCommand");
-        checkEq(Mc26PatchPlan.DESC_PERFORM_COMMAND, cmdVeto26.methodDesc, "commandVetoHook descriptor");
-        checkEq(Mc26PatchPlan.BRIDGE_OWNER, cmdVeto26.targetOwner, "commandVetoHook targets MarrowBridge");
-        checkEq("onCommandExecVeto", cmdVeto26.targetName, "commandVetoHook calls onCommandExecVeto");
-        checkEq("(Ljava/lang/Object;Ljava/lang/String;)Z", cmdVeto26.targetDesc, "commandVetoHook targetDesc");
-        check(cmdVeto26.args.length == 2
-                && cmdVeto26.args[0] == Arg.ALOAD_1
-                && cmdVeto26.args[1] == Arg.ALOAD_2,
-            "commandVetoHook passes ALOAD_1, ALOAD_2");
-
-        MethodHook dmg26 = Mc26PatchPlan.combatDamageHook();
-        check(dmg26.point == Point.HEAD_VETO && !dmg26.vetoReturnTrue && !dmg26.invertVeto,
-            "Mc26PatchPlan.combatDamageHook() is HEAD_VETO returning false on veto");
-        checkEq("hurtServer", dmg26.methodName, "combatDamageHook targets hurtServer");
-        checkEq(Mc26PatchPlan.DESC_HURT_SERVER, dmg26.methodDesc, "combatDamageHook descriptor");
-        checkEq(Mc26PatchPlan.BRIDGE_OWNER, dmg26.targetOwner, "combatDamageHook targets MarrowBridge");
-        checkEq("onCombatDamageServer", dmg26.targetName, "combatDamageHook calls onCombatDamageServer");
-        checkEq("(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;F)Z", dmg26.targetDesc,
-            "combatDamageHook targetDesc");
-        check(dmg26.args.length == 4
-                && dmg26.args[0] == Arg.ALOAD_0
-                && dmg26.args[1] == Arg.ALOAD_1
-                && dmg26.args[2] == Arg.ALOAD_2
-                && dmg26.args[3] == Arg.FLOAD_3,
-            "combatDamageHook passes ALOAD_0, ALOAD_1, ALOAD_2, FLOAD_3");
-
-        List<MethodHook> combo26 = Mc26PatchPlan.combatAndCommandHooks();
-        checkEq(2, combo26.size(), "combatAndCommandHooks() returns 2 hooks");
-        check(Mc26PatchPlan.isCombatOrCommandHook(cmdVeto26), "isCombatOrCommandHook matches commandVetoHook");
-        check(Mc26PatchPlan.isCombatOrCommandHook(dmg26), "isCombatOrCommandHook matches combatDamageHook");
-        check(!Mc26PatchPlan.isCombatOrCommandHook(null), "isCombatOrCommandHook rejects null");
-        check(!Mc26PatchPlan.isCombatOrCommandHook(legacyCmd26), "isCombatOrCommandHook rejects legacy HEAD hook");
-
-        boolean[] bools = new boolean[] { false, true };
-        for (int di = 0; di < bools.length; di++) {
-            for (int hi = 0; hi < bools.length; hi++) {
-                for (int bi = 0; bi < bools.length; bi++) {
-                    List<MethodHook> hs = Mc26PatchPlan.hooksFor(
-                        Mc26PatchPlan.CLS_COMMANDS, bools[di], bools[hi], bools[bi]);
-                    checkEq(1, hs.size(),
-                        "Commands has 1 active hook (no performPrefixedCommand double-fire)");
-                    check(hs.get(0) == cmdVeto26,
-                        "Commands active hook is commandVetoHook in all modes");
-                }
-            }
-        }
-        check(Mc26PatchPlan.isTargetClass(Mc26PatchPlan.CLS_COMMANDS, false)
-                && Mc26PatchPlan.isTargetClass(Mc26PatchPlan.CLS_COMMANDS, true),
-            "Commands targeted in both client and dedicated-server modes");
-
-        // 3. Real PrismLauncher JAR patching + JDK 24+ ClassFile.of().verify() (0 VerifyErrors).
-        Path prism = discoverPrismLauncherRoot();
-        if (prism == null || !Files.isDirectory(prism)) {
-            System.out.println("[HostCoreIntegrationTest] note: PrismLauncher dir not found; skipping real-JAR hook verify");
-            return;
-        }
-        Path libsDir = prism.resolve("libraries");
-        Path jar17 = libsDir.resolve("com/mojang/minecraft/1.7.10/minecraft-1.7.10-client.jar");
-        if (Files.isRegularFile(jar17)) {
-            SymbolTable real17 = loadBuiltin17SymbolTable();
-            if (real17 != null) {
-                Mc17PatchPlan plan17 = Mc17PatchPlan.resolve(real17, false, false, new HostDiagRing());
-                plan17.assertRequiredResolved();
-                checkEq(16, plan17.resolvedClasses().size(),
-                    "real 1.7.10 plan keeps exactly 16 tracked classes");
-
-                String[] mojangTargets = new String[] {
-                    Mc17PatchPlan.MC_COMMAND_HANDLER,
-                    Mc17PatchPlan.MC_NET_HANDLER_PLAY_SERVER,
-                    Mc17PatchPlan.MC_ENTITY_LIVING_BASE
-                };
-                String[] expectedRefs = new String[] {
-                    Mc17PatchPlan.BRIDGE_CLASS + ".onCommandExecVeto(Ljava/lang/Object;Ljava/lang/String;)Z",
-                    Mc17PatchPlan.BRIDGE_CLASS + ".onCustomPayloadC2sWithHandler(Ljava/lang/Object;Ljava/lang/Object;)V",
-                    Mc17PatchPlan.BRIDGE_CLASS + ".onCombatDamage(Ljava/lang/Object;Ljava/lang/Object;F)Z"
-                };
-
-                List<URL> urls17 = new ArrayList<URL>();
-                urls17.add(jar17.toUri().toURL());
-                if (Files.isDirectory(libsDir)) {
-                    for (int i = 0; i < MC_1710_VERIFY_LIBS.length; i++) {
-                        Path dep = libsDir.resolve(MC_1710_VERIFY_LIBS[i]);
-                        if (Files.isRegularFile(dep)) {
-                            urls17.add(dep.toUri().toURL());
-                        }
-                    }
-                }
-                try (JarFile jf17 = new JarFile(jar17.toFile());
-                     URLClassLoader ucl17 = new URLClassLoader(
-                         urls17.toArray(new URL[0]), HostCoreIntegrationTest.class.getClassLoader())) {
-                    ClassFileVerifier ver17 = ClassFileVerifier.create(ucl17, false);
-                    for (int i = 0; i < mojangTargets.length; i++) {
-                        String mojang = mojangTargets[i];
-                        String runtime = real17.findClass(mojang);
-                        check(runtime != null && !runtime.isEmpty(), "real 1.7.10 maps " + mojang);
-                        byte[] orig = readJarEntryBytes(jf17, runtime + ".class");
-                        check(orig != null, "real 1.7.10 JAR contains " + mojang);
-                        byte[] patched = plan17.patchClass(runtime, orig);
-                        check(patched != null && patched.length > orig.length,
-                            "real 1.7.10 patched " + mojang);
-                        Set<String> refs = readMethodRefs(patched);
-                        check(refs.contains(expectedRefs[i]),
-                            "real 1.7.10 " + mojang + " references " + expectedRefs[i]);
-                        if (ver17 != null) {
-                            List<VerifyError> errs = ver17.verify(patched);
-                            check(errs.isEmpty(),
-                                "ClassFile.verify(1.7.10 " + mojang + ") 0 errors" + formatFirstVerifyError(errs));
-                        }
-                    }
-                }
-            }
-        }
-
-        Path jar26 = libsDir.resolve("com/mojang/minecraft/26.1.2/minecraft-26.1.2-client.jar");
-        if (Files.isRegularFile(jar26)) {
-            List<URL> urls26 = new ArrayList<URL>();
-            urls26.add(jar26.toUri().toURL());
-            if (Files.isDirectory(libsDir)) {
-                final List<Path> extra = new ArrayList<Path>();
-                try (Stream<Path> walk = Files.walk(libsDir)) {
-                    walk.forEach(new java.util.function.Consumer<Path>() {
-                        @Override
-                        public void accept(Path p) {
-                            if (!Files.isRegularFile(p)) {
-                                return;
-                            }
-                            String rel = libsDir.relativize(p).toString().replace('\\', '/');
-                            if (rel.endsWith(".jar")
-                                && !rel.contains("-natives-")
-                                && !rel.startsWith("com/mojang/minecraft/")
-                                && !rel.startsWith("net/minecraftforge/")
-                                && !rel.startsWith("net/fabricmc/")
-                                && !rel.startsWith("org/lwjgl/lwjgl/")) {
-                                extra.add(p);
-                            }
-                        }
-                    });
-                }
-                Collections.sort(extra, Collections.reverseOrder());
-                for (int i = 0; i < extra.size(); i++) {
-                    urls26.add(extra.get(i).toUri().toURL());
-                }
-            }
-            try (JarFile jf26 = new JarFile(jar26.toFile());
-                 URLClassLoader ucl26 = new URLClassLoader(
-                     urls26.toArray(new URL[0]), HostCoreIntegrationTest.class.getClassLoader())) {
-                ClassFileVerifier ver26 = ClassFileVerifier.create(ucl26, true);
-
-                byte[] cmdOrig = readJarEntryBytes(jf26, Mc26PatchPlan.CLS_COMMANDS + ".class");
-                check(cmdOrig != null, "real 26.1.2 JAR contains Commands");
-                byte[] cmdPatched = Mc26PatchPlan.patchClass(Mc26PatchPlan.CLS_COMMANDS, cmdOrig, false, false, false);
-                byte[] cmdBridge = Mc26PatchPlan.patchClass(Mc26PatchPlan.CLS_COMMANDS, cmdOrig, true, false, true);
-                check(cmdPatched != null && cmdBridge != null, "real 26.1.2 Commands patched in direct and bridge modes");
-                String cmdRef = Mc26PatchPlan.BRIDGE_OWNER + ".onCommandExecVeto(Ljava/lang/Object;Ljava/lang/String;)Z";
-                check(readMethodRefs(cmdPatched).contains(cmdRef), "26.1.2 Commands direct references onCommandExecVeto");
-                check(readMethodRefs(cmdBridge).contains(cmdRef), "26.1.2 Commands bridge references onCommandExecVeto");
-                if (ver26 != null) {
-                    List<VerifyError> errs = ver26.verify(cmdPatched);
-                    check(errs.isEmpty(), "ClassFile.verify(26.1.2 Commands) 0 errors" + formatFirstVerifyError(errs));
-                    List<VerifyError> bErrs = ver26.verify(cmdBridge);
-                    check(bErrs.isEmpty(), "ClassFile.verify(26.1.2 Commands bridge) 0 errors" + formatFirstVerifyError(bErrs));
-                }
-
-                byte[] livOrig = readJarEntryBytes(jf26, Mc26PatchPlan.CLS_LIVING_ENTITY + ".class");
-                check(livOrig != null, "real 26.1.2 JAR contains LivingEntity");
-                byte[] livPatched = ClassFilePatcherV2.patch(
-                    livOrig, Collections.singletonList(Mc26PatchPlan.combatDamageHook()));
-                check(livPatched != null && livPatched.length > livOrig.length,
-                    "real 26.1.2 LivingEntity patched with combatDamageHook");
-                String livRef = Mc26PatchPlan.BRIDGE_OWNER
-                    + ".onCombatDamageServer(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;F)Z";
-                check(readMethodRefs(livPatched).contains(livRef),
-                    "26.1.2 LivingEntity references onCombatDamageServer");
-                if (ver26 != null) {
-                    List<VerifyError> errs = ver26.verify(livPatched);
-                    check(errs.isEmpty(),
-                        "ClassFile.verify(26.1.2 LivingEntity) 0 errors" + formatFirstVerifyError(errs));
-                }
-            }
-        }
-    }
-
-    private static Mc17PatchPlan.HookSpec findMc17Spec(List<Mc17PatchPlan.HookSpec> specs, String id) {
-        for (int i = 0; i < specs.size(); i++) {
-            Mc17PatchPlan.HookSpec s = specs.get(i);
-            if (id.equals(s.id)) {
-                return s;
-            }
-        }
-        return null;
-    }
 
     private static Class<?> defineOneClass(final String binaryName, final byte[] bytes) throws ClassNotFoundException {
         ClassLoader cl = new ClassLoader(HostCoreIntegrationTest.class.getClassLoader()) {

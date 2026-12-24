@@ -609,8 +609,7 @@ public final class HostCoreRuntime {
     private volatile Msh2ShapeReader shapeReader;
     private volatile ItemDef88[] itemDefs = new ItemDef88[0];
     private volatile Map<Long, ItemDef88> itemDefsByHash = Collections.emptyMap();
-    private volatile WorldIdMap17 worldIdMap17;
-    private volatile boolean worldIdMapLoadFailed;
+
     private volatile Path worldDir;
 
     /** EventContext.flags / HF_INTERACT_FLAGS bit 3 for committed block-break events. */
@@ -940,7 +939,6 @@ public final class HostCoreRuntime {
         this.playerInvSync = new PlayerInvSync();
         this.shapeReader = Msh2ShapeReader.empty();
         this.portStore = new PortMirrorContainer.Store();
-        this.worldIdMap17 = new WorldIdMap17();
         this.inputNormalizer = new InputDpiNormalizer();
         this.renderFrameSync = new RenderFrameSync();
         this.gbufferGl = new LazyGbufferGlCallbacks(mcVersion, this.diagRing);
@@ -2905,8 +2903,8 @@ public final class HostCoreRuntime {
             int bang = spec != null ? spec.indexOf("!/") : -1;
             if (bang > 0) {
                 try {
-                    return jarPathFromFileUrl(new URL(spec.substring(0, bang)));
-                } catch (IOException e) {
+                    return jarPathFromFileUrl(java.net.URI.create(spec.substring(0, bang)).toURL());
+                } catch (IOException | IllegalArgumentException e) {
                     return null;
                 }
             }
@@ -4002,7 +4000,7 @@ public final class HostCoreRuntime {
         discardPendingChunkIngestRecords(true);
     }
 
-    /** Handles world load: loads {@link WorldIdMap17} remap state if present and dispatches {@code HOOK_WORLD_LOAD}. */
+    /** Handles world load and dispatches {@code HOOK_WORLD_LOAD}. */
     public int onWorldLoad(Path newWorldDir) {
         frameSpikeTracker.resetForWorldLoad();
         this.lastSpikeFrameNs = System.nanoTime();
@@ -4018,20 +4016,6 @@ public final class HostCoreRuntime {
             }
             if (backend.isBound()) {
                 sendConfig(0L, "world_dir", abs.toString());
-            }
-            Path remapPath = Paths.get(WorldIdMap17.buildRemapPath(abs.toString()));
-            if (Files.isRegularFile(remapPath)) {
-                try {
-                    this.worldIdMap17 = WorldIdMap17.readFile(remapPath);
-                    this.worldIdMapLoadFailed = false;
-                } catch (IOException | IllegalArgumentException e) {
-                    diagRing.error("WORLD_ID_MAP_LOAD_FAIL", "Failed loading " + remapPath + ": " + e.getMessage());
-                    this.worldIdMap17 = new WorldIdMap17();
-                    this.worldIdMapLoadFailed = true;
-                }
-            } else {
-                this.worldIdMap17 = new WorldIdMap17();
-                this.worldIdMapLoadFailed = false;
             }
         }
         worldEventGate.reset();
@@ -4088,7 +4072,7 @@ public final class HostCoreRuntime {
         return onWorldLoad(this.worldDir);
     }
 
-    /** Handles world save: persists {@link WorldIdMap17} remap state when applicable and dispatches {@code HOOK_WORLD_SAVE}. */
+    /** Handles world save and dispatches {@code HOOK_WORLD_SAVE}. */
     public int onWorldSave(Path targetWorldDir) {
         if (dedicatedServer && !initialized) {
             ensureServerInitialized();
@@ -4097,9 +4081,6 @@ public final class HostCoreRuntime {
         Path dir = targetWorldDir != null ? targetWorldDir.toAbsolutePath() : this.worldDir;
         if (dir != null) {
             this.worldDir = dir;
-            if (worldIdMapLoadFailed || mcVersion == HostAbi.MC_1_7_10 || hasWorldIdMapEntries(worldIdMap17)) {
-                saveWorldIdMap(dir);
-            }
         }
         int out = dispatchIfActive(HostAbi.HOOK_WORLD_SAVE);
         drainServerCommands();
@@ -4109,46 +4090,6 @@ public final class HostCoreRuntime {
     /** Handles world save using the previously configured {@code worldDir}. */
     public int onWorldSave() {
         return onWorldSave(this.worldDir);
-    }
-
-    /** Returns {@code true} if the most recent {@link WorldIdMap17} load failed and overwrite is latched off. */
-    public boolean isWorldIdMapLoadFailed() {
-        return worldIdMapLoadFailed;
-    }
-
-    /**
-     * Persists {@link WorldIdMap17} to {@code <dir>/data/marrow/registry_remap.msav} unless the
-     * load-failure overwrite latch is set. Returns {@code true} when the file was written.
-     */
-    public boolean saveWorldIdMap(Path targetWorldDir) {
-        Path dir = targetWorldDir != null ? targetWorldDir.toAbsolutePath() : this.worldDir;
-        if (dir == null) {
-            return false;
-        }
-        if (worldIdMapLoadFailed) {
-            diagRing.warn("WORLD_ID_MAP_SAVE_SKIPPED", "Refusing to overwrite remap file after load failure in " + dir);
-            return false;
-        }
-        Path remapPath = Paths.get(WorldIdMap17.buildRemapPath(dir.toString()));
-        try {
-            worldIdMap17.writeFile(remapPath);
-            return true;
-        } catch (IOException e) {
-            diagRing.error("WORLD_ID_MAP_SAVE_FAIL", "Failed saving " + remapPath + ": " + e.getMessage());
-            return false;
-        }
-    }
-
-    private static boolean hasWorldIdMapEntries(WorldIdMap17 map) {
-        if (map == null) {
-            return false;
-        }
-        for (WorldIdMap17.Kind k : WorldIdMap17.Kind.values()) {
-            if (map.activeCount(k) > 0 || map.tombstoneCount(k) > 0) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** Returns {@code true} while a resource-reload deduplication window is currently open. */
@@ -7556,7 +7497,6 @@ public final class HostCoreRuntime {
     public Msh2ShapeReader shapeReader() { return shapeReader; }
     public ItemDef88[] itemDefs() { return itemDefs.clone(); }
     public PortMirrorContainer.Store portStore() { return portStore; }
-    public WorldIdMap17 worldIdMap17() { return worldIdMap17; }
     public InputDpiNormalizer inputNormalizer() { return inputNormalizer; }
     public RenderFrameSync renderFrameSync() { return renderFrameSync; }
     public ShaderGbufferBridge gbufferBridge() { return gbufferBridge; }

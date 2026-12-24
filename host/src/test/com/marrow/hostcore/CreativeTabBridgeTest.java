@@ -585,13 +585,11 @@ public final class CreativeTabBridgeTest {
             int glfw = key.getValue().intValue();
             checkEq(glfw, HostKeybindBridge.lwjgl2ToGlfwKey(lwjgl2), "keybinds: LWJGL 2 code " + lwjgl2);
             checkEq(lwjgl2, HostKeybindBridge.glfwToLwjgl2Key(glfw), "keybinds: GLFW code " + glfw);
-            checkEq(glfw, MinecraftAdapter17.lwjgl2ToGlfw(lwjgl2), "1.7.10 input: LWJGL 2 code " + lwjgl2);
         }
         for (int code : new int[] { Integer.MIN_VALUE, -100, -1, 0, 2, 9_999, Integer.MAX_VALUE }) {
             checkEq(0, HostKeybindBridge.glfwToLwjgl2Key(code), "no key for GLFW code " + code);
             if (code != 2) {
                 checkEq(0, HostKeybindBridge.lwjgl2ToGlfwKey(code), "no key for LWJGL 2 code " + code);
-                checkEq(0, MinecraftAdapter17.lwjgl2ToGlfw(code), "no 1.7.10 key for LWJGL 2 code " + code);
             }
         }
     }

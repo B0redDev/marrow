@@ -1,22 +1,10 @@
-param(
-    [Alias("jni-only")]
-    [switch]$JniOnly
-)
-
 $ErrorActionPreference = "Stop"
-
-if ($env:MARROW_JNI_ONLY -eq "1") {
-    $JniOnly = $true
-}
 
 $SrcDir = $PSScriptRoot
 $HostDir = Split-Path -Parent $SrcDir
 $RepoRoot = Split-Path -Parent $HostDir
 $BuildDir = Join-Path $HostDir "build"
 
-# "java -version" and JDK 8 "javac -version" print to stderr. Under "Stop", Windows
-# PowerShell 5.1 turns redirected native stderr into a terminating error, so read
-# the banner under "Continue".
 function Get-VersionText([string]$Exe) {
     $ErrorActionPreference = "Continue"
     return (& $Exe -version 2>&1 | ForEach-Object { "$_" } | Out-String)
@@ -32,12 +20,10 @@ function Get-JdkInfo([string]$BinDir) {
     if (-not ($ver -match 'javac\s+([0-9][^\s]*)')) { return $null }
     $raw = $Matches[1].Trim()
     $major = 0
-    if ($raw -match '^1\.([0-9]+)') {
-        $major = [int]$Matches[1]
-    } elseif ($raw -match '^([0-9]+)') {
+    if ($raw -match '^([0-9]+)') {
         $major = [int]$Matches[1]
     }
-    if ($major -lt 8) { return $null }
+    if ($major -lt 25) { return $null }
     return @{ Bin = $BinDir; Major = $major; Raw = $raw }
 }
 
@@ -63,90 +49,13 @@ function Find-Jdk25Info {
     }
     foreach ($c in $candidates) {
         $info = Get-JdkInfo $c
-        if ($info -and $info.Major -ge 25) { return $info }
+        if ($info) { return $info }
     }
     $pathJavac = Get-Command javac -ErrorAction SilentlyContinue
     if ($pathJavac) {
         $bin = Split-Path -Parent $pathJavac.Source
         $info = Get-JdkInfo $bin
-        if ($info -and $info.Major -ge 25) { return $info }
-    }
-    return $null
-}
-
-function Find-FallbackJdkInfo {
-    $candidates = New-Object System.Collections.Generic.List[string]
-    if ($env:MARROW_JDK_HOME) { $candidates.Add((Join-Path $env:MARROW_JDK_HOME "bin")) }
-    if ($env:JAVA_HOME) { $candidates.Add((Join-Path $env:JAVA_HOME "bin")) }
-    $prismRoot = if ($env:MARROW_PRISM_DIR) { $env:MARROW_PRISM_DIR } elseif ($env:APPDATA) { Join-Path $env:APPDATA "PrismLauncher" } else { "" }
-    if ($prismRoot) {
-        foreach ($rt in @("java-runtime-delta", "java-runtime-gamma", "java-runtime-beta", "java-runtime-alpha", "jre-legacy")) {
-            $candidates.Add((Join-Path $prismRoot "java\$rt\bin"))
-        }
-    }
-    $pathJavac = Get-Command javac -ErrorAction SilentlyContinue
-    if ($pathJavac) {
-        $candidates.Add((Split-Path -Parent $pathJavac.Source))
-    }
-    foreach ($base in @($env:ProgramFiles, $env:LOCALAPPDATA)) {
-        if (-not $base) { continue }
-        foreach ($vendor in @("Eclipse Adoptium", "Microsoft", "Java", "Zulu", "BellSoft", "Amazon Corretto", "Programs\Eclipse Adoptium", "Programs\Microsoft")) {
-            $dir = Join-Path $base $vendor
-            if (Test-Path $dir) {
-                Get-ChildItem -Path $dir -Directory -Filter "jdk*" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | ForEach-Object {
-                    $candidates.Add((Join-Path $_.FullName "bin"))
-                }
-            }
-        }
-    }
-    if ($env:MARROW_JDK25_HOME) { $candidates.Add((Join-Path $env:MARROW_JDK25_HOME "bin")) }
-    if ($prismRoot) {
-        $candidates.Add((Join-Path $prismRoot "java\java-runtime-epsilon\bin"))
-    }
-    foreach ($c in $candidates) {
-        $info = Get-JdkInfo $c
         if ($info) { return $info }
-    }
-    return $null
-}
-
-function Find-Java8Exe {
-    $candidates = New-Object System.Collections.Generic.List[string]
-    if ($env:MARROW_JAVA8_HOME) { $candidates.Add((Join-Path $env:MARROW_JAVA8_HOME "bin\java.exe")) }
-    if ($env:JAVA8_HOME) { $candidates.Add((Join-Path $env:JAVA8_HOME "bin\java.exe")) }
-    $prismRoot = if ($env:MARROW_PRISM_DIR) { $env:MARROW_PRISM_DIR } elseif ($env:APPDATA) { Join-Path $env:APPDATA "PrismLauncher" } else { "" }
-    if ($prismRoot) {
-        $candidates.Add((Join-Path $prismRoot "java\jre-legacy\bin\java.exe"))
-        $candidates.Add((Join-Path $prismRoot "java\java-runtime-alpha\bin\java.exe"))
-    }
-    foreach ($tmpBase in @($env:TEMP, $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "Temp" } else { "" }))) {
-        if (-not $tmpBase) { continue }
-        $ocTmp = Join-Path $tmpBase "opencode"
-        if (Test-Path $ocTmp) {
-            Get-ChildItem -Path $ocTmp -Directory -Filter "jre8*" -ErrorAction SilentlyContinue | ForEach-Object {
-                $candidates.Add((Join-Path $_.FullName "bin\java.exe"))
-                Get-ChildItem -Path $_.FullName -Directory -Filter "jre1.8*" -ErrorAction SilentlyContinue | ForEach-Object {
-                    $candidates.Add((Join-Path $_.FullName "bin\java.exe"))
-                }
-            }
-        }
-    }
-    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
-        if (-not $base) { continue }
-        foreach ($vendor in @("Eclipse Adoptium", "Java", "Zulu", "BellSoft", "Amazon Corretto")) {
-            $dir = Join-Path $base $vendor
-            if (Test-Path $dir) {
-                Get-ChildItem -Path $dir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(jdk|jre)-?(1\.)?8' } | ForEach-Object {
-                    $candidates.Add((Join-Path $_.FullName "bin\java.exe"))
-                }
-            }
-        }
-    }
-    foreach ($c in $candidates) {
-        if ($c -and (Test-Path $c)) {
-            $ver = Get-VersionText $c
-            if ($ver -match 'version\s+"1\.8\.') { return $c }
-        }
     }
     return $null
 }
@@ -189,39 +98,18 @@ function Find-BloodExe([string]$Root) {
 
 Push-Location -LiteralPath $RepoRoot
 try {
-    $JdkInfo = $null
-    $BuildFfm = $false
-    $UsedFallback = $false
-    if ($JniOnly) {
-        $JdkInfo = Find-FallbackJdkInfo
-        if (-not $JdkInfo) {
-            throw "No JDK 8+ found for -JniOnly build. Set MARROW_JDK_HOME, JAVA_HOME, or MARROW_JDK25_HOME."
-        }
-    } else {
-        $JdkInfo = Find-Jdk25Info
-        if ($JdkInfo) {
-            $BuildFfm = $true
-        } else {
-            $JdkInfo = Find-FallbackJdkInfo
-            if (-not $JdkInfo) {
-                throw "No JDK 8+ found. Set MARROW_JDK25_HOME (preferred, JDK 25 for FFM+JNI), MARROW_JDK_HOME, or JAVA_HOME."
-            }
-            $UsedFallback = $true
-        }
+    $JdkInfo = Find-Jdk25Info
+    if (-not $JdkInfo) {
+        throw "JDK 25+ is required. Set MARROW_JDK25_HOME, MARROW_JDK_HOME, or JAVA_HOME."
     }
     $JdkBin = $JdkInfo.Bin
     $JdkMajor = $JdkInfo.Major
-    $JdkVer = $JdkInfo.Raw
     $Javac = Join-Path $JdkBin "javac.exe"
     $Java = Join-Path $JdkBin "java.exe"
     $Jar = Join-Path $JdkBin "jar.exe"
-    if ($BuildFfm) {
-        Write-Output "[build-core] JDK ${JdkMajor}: $JdkBin"
-    } else {
-        Write-Output "[build-core] JDK ${JdkVer}: $JdkBin (JNI-only)"
-    }
+    Write-Output "[build-core] JDK ${JdkMajor}: $JdkBin"
 
-    # Static hygiene gate (zero LOC golf cap).
+    # Static hygiene gate.
     $AllSrc = @(Get-ChildItem -Path $SrcDir -Recurse -File)
     foreach ($f in $AllSrc) {
         $raw = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8)
@@ -243,10 +131,8 @@ try {
         }
     }
 
-    # Clean only core artifacts so legacy host/build outputs remain untouched.
     $BridgeClasses = Join-Path $BuildDir "core-classes-bridge"
     $AgentClasses = Join-Path $BuildDir "core-classes-agent"
-    $Agent25Classes = Join-Path $AgentClasses "META-INF\versions\25"
     $TestClasses = Join-Path $BuildDir "core-classes-test"
     $BridgeJar = Join-Path $BuildDir "marrow-bridge-core.jar"
     $AgentJar = Join-Path $BuildDir "marrow-agent-core.jar"
@@ -256,72 +142,44 @@ try {
         if (Test-Path $p) { Remove-Item -Recurse -Force $p }
     }
     New-Item -ItemType Directory -Force -Path $BridgeClasses, (Join-Path $AgentClasses "META-INF"), $TestClasses | Out-Null
-    [string[]]$Javac8Flags = @("-source", "8", "-target", "8", "-Xlint:all,-options", "-Werror")
-    if ($JdkMajor -ge 9) {
-        $Javac8Flags = @("--release", "8", "-Xlint:all,-options", "-Werror")
-    }
+    [string[]]$JavacFlags = @("--release", "25", "-Xlint:all", "-Werror")
 
-    # 1. Compile marrow-bridge-core.jar (Java 8 bytecode, java.base only).
+    # 1. Compile marrow-bridge-core.jar (JDK 25, java.base only).
     $BridgeSrc = @(Get-ChildItem -Path (Join-Path $SrcDir "bridge") -Recurse -Filter "*.java" | Sort-Object FullName | Select-Object -ExpandProperty FullName)
-    & $Javac @Javac8Flags -d $BridgeClasses @BridgeSrc
+    & $Javac @JavacFlags -d $BridgeClasses @BridgeSrc
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    if ($JdkMajor -ge 9) {
-        & $Jar --create --file $BridgeJar -C $BridgeClasses .
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & $Jar --validate --file $BridgeJar
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    } else {
-        & $Jar cf $BridgeJar -C $BridgeClasses .
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    }
-
-    # 2. Compile base hostcore classes (Java 8 bytecode).
-    $Main8Src = @(Get-ChildItem -Path (Join-Path $SrcDir "main\java") -Recurse -Filter "*.java" | Sort-Object FullName | Select-Object -ExpandProperty FullName)
-    & $Javac @Javac8Flags -cp $BridgeJar -d $AgentClasses @Main8Src
+    & $Jar --create --file $BridgeJar -C $BridgeClasses .
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & $Jar --validate --file $BridgeJar
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    # 3. Compile Java 25 FFM overlay into META-INF/versions/25 (--release 25) when building with JDK 25+.
-    if ($BuildFfm) {
-        New-Item -ItemType Directory -Force -Path $Agent25Classes | Out-Null
-        $Main25Src = @(Get-ChildItem -Path (Join-Path $SrcDir "main\java25") -Recurse -Filter "*.java" | Sort-Object FullName | Select-Object -ExpandProperty FullName)
-        & $Javac --release 25 -Xlint:all -Werror -cp "$BridgeJar;$AgentClasses" -d $Agent25Classes @Main25Src
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    }
+    # 2. Compile hostcore classes (JDK 25, FFM-only).
+    $MainSrc = @(Get-ChildItem -Path (Join-Path $SrcDir "main\java") -Recurse -Filter "*.java" | Sort-Object FullName | Select-Object -ExpandProperty FullName)
+    & $Javac @JavacFlags -cp $BridgeJar -d $AgentClasses @MainSrc
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    # 4. Package marrow-agent-core.jar and validate it (JDK 9+).
+    # 3. Package marrow-agent-core.jar and validate it.
     Copy-Item $BridgeJar (Join-Path $AgentClasses "META-INF\marrow-bridge-core.jar")
-    $ManifestLines = New-Object System.Collections.Generic.List[string]
-    $ManifestLines.Add("Manifest-Version: 1.0")
-    if ($BuildFfm) {
-        $ManifestLines.Add("Multi-Release: true")
-    }
-    $ManifestLines.Add("Premain-Class: com.marrow.hostcore.HostCoreAgent")
-    $ManifestLines.Add("Agent-Class: com.marrow.hostcore.HostCoreAgent")
-    $ManifestLines.Add("Main-Class: com.marrow.hostcore.HostCoreAgent")
-    $ManifestLines.Add("Boot-Class-Path: marrow-bridge-core.jar")
-    $ManifestLines.Add("Class-Path: marrow-bridge-core.jar")
-    $ManifestLines.Add("Enable-Native-Access: ALL-UNNAMED")
-    $ManifestLines.Add("")
-    $ManifestLines.Add("")
+    $ManifestLines = @(
+        "Manifest-Version: 1.0",
+        "Premain-Class: com.marrow.hostcore.HostCoreAgent",
+        "Agent-Class: com.marrow.hostcore.HostCoreAgent",
+        "Main-Class: com.marrow.hostcore.HostCoreAgent",
+        "Boot-Class-Path: marrow-bridge-core.jar",
+        "Class-Path: marrow-bridge-core.jar",
+        "Enable-Native-Access: ALL-UNNAMED",
+        "",
+        ""
+    )
     [IO.File]::WriteAllText($Manifest, ($ManifestLines -join "`n"), (New-Object Text.ASCIIEncoding))
-    if ($JdkMajor -ge 9) {
-        & $Jar --create --file $AgentJar --manifest $Manifest -C $AgentClasses .
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & $Jar --validate --file $AgentJar
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    } else {
-        & $Jar cfm $AgentJar $Manifest -C $AgentClasses .
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    }
-    if ($UsedFallback) {
-        Write-Output "[build-core] WARNING: JDK 25 not found (using JDK $JdkVer); built JNI-only host JARs without META-INF/versions/25 FFM overlay."
-    } elseif (-not $BuildFfm) {
-        Write-Output "[build-core] WARNING: JNI-only mode requested (using JDK $JdkVer); built JNI-only host JARs without META-INF/versions/25 FFM overlay."
-    }
+    & $Jar --create --file $AgentJar --manifest $Manifest -C $AgentClasses .
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & $Jar --validate --file $AgentJar
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    # 5. Compile all hostcore test suites (Java 8 bytecode).
+    # 4. Compile all hostcore test suites (JDK 25).
     $TestSrc = @(Get-ChildItem -Path (Join-Path $SrcDir "test") -Recurse -Filter "*.java" | Sort-Object FullName | Select-Object -ExpandProperty FullName)
-    & $Javac @Javac8Flags -cp "$BridgeJar;$AgentJar" -d $TestClasses @TestSrc
+    & $Javac @JavacFlags -cp "$BridgeJar;$AgentJar" -d $TestClasses @TestSrc
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     # Every *Test.java with a main method is a suite.
@@ -343,64 +201,20 @@ try {
         Write-Output "[build-core] Blood not found; CrossLangWireTest will skip Blood dump"
     }
 
-    # 6. Run test suites and --self-test on the active JDK.
+    # 5. Run test suites and --self-test on JDK 25.
     $TestCp = "$BridgeJar;$AgentJar;$TestClasses"
-    [string[]]$JavaFlags = @()
-    if ($JdkMajor -ge 22) {
-        $JavaFlags = @("--enable-native-access=ALL-UNNAMED")
-    }
-    if ($BuildFfm) {
-        foreach ($suite in $Suites) {
-            if ($suite -eq "com.marrow.hostcore.CrossLangWireTest") {
-                & $Java @JavaFlags -ea -cp $TestCp $suite @CrossArgs
-            } else {
-                & $Java @JavaFlags -ea -cp $TestCp $suite
-            }
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        }
-
-        foreach ($suite in @("com.marrow.hostcore.HostCoreRingTest", "com.marrow.hostcore.HostCoreIntegrationTest", "com.marrow.hostcore.HostCoreLifecycleStressTest")) {
-            & $Java @JavaFlags -ea "-Dmarrow.backend=jni" -cp $TestCp $suite
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        }
-
-        & $Java @JavaFlags -jar $AgentJar --self-test
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    } else {
-        foreach ($suite in $Suites) {
-            if ($suite -eq "com.marrow.hostcore.CrossLangWireTest") {
-                & $Java @JavaFlags -ea "-Dmarrow.backend=jni" -cp $TestCp $suite @CrossArgs
-            } else {
-                & $Java @JavaFlags -ea "-Dmarrow.backend=jni" -cp $TestCp $suite
-            }
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        }
-
-        & $Java @JavaFlags -jar $AgentJar --self-test
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    }
-
-    # 7. Run all test suites and --self-test on JRE 8 if available (skip when step 6 already ran on JDK 8).
-    if ($JdkMajor -ne 8) {
-        $Java8 = Find-Java8Exe
-        if ($Java8) {
-            Write-Output "[build-core] JRE 8: $Java8"
-            foreach ($suite in $Suites) {
-                if ($suite -eq "com.marrow.hostcore.CrossLangWireTest") {
-                    & $Java8 -ea -cp $TestCp $suite @CrossArgs
-                } else {
-                    & $Java8 -ea -cp $TestCp $suite
-                }
-                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
-            & $Java8 -jar $AgentJar --self-test
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        } elseif ($env:MARROW_REQUIRE_JAVA8 -eq "1") {
-            throw "JRE 8 required (MARROW_REQUIRE_JAVA8=1) but not found. Set MARROW_JAVA8_HOME."
+    [string[]]$JavaFlags = @("--enable-native-access=ALL-UNNAMED")
+    foreach ($suite in $Suites) {
+        if ($suite -eq "com.marrow.hostcore.CrossLangWireTest") {
+            & $Java @JavaFlags -ea -cp $TestCp $suite @CrossArgs
         } else {
-            Write-Output "[build-core] JRE 8 not found; skipping Java 8 runtime tests (set MARROW_JAVA8_HOME to enable)."
+            & $Java @JavaFlags -ea -cp $TestCp $suite
         }
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
+
+    & $Java @JavaFlags -jar $AgentJar --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     $agentBytes = (Get-Item $AgentJar).Length
     $bridgeBytes = (Get-Item $BridgeJar).Length

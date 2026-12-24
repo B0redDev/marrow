@@ -58,7 +58,6 @@ public final class HostCoreRuntimeTest {
             testNativeShaderBridgeWiringAndSynthMouseOpcode(tmp);
             testJava21PostBindOffHeapRebindAndLazyUniforms(tmp);
             testV11ShadedTerrainLastTrapWorldIdLatchAndClouds(tmp);
-            testV11Adapter17ActionsDirtyGateAndHideGui(tmp);
             testV13VesselRuntimeGbufferHookFontsAndPacketArena(tmp);
             testV13MidFrameShaderDisableAndPreBindRingMigration(tmp);
             testV15GbufferInterceptPropsAndPacketArena(tmp);
@@ -1070,29 +1069,6 @@ public final class HostCoreRuntimeTest {
                 check(MarrowBridge.shouldSkipVanillaClouds(), "suppressVanillaClouds true before shutdown");
                 rt.onShaderFrameEnd();
 
-                // 8f. WorldIdMap17 corrupt-file load failure latches and refuses overwrite on save.
-                Path badWorld = tmp.resolve("v11-bad-world");
-                Path badRemap = java.nio.file.Paths.get(WorldIdMap17.buildRemapPath(badWorld.toAbsolutePath().toString()));
-                Files.createDirectories(badRemap.getParent());
-                byte[] corruptBytes = "CORRUPT_MSAV_DO_NOT_OVERWRITE".getBytes(StandardCharsets.UTF_8);
-                Files.write(badRemap, corruptBytes);
-                rt.onWorldLoad(badWorld);
-                check(hasDiag(rt.diagnostics(), HostDiagRing.Severity.ERROR, "WORLD_ID_MAP_LOAD_FAIL"),
-                    "corrupt WorldIdMap17 logs WORLD_ID_MAP_LOAD_FAIL");
-                rt.worldIdMap17().reconcileBlocks(Collections.singletonList("demo:added_after_fail"));
-                rt.onWorldSave(badWorld);
-                check(hasDiag(rt.diagnostics(), HostDiagRing.Severity.WARN, "WORLD_ID_MAP_SAVE_SKIPPED"),
-                    "onWorldSave skips overwrite after load failure");
-                check(Arrays.equals(corruptBytes, Files.readAllBytes(badRemap)),
-                    "corrupt remap file bytes preserved verbatim");
-
-                // Next successful load resets the latch.
-                Path goodWorld = tmp.resolve("v11-good-world");
-                rt.onWorldLoad(goodWorld);
-                rt.worldIdMap17().reconcileBlocks(Collections.singletonList("demo:clean_block"));
-                rt.onWorldSave(goodWorld);
-                Path goodRemap = java.nio.file.Paths.get(WorldIdMap17.buildRemapPath(goodWorld.toAbsolutePath().toString()));
-                check(Files.isRegularFile(goodRemap), "subsequent clean world saves remap file");
             } finally {
                 rt.shutdown();
             }
@@ -1218,14 +1194,10 @@ public final class HostCoreRuntimeTest {
     public static final class V11Screen17 {
         public int width = 640, height = 360, eventButton; public long lastMouseEvent;
         public int clicks; public int lastX, lastY, lastBtn;
-        public MinecraftAdapter17 reenterAdapter;
         public boolean sawDispatchingFlag;
         public void mouseClicked(int x, int y, int btn) {
             clicks++; lastX = x; lastY = y; lastBtn = btn;
             sawDispatchingFlag = HostWorldActions.isCurrentThreadDispatchingSyntheticMouse();
-            if (reenterAdapter != null) {
-                reenterAdapter.pollInput();
-            }
         }
     }
     public static final class V11Mc17 {
@@ -1234,164 +1206,6 @@ public final class HostCoreRuntimeTest {
         public int displayWidth = 640, displayHeight = 360;
     }
 
-    private static void testV11Adapter17ActionsDirtyGateAndHideGui(Path tmp) throws Exception {
-        String cMc = V11Mc17.class.getName().replace('.', '/');
-        String cGs = V11Gs17.class.getName().replace('.', '/');
-        String cScr = V11Screen17.class.getName().replace('.', '/');
-        String cSrv = V11Srv17.class.getName().replace('.', '/');
-        String cCfg = V11Cfg17.class.getName().replace('.', '/');
-        String cPl = V11Player17.class.getName().replace('.', '/');
-        String cNet = V11Net17.class.getName().replace('.', '/');
-        String cW = V11World17.class.getName().replace('.', '/');
-        String cProv = V11Prov17.class.getName().replace('.', '/');
-        String cChk = V11Chunk17.class.getName().replace('.', '/');
-        String cIt = V11Item17.class.getName().replace('.', '/');
-        String cStk = V11Stack17.class.getName().replace('.', '/');
-        String cEi = V11EntityItem17.class.getName().replace('.', '/');
-        String cEnt = "java/lang/Object";
-        byte[] mvmap = buildMvmap17(
-            new String[][] {
-                { "net/minecraft/client/Minecraft", cMc },
-                { "net/minecraft/client/settings/GameSettings", cGs },
-                { "net/minecraft/client/gui/GuiScreen", cScr },
-                { "net/minecraft/server/MinecraftServer", cSrv },
-                { "net/minecraft/server/management/ServerConfigurationManager", cCfg },
-                { "net/minecraft/entity/player/EntityPlayerMP", cPl },
-                { "net/minecraft/network/NetHandlerPlayServer", cNet },
-                { "net/minecraft/world/World", cW },
-                { "net/minecraft/world/WorldServer", cW },
-                { "net/minecraft/world/WorldProvider", cProv },
-                { "net/minecraft/world/chunk/Chunk", cChk },
-                { "net/minecraft/item/Item", cIt },
-                { "net/minecraft/item/ItemStack", cStk },
-                { "net/minecraft/entity/item/EntityItem", cEi },
-                { "net/minecraft/entity/Entity", cEnt },
-            },
-            new String[][] {
-                { "net/minecraft/client/Minecraft", "gameSettings", "gameSettings", "L" + cGs + ";" },
-                { "net/minecraft/client/Minecraft", "currentScreen", "currentScreen", "L" + cScr + ";" },
-                { "net/minecraft/client/Minecraft", "displayWidth", "displayWidth", "I" },
-                { "net/minecraft/client/Minecraft", "displayHeight", "displayHeight", "I" },
-                { "net/minecraft/client/settings/GameSettings", "hideGUI", "hideGUI", "Z" },
-                { "net/minecraft/client/settings/GameSettings", "guiScale", "guiScale", "I" },
-                { "net/minecraft/client/gui/GuiScreen", "width", "width", "I" },
-                { "net/minecraft/client/gui/GuiScreen", "height", "height", "I" },
-                { "net/minecraft/client/gui/GuiScreen", "eventButton", "eventButton", "I" },
-                { "net/minecraft/client/gui/GuiScreen", "lastMouseEvent", "lastMouseEvent", "J" },
-                { "net/minecraft/server/management/ServerConfigurationManager", "playerEntityList", "playerEntityList", "Ljava/util/List;" },
-                { "net/minecraft/entity/player/EntityPlayerMP", "playerNetServerHandler", "playerNetServerHandler", "L" + cNet + ";" },
-                { "net/minecraft/world/World", "provider", "provider", "L" + cProv + ";" },
-                { "net/minecraft/world/World", "isRemote", "isRemote", "Z" },
-                { "net/minecraft/world/WorldProvider", "dimensionId", "dimensionId", "I" },
-                { "net/minecraft/world/chunk/Chunk", "worldObj", "worldObj", "L" + cW + ";" },
-                { "net/minecraft/world/chunk/Chunk", "xPosition", "xPosition", "I" },
-                { "net/minecraft/world/chunk/Chunk", "zPosition", "zPosition", "I" },
-                { "net/minecraft/item/ItemStack", "stackSize", "stackSize", "I" },
-                { "net/minecraft/entity/item/EntityItem", "delayBeforeCanPickup", "delayBeforeCanPickup", "I" },
-            },
-            new String[][] {
-                { "net/minecraft/client/gui/GuiScreen", "mouseClicked", "(III)V", "mouseClicked", "(III)V" },
-                { "net/minecraft/server/MinecraftServer", "getConfigurationManager",
-                    "()Lnet/minecraft/server/management/ServerConfigurationManager;", "getConfigurationManager", "()L" + cCfg + ";" },
-                { "net/minecraft/server/MinecraftServer", "worldServerForDimension",
-                    "(I)Lnet/minecraft/world/WorldServer;", "worldServerForDimension", "(I)L" + cW + ";" },
-                { "net/minecraft/network/NetHandlerPlayServer", "setPlayerLocation", "(DDDFF)V", "setPlayerLocation", "(DDDFF)V" },
-                { "net/minecraft/world/World", "spawnEntityInWorld", "(Lnet/minecraft/entity/Entity;)Z", "spawnEntityInWorld", "(Ljava/lang/Object;)Z" },
-                { "net/minecraft/world/chunk/Chunk", "getBlockStorageArray", "()[Lnet/minecraft/world/chunk/storage/ExtendedBlockStorage;",
-                    "getBlockStorageArray", "()[Ljava/lang/Object;" },
-                { "net/minecraft/item/ItemStack", "<init>", "(Lnet/minecraft/item/Item;II)V", "<init>", "(L" + cIt + ";II)V" },
-                { "net/minecraft/item/ItemStack", "getMaxStackSize", "()I", "getMaxStackSize", "()I" },
-                { "net/minecraft/entity/item/EntityItem", "<init>",
-                    "(Lnet/minecraft/world/World;DDDLnet/minecraft/item/ItemStack;)V", "<init>", "(L" + cW + ";DDDL" + cStk + ";)V" },
-            });
-        MockBackend b = new MockBackend();
-        HostCoreRuntime rt = new HostCoreRuntime(b, tmp.resolve("v11-ad17"), HostAbi.MC_1_7_10, true, false, false);
-        rt.loadMappings(mvmap);
-        MinecraftAdapter17 ad = new MinecraftAdapter17(rt);
-        final AtomicInteger mousePolls = new AtomicInteger();
-        ad.setLwjgl2Backend(new MinecraftAdapter17.Lwjgl2Backend() {
-            @Override public boolean isDisplayCreated() { return false; }
-            @Override public float getPixelScaleFactor() { return 1.0f; }
-            @Override public void setDisplayLocation(int x, int y) {}
-            @Override public boolean isMouseCreated() { return true; }
-            @Override public int getMouseX() { mousePolls.incrementAndGet(); return 12; }
-            @Override public int getMouseY() { return 34; }
-            @Override public int getDWheel() { return 0; }
-            @Override public boolean isMouseButtonDown(int button) { return button == 0; }
-            @Override public boolean isMouseGrabbed() { return false; }
-            @Override public void setMouseGrabbed(boolean grabbed) {}
-            @Override public boolean isKeyboardCreated() { return false; }
-            @Override public boolean isKeyDown(int dik) { return false; }
-            @Override public boolean getEventKeyState() { return false; }
-            @Override public int getEventKey() { return 0; }
-            @Override public char getEventCharacter() { return 0; }
-            @Override public long getEventNanoseconds() { return 0L; }
-        });
-        ad.install();
-        try {
-            V11Mc17 mc = new V11Mc17();
-            V11Screen17 scr = new V11Screen17();
-            scr.reenterAdapter = ad;
-            mc.currentScreen = scr;
-            ad.onInit(mc, HostAbi.MC_1_7_10);
-
-            // hideGUI change-only forwarding -> "hud.hidden".
-            int cfgBefore = b.setConfigCalls.get();
-            ad.onFrameBegin(mc);
-            checkEq("0", b.configs.get("hud.hidden"), "1.7.10 initial hud.hidden=0");
-            int afterFirst = b.setConfigCalls.get();
-            checkEq(cfgBefore + 1, afterFirst, "1.7.10 emitted hud.hidden once");
-            ad.onFrameBegin(mc);
-            checkEq(afterFirst, b.setConfigCalls.get(), "1.7.10 steady frame emits 0 setConfig");
-            mc.gameSettings.hideGUI = true;
-            ad.onFrameBegin(mc);
-            checkEq("1", b.configs.get("hud.hidden"), "1.7.10 hideGUI=true emits hud.hidden=1");
-            checkEq(afterFirst + 1, b.setConfigCalls.get(), "1.7.10 transition emits exactly once");
-
-            // onSectionDirty feeds ChunkIngestRing only while a mod subscribes to one of the hooks 40..42.
-            V11World17 world = new V11World17();
-            V11Chunk17 chunk = new V11Chunk17(world, 2, 3);
-            rt.hostFrame().putLong(HostAbi.HF_ACTIVE_HOOKS_MASK, 0L);
-            rt.syncHooksMask();
-            check(!ad.onSectionDirty(chunk, 4, true), "1.7.10 onSectionDirty skipped without a terrain hook");
-            checkEq(0, chunk.storageReads, "1.7.10 chunk storage untouched when gated");
-            rt.hostFrame().putLong(HostAbi.HF_ACTIVE_HOOKS_MASK, HostAbi.HOOK_ENTITY_CULL);
-            rt.syncHooksMask();
-            check(ad.onSectionDirty(chunk, 4, true), "1.7.10 onSectionDirty runs when HOOK_ENTITY_CULL set");
-            check(chunk.storageReads > 0, "1.7.10 chunk storage read when HOOK_ENTITY_CULL set");
-
-            // CMD_SYNTH_MOUSE (36) + re-entrancy suppression of pollInput().
-            byte[] click = HostWorldActions.encodeSynthMouse(
-                100.0f, 50.0f, HostAbi.SYNTH_MOUSE_BUTTON_LEFT, HostAbi.SYNTH_MOUSE_ACTION_DOWN, 0);
-            check(ad.onClientCommand(HostAbi.CMD_SYNTH_MOUSE, 0, click, 0, click.length), "1.7.10 CMD_SYNTH_MOUSE handled");
-            checkEq(1, scr.clicks, "1.7.10 GuiScreen.mouseClicked invoked");
-            check(scr.sawDispatchingFlag, "1.7.10 dispatching synthetic mouse flag set during callback");
-            checkEq(0, mousePolls.get(), "1.7.10 pollInput suppressed mouse read during synthetic dispatch");
-
-            // CMD_DROP_ITEMS (10) pending queue + flush on onServerTick, and CMD_TELEPORT (4).
-            V11Srv17 srv = new V11Srv17();
-            V11Player17 pl = new V11Player17(world);
-            srv.cfg.playerEntityList.add(pl);
-            V11Item17 customItem = new V11Item17();
-            ad.registerItemBinding(1, "demo:gear", 4096, customItem);
-            long keyBits = HostWorldActions.packItemKey(Xxh64.hash("demo:gear"), 0);
-            byte[] drop = HostWorldActions.encodeDropItems(0, 0, 5, 64, 6, keyBits, 3L);
-            check(ad.onServerCommand(HostAbi.CMD_DROP_ITEMS, 0, drop, 0, drop.length), "1.7.10 CMD_DROP_ITEMS queued");
-            checkEq(1, ad.worldActions().pendingDropCount(), "1.7.10 drop pending before server attach");
-            srv.ow = world;
-            ad.onServerTick(srv);
-            checkEq(0, ad.worldActions().pendingDropCount(), "1.7.10 drop flushed on server tick");
-            checkEq(1, world.spawned.size(), "1.7.10 spawned EntityItem on flush");
-
-            byte[] tp = HostWorldActions.encodeTeleport(12.5, 70.0, -4.5, 0, 90.0f, 15.0f, 0);
-            check(ad.onServerCommand(HostAbi.CMD_TELEPORT, 0, tp, 0, tp.length), "1.7.10 CMD_TELEPORT handled");
-            checkEq(1, pl.playerNetServerHandler.calls, "1.7.10 setPlayerLocation invoked");
-            check(Math.abs(pl.playerNetServerHandler.x - 12.5) < 1e-6, "1.7.10 teleport x updated");
-        } finally {
-            ad.uninstall();
-            rt.shutdown();
-        }
-    }
     private static byte[] buildMvmap(int mcCode, String[][] classes, String[][] fields, String[][] methods) throws IOException {
         List<Rec> recs = new ArrayList<Rec>();
         for (String[] c : classes) {
@@ -6468,47 +6282,6 @@ public final class HostCoreRuntimeTest {
             checkEq(VesselMmdl2Exporter.MAGIC, prevRegion.getInt(0L), "prior region header stays intact");
             checkEq(1, rt.vesselMmdl2FancyLeaves(), "rejected setConfig retains prior fancyLeaves=1");
 
-            // 8. MinecraftAdapter21 pre-join Options.graphicsMode override and onTick Fast <-> Fancy refresh.
-            rt.shutdown();
-            MockBackend b2 = new MockBackend();
-            b2.hooksMask = HostAbi.HOOK_VESSEL_TERRAIN_DRAW;
-            HostCoreRuntime rt2 = new HostCoreRuntime(b2, tmp.resolve("v285-ad21"), HostAbi.MC_1_21_1, true, false, false);
-            MinecraftAdapter21 ad = new MinecraftAdapter21(rt2);
-            try {
-                rt2.loadMappings(fx.mvmapBytes);
-                rt2.init(0L);
-                ad.install();
-                VesselMmdl2ExporterTest.V285SynOptions opts =
-                    new VesselMmdl2ExporterTest.V285SynOptions(VesselMmdl2ExporterTest.V285SynGraphicsStatus.FANCY);
-                VesselMmdl2ExporterTest.V285SynMinecraft mc =
-                    new VesselMmdl2ExporterTest.V285SynMinecraft(opts, fx.modelManager, fx.blockColors);
-                VesselMmdl2ExporterTest.V285SynRenderTypes.renderCutout = false;
-                ad.onInit(mc, HostAbi.MC_1_21_1);
-                int beforeAdCalls = fx.modelManager.shaperCalls;
-                MinecraftAdapter21.onModelApplyTail(fx.modelManager, null);
-                checkEq(beforeAdCalls + 1, fx.modelManager.shaperCalls, "adapter onModelApplyTail exports once");
-                checkEq(1, rt2.vesselMmdl2FancyLeaves(), "adapter reads Options.graphicsMode=FANCY pre-join");
-                // TitleScreen tick with FANCY unchanged does not re-export.
-                ad.onTick(mc, HostAbi.MC_1_21_1);
-                checkEq(beforeAdCalls + 1, fx.modelManager.shaperCalls, "adapter onTick skips when unchanged on title");
-                // Enter world after LevelRenderer.allChanged set renderCutout=true; tick stays cached.
-                VesselMmdl2ExporterTest.V285SynRenderTypes.renderCutout = true;
-                mc.level = new Object();
-                ad.onTick(mc, HostAbi.MC_1_21_1);
-                checkEq(beforeAdCalls + 1, fx.modelManager.shaperCalls, "adapter onTick matches renderCutout=true in world");
-                // Toggle Graphics to FAST in-game; next tick re-exports leaves as PASS_SOLID.
-                VesselMmdl2ExporterTest.V285SynRenderTypes.renderCutout = false;
-                opts.setGraphicsMode(VesselMmdl2ExporterTest.V285SynGraphicsStatus.FAST);
-                ad.onTick(mc, HostAbi.MC_1_21_1);
-                checkEq(beforeAdCalls + 2, fx.modelManager.shaperCalls, "adapter onTick re-exports on in-game Fast toggle");
-                checkEq(0, rt2.vesselMmdl2FancyLeaves(), "adapter updates fancyLeaves=0 after in-game toggle");
-                checkEq(VesselMmdl2Exporter.PASS_SOLID,
-                    decodePublishedMmdl2(rt2).state(VesselMmdl2ExporterTest.V285SynFixture.IDX_OAK_LEAVES).renderPass(),
-                    "adapter publishes PASS_SOLID oak_leaves after in-game toggle");
-            } finally {
-                ad.uninstall();
-                rt2.shutdown();
-            }
         } finally {
             rt.shutdown();
             VesselMmdl2ExporterTest.V285SynBlock.BLOCK_STATE_REGISTRY = prevStates;

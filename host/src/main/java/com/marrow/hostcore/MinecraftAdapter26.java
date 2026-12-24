@@ -752,7 +752,7 @@ public final class MinecraftAdapter26
                             boolean isCli = isClientSideLevel(shL, target.level);
                             int dim = resolveDimensionId(shL, target.level);
                             recordPlacementFace26(isCli, dim, offsetBlockPos64(target.pos64(), target.face),
-                                target.face, Thread.currentThread().getId(), runtime.serverTickCount());
+                                target.face, Thread.currentThread().threadId(), runtime.serverTickCount());
                         } catch (Throwable t) {
                             if (t instanceof VirtualMachineError) {
                                 throw (VirtualMachineError) t;
@@ -3740,7 +3740,7 @@ public final class MinecraftAdapter26
         int z = WorldEventGate.unpackZ(pos64);
         int face = 0;
         if (!isAir) {
-            int peeked = peekPlacementFace26(false, dim, pos64, Thread.currentThread().getId(), runtime.serverTickCount());
+            int peeked = peekPlacementFace26(false, dim, pos64, Thread.currentThread().threadId(), runtime.serverTickCount());
             if (peeked >= 0) {
                 face = peeked;
             }
@@ -4893,7 +4893,7 @@ public final class MinecraftAdapter26
             : null;
         if (!isClient && face >= 0 && face <= 5) {
             recordPlacementFace26(false, dim, offsetBlockPos64(pos64, face), face,
-                Thread.currentThread().getId(), runtime.serverTickCount());
+                Thread.currentThread().threadId(), runtime.serverTickCount());
         }
         return dispatchBlockInteractEvent26(
             sh, isClient, playerId, dim, pos64, face, -1, state, handOrd, sneaking, stack);
@@ -9483,7 +9483,7 @@ public final class MinecraftAdapter26
                 int dim = resolveDimensionId(sh, level);
                 long pos64 = readBlockPosLong(sh, pos);
                 recordPlacementFace26(isCli, dim, pos64, face,
-                    Thread.currentThread().getId(), runtime.serverTickCount());
+                    Thread.currentThread().threadId(), runtime.serverTickCount());
             }
         } catch (Throwable t) {
             if (t instanceof VirtualMachineError) {
@@ -10230,9 +10230,6 @@ public final class MinecraftAdapter26
                 }
             }
         } catch (Throwable t) {
-            if (t instanceof ThreadDeath) {
-                throw (ThreadDeath) t;
-            }
             reportHookError("onCombatDamage", t);
         }
         return runtime.dispatchCombatDamage(attackerId, victimId, weaponHash, amount, flags);
@@ -10279,9 +10276,6 @@ public final class MinecraftAdapter26
             }
             return Math.max(0, Math.min(255, maxLevel));
         } catch (Throwable t) {
-            if (t instanceof ThreadDeath) {
-                throw (ThreadDeath) t;
-            }
             reportHookError("readCustomEnchantLevel", t);
             return 0;
         }
@@ -10309,9 +10303,6 @@ public final class MinecraftAdapter26
                 return (boolean) sh.spgmIsCreative.invokeExact(gameMode);
             }
         } catch (Throwable t) {
-            if (t instanceof ThreadDeath) {
-                throw (ThreadDeath) t;
-            }
             reportHookError("isPlayerCreative", t);
         }
         return false;
@@ -10373,7 +10364,7 @@ public final class MinecraftAdapter26
             int y = WorldEventGate.unpackY(pos64);
             int z = WorldEventGate.unpackZ(pos64);
             int face = consumePlacementFace26(isClient, dim, pos64,
-                Thread.currentThread().getId(), runtime.serverTickCount());
+                Thread.currentThread().threadId(), runtime.serverTickCount());
             if (face < 0) {
                 face = 0;
             }
