@@ -18,8 +18,6 @@ Package {
         Dep { name: "wire", caps: [] },
         Dep { name: "http", caps: [] },
         Dep { name: "datapack", caps: [] },
-        Dep { name: "mappings", caps: [] },
-        Dep { name: "patch", caps: [] },
         Dep { name: "abi_vtable", caps: [] },
     ]
 }

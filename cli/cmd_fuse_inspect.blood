@@ -123,6 +123,8 @@ pub fn fuse_mc_code(mc_ver: str) -> Option<u32> {
         .Some(wire.MC_1_21_1)
     } else if mc_ver == "26.1.2" {
         .Some(wire.MC_26_1_2)
+    } else if mc_ver == "26.4.1" {
+        .Some(wire.MC_26_4_1)
     } else {
         .None
     }
@@ -1232,25 +1234,12 @@ priv fn validate_fused_bmod_header(pack_id: str, union_hooks: u64, union_caps: u
     .Ok(())
 }
 
-priv fn build_vessel_mcpt1(include_vessel: bool) -> Result<Vec<u8>, str> {
-    let pb: patch.PatchSetBuilder = patch.PatchSetBuilder.new()
-    if include_vessel {
-        let targets: Vec<patch.PatchTarget> = patch.vessel_aot_patch_set()
-        pb.add_all(targets.view_of())
-    }
-    let bytes: Vec<u8> = try {
-        patch.PatchSetBuilder.finish(move pb)?
-    } catch {
-        patch.PatchError.EmptyField => return .Err("failed to compile MCPT1 AOT patch set: empty field"),
-        patch.PatchError.InvalidVersionRange => return .Err("failed to compile MCPT1 AOT patch set: invalid version range"),
-        patch.PatchError.InvalidIdentifier => return .Err("failed to compile MCPT1 AOT patch set: invalid identifier"),
-        patch.PatchError.Conflict => return .Err("failed to compile MCPT1 AOT patch set: conflicting target"),
-        patch.PatchError.TooLarge => return .Err("failed to compile MCPT1 AOT patch set: table too large"),
-    }
-    if !patch.mcpt_verify(bytes.view_of()) {
-        return .Err("compiled MCPT1 AOT patch table failed verification")
-    }
-    .Ok(move bytes)
+priv fn mvmap_version_label(mc_code: u32) -> str {
+    if mc_code == wire.MC_26_4_1 { "26.4.1" }
+    else if mc_code == wire.MC_26_1_2 { "26.1.2" }
+    else if mc_code == wire.MC_1_21_1 { "1.21.1" }
+    else if mc_code == wire.MC_1_7_10 { "1.7.10" }
+    else { "${mc_code}" }
 }
 
 priv fn fuse_clone_slice(raw: [u8]) -> Vec<u8> {
@@ -4733,14 +4722,6 @@ priv fn assemble_compiled_clot_with_outputs(
     }
     let codegen_ns: u64 = std.sys.Clock.now() - t_cg0
 
-    let .Some(mvmap_bytes) = mappings.builtin_mvmap_for(mc_code) else {
-        return .Err("no built-in MVMAP table for mc_code ${mc_code}")
-    }
-    let embed_vessel_patches: bool = !extra.no_vessel_patches
-    let mcpt_bytes: Vec<u8> = match build_vessel_mcpt1(embed_vessel_patches) {
-        .Ok { value } => move value,
-        .Err { error } => return .Err(move error),
-    }
 
     let t_build0: u64 = std.sys.Clock.now()
     let cb: pack.ClotBuilder = pack.ClotBuilder.new()
@@ -4777,7 +4758,6 @@ priv fn assemble_compiled_clot_with_outputs(
 
     // Seed SECT_BIN_TABLES (5) first so freshly compiled MMAP + host .bmod (+ BMOD alias)
     // always take precedence over any native payload inside merged .clot files.
-    let _mmap_idx: i64 = fuse_stage_add_bin_subtable(mut stage, FOURCC_MMAP, mvmap_bytes.view_of())
     if bmod_bytes.len() > 0u64 {
         let bmod_idx: i64 = fuse_stage_add_bin_subtable(mut stage, host_bmod_fourcc(), bmod_bytes)
         stage.bmod_alias_idx = bmod_idx
@@ -4803,8 +4783,6 @@ priv fn assemble_compiled_clot_with_outputs(
     }
 
     // SECT_CLASS_PATCHES (6): Vessel MCPT1 AOT patch table.
-    let mcpt_hash: u64 = std.hash.xxh64(mcpt_bytes.view_of(), 0u64)
-    cb.add_class_patch(MCPT1_PATCH_ENTRY_NAME, mcpt_hash, mcpt_bytes.view_of())
 
     // Slots 5 & 10..=13: merged MCNT / MTAG / MRC2 / MMDL / MLOC2 binary tables.
     let loaded_mods: Vec<u64> = fuse_collect_loaded_mods(mods, solved.order.view_of(), stage.extra_loaded_mods.view_of())
@@ -5170,10 +5148,7 @@ priv fn fuse_image_has_vessel_patches(raw: [u8]) -> bool {
     if raw.len() < pack.HEADER_BYTES + pack.DIR_BYTES {
         return false
     }
-    match pack.lookup_class_patch_hash(raw, std.hash.xxh64(MCPT1_PATCH_ENTRY_NAME, 0u64)) {
-        .Some(mcpt) => patch.mcpt_verify(mcpt) && patch.mcpt_count(mcpt) > 0u32,
-        .None => false,
-    }
+    false
 }
 
 priv fn fuse_json_push_str_array(mut jb: std.bytes.Bytes, items: Vec<str>) {
@@ -5678,11 +5653,8 @@ priv fn inspect_mod_iter_count(raw: [u8], header_count: u32) -> u32 {
 }
 
 /// Returns the Minecraft version named by the image's `MMAP` symbol table, or `.None` without one.
-priv fn inspect_mc_version(raw: [u8]) -> Option<str> {
-    let bin: [u8] = pack.section_slice(raw, pack.SECT_BIN_TABLES)
-    let (off, len) = lookup_bin_subtable(bin, FOURCC_MMAP)?
-    let header: mappings.MvmapHeader = mappings.mvmap_header(bin[off..off + len])?
-    .Some(mvmap_version_label(header.mc_code))
+priv fn inspect_mc_version(_raw: [u8]) -> Option<str> {
+    .None
 }
 
 priv fn inspect_status_line(path: str, digest_ok: bool, digest_err: str) -> str {
@@ -5775,15 +5747,12 @@ priv fn format_inspect_json(
     }
     jb.push_str("],\"class_patches\":[")
     if pack.lookup_class_patch_hash(raw, std.hash.xxh64(MCPT1_PATCH_ENTRY_NAME, 0u64)) is .Some(mcpt) {
-        let mcpt_ok: bool = patch.mcpt_verify(mcpt)
-        let tag_s: str = if mcpt_ok {
-            "MCPT"
-        } else if mcpt.len() >= 4u64 {
+        let tag_s: str = if mcpt.len() >= 4u64 {
             fourcc_to_str(std.bytes.load_u32_le(mcpt, 0u64))
         } else {
             ""
         }
-        let cnt: u32 = if mcpt_ok { patch.mcpt_count(mcpt) } else { 0u32 }
+        let cnt: u32 = 0u32
         jb.push_str("{\"name\":")
         json_push_str(mut jb, MCPT1_PATCH_ENTRY_NAME)
         jb.push_str(",\"fourcc\":")
@@ -6455,16 +6424,8 @@ test "cli_fuse_bin_tables_dir_and_compiled_sections" {
                 assert value.summary.dispatch_text.contains("dispatch_hook_v2")
 
                 let bt: [u8] = pack.section_slice(raw, pack.SECT_BIN_TABLES)
-                match lookup_bin_subtable(bt, FOURCC_MMAP) {
-                    .Some((moff, mlen)) => assert mappings.mvmap_verify(bt[moff..moff + mlen]),
-                    .None => assert false,
-                }
                 match lookup_bin_subtable(bt, FOURCC_BMOD) {
                     .Some((boff, blen)) => assert blen == 4u64 && bt[boff] == 0x4Du8,
-                    .None => assert false,
-                }
-                match pack.lookup_class_patch_hash(raw, std.hash.xxh64(MCPT1_PATCH_ENTRY_NAME, 0u64)) {
-                    .Some(mcpt) => assert patch.mcpt_verify(mcpt) && patch.mcpt_count(mcpt) > 0u32,
                     .None => assert false,
                 }
                 assert datapack.verify_mtag(pack.section_slice(raw, pack.SECT_CONTENT_DEFS))
@@ -7858,104 +7819,6 @@ test "cli_fuse_content_clot_scanner_and_upstream_precedence" {
         }
         assert assemble_compiled_clot_with_opts(pack_dir, "1.21.1", "", false, false, fake_bmod, bad_extra) is .Err { .. }
         assert cmd_fuse(["fuse", "--help"]) == 0u8
-    }
-}
-
-test "cli_fuse_no_vessel_patches_and_world_hooks" {
-    assert FUSE_HELP_USAGE.contains("--no-vessel-patches")
-    provide { std.sys.SystemStdio, std.sys.SystemFs, std.sys.SystemEnv, std.sys.Clock.Live, std.sys.SystemProcess } {
-        let base: str = pjoin(std.sys.temp_dir(), "marrow-fuse-no-vessel-unit-tmp")
-        fs_remove_tree_quiet(base)
-        defer { fs_remove_tree_quiet(base) }
-
-        let mod_dir: str = pjoin(base, "bare")
-        assert fs_mkdir_all(mod_dir)
-        assert fs_write_text(
-            pjoin(mod_dir, "marrow.blood"),
-            "Mod {\n    id: \"bare\"\n    name: \"Bare\"\n    version: \"0.1.0\"\n    side: .Client\n    mc: [\"1.21.1\"]\n    caps: [.Render]\n    hooks: [.WorldShadow, .WorldGbuffer]\n    deps: []\n}\n",
-        )
-        let expected_hooks: u64 = (1u64 << 15u64) | (1u64 << 16u64)
-        let mcpt_key_hash: u64 = std.hash.xxh64(MCPT1_PATCH_ENTRY_NAME, 0u64)
-        let fake_bmod: [u8; 4] = [0x4Du8, 0x5Au8, 0x00u8, 0x01u8]
-
-        // Default compiled fuse embeds all 34 Vessel MCPT1 patches and preserves hook bits 15..16.
-        let def_extra: FuseExtraOptions = fuse_extra_opts_empty()
-        match assemble_compiled_clot_with_opts(mod_dir, "1.21.1", "", false, false, fake_bmod, def_extra) {
-            .Ok { value } => {
-                assert fuse_image_has_vessel_patches(value.summary.image.view_of())
-                assert (value.summary.union_hooks & expected_hooks) == expected_hooks
-                let raw: [u8] = value.summary.image.view_of()
-                assert pack.verify_digest(raw) is .Ok { .. }
-                assert pack.hook_table_slice(raw, 15u64).len() == 2u64
-                assert pack.hook_table_slice(raw, 16u64).len() == 2u64
-                match pack.lookup_class_patch_hash(raw, mcpt_key_hash) {
-                    .Some(mcpt) => {
-                        assert patch.mcpt_verify(mcpt)
-                        assert patch.mcpt_count(mcpt) == 34u32
-                    },
-                    .None => assert false,
-                }
-                let fjson: str = format_fuse_json("def.clot", "marrow.lock", "", value.summary, value.c_tag_count, false, 1.0f64, 0.001f64)
-                assert_valid_json_str(fjson)
-                assert fjson.contains("\"vessel_patches_embedded\":true")
-                let ijson: str = format_inspect_json("def.clot", raw, true, 1.0f64, 1.0f64, inspect_clot_metrics(raw))
-                assert_valid_json_str(ijson)
-                assert ijson.contains("\"name\":\"marrow/mcpt1\"")
-                assert ijson.contains("\"count\":34")
-            },
-            .Err { error } => {
-                err_line(error)
-                assert false
-            },
-        }
-
-        // --no-vessel-patches emits a valid empty MCPT1 table (0 patches, 24 bytes) and preserves hook bits 15..16.
-        let bare_extra: FuseExtraOptions = FuseExtraOptions {
-            merge_clots: Vec.new<str>()
-            assets_dirs: Vec.new<str>()
-            upstream_dirs: Vec.new<str>()
-            auto_clots: Vec.new<str>()
-            no_export_content: false
-            no_vessel_patches: true
-        }
-        match assemble_compiled_clot_with_opts(mod_dir, "1.21.1", "", false, false, fake_bmod, bare_extra) {
-            .Ok { value } => {
-                assert !fuse_image_has_vessel_patches(value.summary.image.view_of())
-                assert (value.summary.union_hooks & expected_hooks) == expected_hooks
-                let raw: [u8] = value.summary.image.view_of()
-                assert pack.verify_digest(raw) is .Ok { .. }
-                assert pack.hook_table_slice(raw, 15u64).len() == 2u64
-                assert pack.hook_table_slice(raw, 16u64).len() == 2u64
-                match pack.lookup_class_patch_hash(raw, mcpt_key_hash) {
-                    .Some(mcpt) => {
-                        assert patch.mcpt_verify(mcpt)
-                        assert patch.mcpt_count(mcpt) == 0u32
-                        assert mcpt.len() == patch.MCPT_HEADER_BYTES
-                    },
-                    .None => assert false,
-                }
-                let fjson: str = format_fuse_json("bare.clot", "marrow.lock", "", value.summary, value.c_tag_count, false, 1.0f64, 0.001f64)
-                assert_valid_json_str(fjson)
-                assert fjson.contains("\"vessel_patches_embedded\":false")
-                let ijson: str = format_inspect_json("bare.clot", raw, true, 1.0f64, 1.0f64, inspect_clot_metrics(raw))
-                assert_valid_json_str(ijson)
-                assert ijson.contains("\"name\":\"marrow/mcpt1\",\"fourcc\":\"MCPT\",\"count\":0,\"bytes\":24")
-            },
-            .Err { error } => {
-                err_line(error)
-                assert false
-            },
-        }
-
-        // Non-compile CLI accepts --no-vessel-patches and preserves hook bits 15..16 with vessel_patches_embedded false.
-        let non_compile_out: str = pjoin(base, "plain.clot")
-        assert cmd_fuse(["fuse", mod_dir.clone(), "-o", non_compile_out.clone(), "--no-vessel-patches", "--json"]) == 0u8
-        let nc_run: FuseRunResult = fuse_mods_from_dir_with_opts(mod_dir, "", "1.21.1", false, false, bare_extra)
-        assert nc_run.summary.err.len() == 0u64
-        assert !fuse_image_has_vessel_patches(nc_run.summary.image.view_of())
-        assert (nc_run.summary.union_hooks & expected_hooks) == expected_hooks
-        let nc_json: str = format_fuse_json(non_compile_out, "marrow.lock", "", nc_run.summary, nc_run.c_tag_count, false, 1.0f64, 0.001f64)
-        assert nc_json.contains("\"vessel_patches_embedded\":false")
     }
 }
 

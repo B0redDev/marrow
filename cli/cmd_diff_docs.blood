@@ -1805,9 +1805,7 @@ pub fn doc_package_summary(pkg: str) -> str {
     else if pkg == "probe" { "Live mod inspector, capability firewall auditor, trap log, and hot-reload drawer." }
     else if pkg == "siphon" { "Showcase factory simulation, logistics, and custom worldgen mod." }
     else if pkg == "prim" { "Zero-dependency Tier 0 shared helpers for bytes, math, text, JSON, paths, RNG, sorting, and voxels." }
-    else if pkg == "mappings" { "Built-in MVMAP v1 symbol tables mapping Minecraft 1.7.10, 1.21.1, and 26.1.2 classes, fields, and methods." }
     else if pkg == "abi_vtable" { "C ABI header and service vtable contract for dynamically loaded .bmod modules." }
-    else if pkg == "patch" { "Deterministic MCPT1 bytecode patch builder and reader using mapping-neutral Mojang names." }
     else if pkg == "glsl" { "Shaderpack parser, GLSL #include preprocessor, properties reader, pass graph compiler, and core-profile upgrader." }
     else if pkg == "gl_api" { "Pure-Blood OpenGL dispatch service contract, constants, and mock driver for headless testing." }
     else if pkg == "rhi" { "Pure-Blood Renderpearl-aligned Vulkan and Metal GPU dispatch service contract, SPIR-V validator, and mock driver." }
@@ -3699,7 +3697,7 @@ test "docs_all_workspace_packages_have_summaries" {
             .None => { assert false; return },
         }
         let members: Vec<str> = doc_parse_workspace_members(ws_src)
-        assert members.len() == 68u64
+        assert members.len() == 66u64
         let i: u64 = 0u64
         while i < members.len() {
             let m: str = members[i].clone()

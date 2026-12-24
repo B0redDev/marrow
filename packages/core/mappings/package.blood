@@ -1,8 +1,0 @@
-Package {
-    name: "mappings"
-    caps: []
-    deps: [
-        Dep { name: "wire", caps: [] },
-        Dep { name: "text", caps: [] },
-    ]
-}

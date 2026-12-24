@@ -607,9 +607,7 @@ pub fn sdk_mod_extra_seed_names(full: bool) -> Vec<str> {
         names.push("diag")
         names.push("gpu")
         names.push("http")
-        names.push("mappings")
-        names.push("patch")
-        names.push("world_mirror")
+                names.push("world_mirror")
     }
     names
 }
@@ -2358,7 +2356,7 @@ test "util_sdk_dep_names_and_missing_dep_diagnostics" {
     let def_extra: Vec<str> = sdk_mod_extra_seed_names(false)
     let full_extra: Vec<str> = sdk_mod_extra_seed_names(true)
     assert def_extra.len() == 22u64
-    assert full_extra.len() == 29u64
+    assert full_extra.len() == 27u64
     let i: u64 = 0u64
     while i < full_extra.len() {
         assert is_sdk_dep_name(full_extra[i])
