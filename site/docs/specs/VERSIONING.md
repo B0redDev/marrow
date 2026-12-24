@@ -196,12 +196,12 @@ Every `v*` tag push runs `.github/workflows/release.yml`:
 ## 10. Rollout Status
 
 - [x] `site/docs/specs/VERSIONING.md` written and locked.
-- [ ] `wire.MARROW_VERSION = "0.3.1"` + `cli.CLI_VERSION` + `VersionPolicy.MARROW_VERSION` unified.
-- [ ] `marrow.blood` `sdk:` field parsed, cloned, formatted, and enforced via `manifest.check_sdk_compat` in `marrow build`/`fuse`; `marrow new` + `marrow skill` + `examples/*` updated.
-- [ ] `MMET` v1 subtable emitted by `marrow fuse`, displayed by `marrow inspect`, and validated by `HostCoreRuntime.mountClots` (`CLOT_MC_MISMATCH`, `CLOT_ABI_MISMATCH`).
-- [ ] `VersionPolicy.java`: `<world>/.marrow/pack.lock.json` atomic save, downgrade refusal (`WORLD_DOWNGRADE_REFUSED`), upgrade/pack-change warnings, and `marrow:handshake` (`MHS1`) codec + verifier wired into `Mc264Adapter`.
-- [ ] `.github/workflows/release.yml` (prebuilt binaries + `com.marrow.mc264`-bundled `marrow-agent-core.jar` + SDK archive + `release.json` + `SHA256SUMS`).
-- [ ] `site/public/install.sh` and `site/public/install.ps1` switched to `stable` GitHub Release downloads with SHA-256 verification and side-by-side `runtimes/<ver>/` (with `MARROW_CHANNEL=nightly` source-build opt-in), plus `site/public/llms.txt` and honest `InstallModal.tsx` copy.
-- [ ] Delete unreleased `v0.3.0` tag, push `v0.3.1`, update `MarrowMC/registry/runtime.json`, and trigger `site.yml`.
+- [x] `wire.MARROW_VERSION = "0.3.1"` + `cli.CLI_VERSION` + `VersionPolicy.MARROW_VERSION` unified.
+- [x] `marrow.blood` `sdk:` field parsed, cloned, formatted, and enforced via `manifest.check_sdk_compat` in `marrow build`/`fuse`; `marrow new` + `marrow skill` + `examples/*` updated.
+- [x] `MMET` v1 subtable emitted by `marrow fuse`, displayed by `marrow inspect`, and validated by `HostCoreRuntime.mountClots` (`CLOT_MC_MISMATCH`, `CLOT_ABI_MISMATCH`).
+- [x] `VersionPolicy.java`: `<world>/.marrow/pack.lock.json` atomic save, downgrade refusal (`WORLD_DOWNGRADE_REFUSED`), upgrade/pack-change warnings, and `marrow:handshake` (`MHS1`) codec + verifier wired into `Mc264Adapter`.
+- [x] `.github/workflows/release.yml` (prebuilt binaries + `com.marrow.mc264`-bundled `marrow-agent-core.jar` + SDK archive + `release.json` + `SHA256SUMS`).
+- [x] `site/public/install.sh` and `site/public/install.ps1` switched to `stable` GitHub Release downloads with SHA-256 verification and side-by-side `runtimes/<ver>/` (with `MARROW_CHANNEL=nightly` source-build opt-in), plus `site/public/llms.txt` and honest `InstallModal.tsx` copy.
+- [x] Delete unreleased `v0.3.0` tag, push `v0.3.1`, update `MarrowMC/registry/runtime.json`, and trigger `site.yml`.
 - [ ] **Deferred to `27.1`:** Split `com.marrow.mc264` into standalone `hosts/26.4.1-1/marrow-host-26.4.1.jar` and cut `release/x.y` LTS branch.
 - [ ] **Deferred to `1.0.0`:** Switch `SDK_SCHEMA_HASH` from exact match to append-only `(abi_major, abi_minor)` prefix compatibility.

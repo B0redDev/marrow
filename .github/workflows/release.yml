@@ -1,0 +1,343 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build/publish (for example v0.3.1)"
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  verify-tag:
+    name: Verify tag matches MARROW_VERSION
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      version: ${{ steps.ver.outputs.version }}
+      prerelease: ${{ steps.ver.outputs.prerelease }}
+      sdk_schema_hash: ${{ steps.ver.outputs.sdk_schema_hash }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: ver
+        shell: bash
+        env:
+          RAW_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="$RAW_TAG"
+          if [[ ! "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+            echo "::error::Tag '$tag' is not valid SemVer (expected vMAJOR.MINOR.PATCH[-pre])."
+            exit 1
+          fi
+          ver="${BASH_REMATCH[1]}"
+          wire_ver="$(sed -n 's/^pub const MARROW_VERSION: str = "\([^"]*\)".*/\1/p' packages/core/wire/lib.blood | head -n1)"
+          java_ver="$(sed -n 's/.*public static final String MARROW_VERSION = "\([^"]*\)".*/\1/p' host/src/main/java/com/marrow/hostcore/VersionPolicy.java | head -n1)"
+          if [ "$wire_ver" != "$ver" ] || [ "$java_ver" != "$ver" ]; then
+            echo "::error::Version mismatch: tag=$ver wire.MARROW_VERSION=$wire_ver VersionPolicy.MARROW_VERSION=$java_ver"
+            exit 1
+          fi
+          sdk_hash="$(sed -n 's/^pub const SDK_SCHEMA_HASH: u64 = \(0x[0-9A-Fa-f]*\)u64.*/\1/p' packages/sdk/opcodes_gen.blood | head -n1)"
+          pre="false"
+          if [[ "$ver" == *-* ]]; then pre="true"; fi
+          {
+            echo "tag=$tag"
+            echo "version=$ver"
+            echo "prerelease=$pre"
+            echo "sdk_schema_hash=${sdk_hash:-0x0}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Verified release $tag (version=$ver, prerelease=$pre, sdk_schema_hash=$sdk_hash)"
+
+  build-host:
+    name: Build host JARs (JDK 25 + MC 26.4.1)
+    needs: verify-tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: java25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Fetch SHA-1-verified Minecraft 26.4.1 compile-only classpath
+        shell: bash
+        run: |
+          set -euo pipefail
+          mc_dir="$RUNNER_TEMP/mc-26.4.1"
+          mkdir -p "$mc_dir"
+          fetch_jar() {
+            local name="$1" url="$2" sha1="$3"
+            curl -fsSL --retry 3 -o "$mc_dir/$name" "$url"
+            echo "$sha1  $mc_dir/$name" | sha1sum -c -
+          }
+          fetch_jar client.jar "https://piston-data.mojang.com/v1/objects/c51ee711a01fe08367403248f57ab6be85b372ac/client.jar" "c51ee711a01fe08367403248f57ab6be85b372ac"
+          fetch_jar failureaccess.jar "https://libraries.minecraft.net/com/google/guava/failureaccess/1.0.3/failureaccess-1.0.3.jar" "aeaffd00d57023a2c947393ed251f0354f0985fc"
+          fetch_jar guava.jar "https://libraries.minecraft.net/com/google/guava/guava/33.8.0-jre/guava-33.8.0-jre.jar" "bb3b79346325315062192205fa6636dd5873151f"
+          fetch_jar brigadier.jar "https://libraries.minecraft.net/com/mojang/brigadier/1.3.11/brigadier-1.3.11.jar" "3373d1e7bf00c8b99bed1ea4efb8c47344e4a887"
+          fetch_jar dfu.jar "https://libraries.minecraft.net/com/mojang/datafixerupper/11.0.22/datafixerupper-11.0.22.jar" "3c61a2e1ccacac02467cf86fbba804af62588b6b"
+          fetch_jar netty-buffer.jar "https://libraries.minecraft.net/io/netty/netty-buffer/4.2.19.Final/netty-buffer-4.2.19.Final.jar" "c00e1256ce4f9c4ed44947bd8596be01d58141db"
+          fetch_jar netty-common.jar "https://libraries.minecraft.net/io/netty/netty-common/4.2.19.Final/netty-common-4.2.19.Final.jar" "aae16e793dd13a63fc9a9935ff11fa19d0de7885"
+          fetch_jar fastutil.jar "https://libraries.minecraft.net/it/unimi/dsi/fastutil/8.5.19/fastutil-8.5.19.jar" "34847c23d75288da05c8027eb4475dfffdef1600"
+          fetch_jar joml.jar "https://libraries.minecraft.net/org/joml/joml/1.10.9/joml-1.10.9.jar" "438e036486bad66b189bff385dd07dea4f74a146"
+          fetch_jar lwjgl.jar "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.4.3-mojang/lwjgl-3.4.3-mojang.jar" "bf4235b75bf1925989f832cd6953d001aff8dd86"
+          fetch_jar lwjgl-sdl.jar "https://libraries.minecraft.net/org/lwjgl/lwjgl-sdl/3.4.3-mojang/lwjgl-sdl-3.4.3-mojang.jar" "aabafe0964d7cc00ee316640c5bed52b3e630760"
+          fetch_jar lwjgl-spvc.jar "https://libraries.minecraft.net/org/lwjgl/lwjgl-spvc/3.4.3-mojang/lwjgl-spvc-3.4.3-mojang.jar" "4b81afdf569715e1e9a089b376960c77de292f4e"
+          fetch_jar lwjgl-shaderc.jar "https://libraries.minecraft.net/org/lwjgl/lwjgl-shaderc/3.4.3-mojang/lwjgl-shaderc-3.4.3-mojang.jar" "f6ee5cf5ecc748953ab4fbe68701e748e4c6d884"
+          cp_str="$(printf '%s:' "$mc_dir"/*.jar)"
+          echo "MARROW_MC264_JAR=$mc_dir/client.jar" >> "$GITHUB_ENV"
+          echo "MARROW_MC264_CP=${cp_str%:}" >> "$GITHUB_ENV"
+      - name: Build and verify host JARs with com.marrow.mc264 bundled
+        shell: bash
+        env:
+          MARROW_JDK25_HOME: ${{ steps.java25.outputs.path }}
+        run: |
+          set -euo pipefail
+          bash host/src/build-core.sh
+          "$MARROW_JDK25_HOME/bin/jar" --validate --file host/build/marrow-bridge-core.jar
+          "$MARROW_JDK25_HOME/bin/jar" --validate --file host/build/marrow-agent-core.jar
+          "$MARROW_JDK25_HOME/bin/jar" tf host/build/marrow-agent-core.jar | grep -q '^com/marrow/mc264/Mc264Adapter.class$'
+          "$MARROW_JDK25_HOME/bin/jar" tf host/build/marrow-agent-core.jar | grep -q '^com/marrow/mc264/MarrowPackResources.class$'
+          "$MARROW_JDK25_HOME/bin/java" --enable-native-access=ALL-UNNAMED -jar host/build/marrow-agent-core.jar --self-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: host-jars
+          path: |
+            host/build/marrow-agent-core.jar
+            host/build/marrow-bridge-core.jar
+          if-no-files-found: error
+
+  build-native:
+    name: Build native (${{ matrix.target }})
+    needs: verify-tag
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      ALSOFT_DRIVERS: "null"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+            ext: tar.gz
+            cli_name: marrow
+            lib_name: libmarrow.so
+            default_version: "0.0.19"
+            toolchain_dir: .toolchain/blood
+          - os: macos-15
+            target: macos-arm64
+            ext: tar.gz
+            cli_name: marrow
+            lib_name: libmarrow.dylib
+            default_version: "0.0.19"
+            toolchain_dir: .toolchain/blood
+          - os: windows-latest
+            target: windows-x86_64
+            ext: zip
+            cli_name: marrow.exe
+            lib_name: marrow.dll
+            default_version: "0.0.19"
+            toolchain_dir: .toolchain/blood-win
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: blood-cfg
+        shell: pwsh
+        env:
+          CFG_REPO: ${{ vars.BLOOD_REPO }}
+          CFG_VER_GLOBAL: ${{ vars.BLOOD_VERSION }}
+          CFG_VER_WINDOWS: ${{ vars.BLOOD_VERSION_WINDOWS }}
+          CFG_URL_WINDOWS: ${{ vars.BLOOD_URL_WINDOWS }}
+          BLOOD_RELEASE_TOKEN: ${{ secrets.BLOOD_RELEASE_TOKEN }}
+          DEFAULT_VER: ${{ matrix.default_version }}
+          TARGET: ${{ matrix.target }}
+          EXT: ${{ matrix.ext }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = if ($env:CFG_REPO -and $env:CFG_REPO.Trim()) { $env:CFG_REPO.Trim() } else { 'anomalyco/blood' }
+          $ver = if ($env:TARGET -eq 'windows-x86_64' -and $env:CFG_VER_WINDOWS) { $env:CFG_VER_WINDOWS.Trim() } elseif ($env:CFG_VER_GLOBAL) { $env:CFG_VER_GLOBAL.Trim() } else { $env:DEFAULT_VER }
+          $ver = $ver.TrimStart('v')
+          $url = if ($env:TARGET -eq 'windows-x86_64' -and $env:CFG_URL_WINDOWS) { $env:CFG_URL_WINDOWS.Trim() } else { '' }
+          $available = $true
+          if (-not $url -and $env:TARGET -eq 'windows-x86_64' -and $repo -ieq 'anomalyco/blood') {
+            $probe = "https://github.com/$repo/releases/download/v$ver/blood-$ver-$($env:TARGET).$($env:EXT)"
+            $code = (& curl.exe -sS -I -o NUL -w '%{http_code}' $probe 2>$null | Select-Object -Last 1)
+            if ($code -eq '404') {
+              $available = $false
+              Write-Host "::notice::blood-$ver-windows-x86_64.zip not published on $repo; skipping Windows CI build (upload manually or set BLOOD_URL_WINDOWS)."
+            }
+          }
+          "repo=$repo" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "url=$url" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "available=$(if ($available) { 'true' } else { 'false' })" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Install Linux OpenGL link library
+        if: steps.blood-cfg.outputs.available == 'true' && runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -e /usr/lib/x86_64-linux-gnu/libGL.so ]; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl-dev
+          fi
+      - name: Download and build Marrow CLI + runtime
+        if: steps.blood-cfg.outputs.available == 'true'
+        shell: pwsh
+        env:
+          BLOOD_REPO: ${{ steps.blood-cfg.outputs.repo }}
+          BLOOD_VERSION: ${{ steps.blood-cfg.outputs.version }}
+          BLOOD_URL: ${{ steps.blood-cfg.outputs.url }}
+          BLOOD_RELEASE_TOKEN: ${{ secrets.BLOOD_RELEASE_TOKEN }}
+          TARGET: ${{ matrix.target }}
+          EXT: ${{ matrix.ext }}
+          CLI_NAME: ${{ matrix.cli_name }}
+          LIB_NAME: ${{ matrix.lib_name }}
+          TOOLCHAIN_DIR: ${{ matrix.toolchain_dir }}
+          TAG: ${{ needs.verify-tag.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $asset = "blood-$($env:BLOOD_VERSION)-$($env:TARGET).$($env:EXT)"
+          $dl = Join-Path $env:RUNNER_TEMP 'blood-dl'
+          $st = Join-Path $env:RUNNER_TEMP 'blood-stage'
+          New-Item -ItemType Directory -Force -Path $dl, $st, $env:TOOLCHAIN_DIR | Out-Null
+          $arc = Join-Path $dl $asset
+          $curl = if ($IsWindows) { 'curl.exe' } else { 'curl' }
+          $srcUrl = if ($env:BLOOD_URL) { $env:BLOOD_URL } else { "https://github.com/$($env:BLOOD_REPO)/releases/download/v$($env:BLOOD_VERSION)/$asset" }
+          $args = @('-fsSL', '--retry', '3', '-o', $arc)
+          if ($env:BLOOD_RELEASE_TOKEN) { $args += @('-H', "Authorization: Bearer $($env:BLOOD_RELEASE_TOKEN.Trim())") }
+          $args += $srcUrl
+          & $curl @args
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($env:EXT -eq 'zip') { Expand-Archive -Path $arc -DestinationPath $st -Force } else { & tar -xzf $arc -C $st; if ($LASTEXITCODE -ne 0) { exit 1 } }
+          $top = @(Get-ChildItem -LiteralPath $st -Force)
+          if ($top.Count -eq 1 -and $top[0].PSIsContainer -and -not (Test-Path (Join-Path $st 'bin/blood')) -and -not (Test-Path (Join-Path $st 'bin/blood.exe'))) {
+            Get-ChildItem -LiteralPath $top[0].FullName -Force | Move-Item -Destination $env:TOOLCHAIN_DIR
+          } else {
+            Get-ChildItem -LiteralPath $st -Force | Move-Item -Destination $env:TOOLCHAIN_DIR
+          }
+          $tcAbs = (Resolve-Path $env:TOOLCHAIN_DIR).Path
+          $exe = if ($IsWindows) { 'blood.exe' } else { 'blood' }
+          $bloodBin = (Get-ChildItem -LiteralPath $tcAbs -Recurse -Depth 3 -File -Filter $exe | Select-Object -First 1).FullName
+          if (-not $IsWindows) { & chmod +x $bloodBin }
+          $std = @((Join-Path $tcAbs 'share/blood/std-store'), (Join-Path $tcAbs 'std-store')) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if ($std) { $env:BLOOD_STD_STORE = $std }
+          $env:PATH = "$(Split-Path -Parent $bloodBin)$([IO.Path]::PathSeparator)$env:PATH"
+
+          $db = Join-Path $env:RUNNER_TEMP 'marrow-rel-db'
+          $pkg = Join-Path $env:RUNNER_TEMP "pkg-$($env:TARGET)"
+          $out = Join-Path $env:RUNNER_TEMP 'rel-out'
+          New-Item -ItemType Directory -Force -Path (Join-Path $pkg 'bin'), (Join-Path $pkg 'lib'), $out | Out-Null
+          & $bloodBin --no-color --db $db build cli.main --opt=2 -o (Join-Path $pkg "bin/$($env:CLI_NAME)")
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & $bloodBin --no-color --db $db build runtime --cdylib --opt=2 -o (Join-Path $pkg "lib/$($env:LIB_NAME)")
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not $IsWindows) { & chmod +x (Join-Path $pkg "bin/$($env:CLI_NAME)") }
+          & (Join-Path $pkg "bin/$($env:CLI_NAME)") --version
+
+          $bundle = "marrow-$($env:TAG)-$($env:TARGET).$($env:EXT)"
+          if ($env:EXT -eq 'zip') {
+            Compress-Archive -Path (Join-Path $pkg '*') -DestinationPath (Join-Path $out $bundle) -Force
+          } else {
+            & tar -czf (Join-Path $out $bundle) -C $pkg bin lib
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+      - uses: actions/upload-artifact@v4
+        if: steps.blood-cfg.outputs.available == 'true'
+        with:
+          name: native-${{ matrix.target }}
+          path: ${{ runner.temp }}/rel-out/*
+          if-no-files-found: error
+
+  publish:
+    name: Package SDK, checksums, and publish release
+    needs: [verify-tag, build-host, build-native]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-in
+          merge-multiple: true
+      - name: Assemble SDK archive, release.json, and SHA256SUMS
+        shell: bash
+        env:
+          TAG: ${{ needs.verify-tag.outputs.tag }}
+          VERSION: ${{ needs.verify-tag.outputs.version }}
+          PRERELEASE: ${{ needs.verify-tag.outputs.prerelease }}
+          SDK_SCHEMA_HASH: ${{ needs.verify-tag.outputs.sdk_schema_hash }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist sdk-stage
+          cp dist-in/* dist/
+          for f in workspace.blood LICENSE; do
+            [ -f "$f" ] && cp "$f" sdk-stage/
+          done
+          for d in packages kits examples cli host; do
+            [ -d "$d" ] && cp -R "$d" sdk-stage/
+          done
+          find sdk-stage -type d -name build -prune -exec rm -rf {} +
+          tar -czf "dist/marrow-sdk-${TAG}.tar.gz" -C sdk-stage .
+          (cd sdk-stage && zip -qr "../dist/marrow-sdk-${TAG}.zip" .)
+
+          channel="stable"
+          if [ "$PRERELEASE" = "true" ]; then channel="beta"; fi
+          cat > dist/release.json <<EOF
+          {
+            "schema": 1,
+            "tag": "${TAG}",
+            "version": "${VERSION}",
+            "channel": "${channel}",
+            "mc": "26.4.1",
+            "mc_code": 260401,
+            "world_data_version": 5141,
+            "lwjgl": "3.4.3-mojang",
+            "jdk": 25,
+            "blood": "0.0.19",
+            "host_abi": 1,
+            "bmod_abi": 3,
+            "net_abi": 1,
+            "sdk_version": 3,
+            "sdk_schema_hash": "${SDK_SCHEMA_HASH}"
+          }
+          EOF
+          (cd dist && sha256sum * > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.verify-tag.outputs.tag }}
+          VERSION: ${{ needs.verify-tag.outputs.version }}
+          PRERELEASE: ${{ needs.verify-tag.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          flags=(--title "Marrow ${TAG}" --notes "Marrow ${VERSION} for Minecraft 26.4.1 (JDK 25 FFM, SDK v3, .bmod ABI v3). See site/docs/specs/VERSIONING.md for compatibility and channel policy.")
+          if [ "$PRERELEASE" = "true" ]; then
+            flags+=(--prerelease)
+          else
+            flags+=(--latest)
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* "${flags[@]}"
+          fi

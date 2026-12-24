@@ -1,9 +1,18 @@
+param(
+  [ValidateSet("stable", "nightly")]
+  [string]$Channel = $(if ($env:MARROW_CHANNEL) { $env:MARROW_CHANNEL } else { "stable" }),
+  [string]$Version = $(if ($env:MARROW_VERSION) { $env:MARROW_VERSION } else { "" }),
+  [switch]$NoDefault = ($env:MARROW_NO_DEFAULT -eq "1")
+)
 $ErrorActionPreference = "Stop"
 
-$binDir = if ($env:MARROW_BIN_DIR) { $env:MARROW_BIN_DIR } else { Join-Path $env:USERPROFILE ".local\bin" }
+$repoSlug = "MarrowMC/marrow"
 $localData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $env:USERPROFILE ".local\share" }
-$sdkDir = if ($env:MARROW_SDK_DIR) { $env:MARROW_SDK_DIR } else { Join-Path $localData "marrow\sdk" }
-$libDir = if ($env:MARROW_LIB_DIR) { $env:MARROW_LIB_DIR } else { Join-Path $localData "marrow\lib" }
+$marrowHome = if ($env:MARROW_HOME) { $env:MARROW_HOME } else { Join-Path $localData "marrow" }
+$binDir = if ($env:MARROW_BIN_DIR) { $env:MARROW_BIN_DIR } else { Join-Path $env:USERPROFILE ".local\bin" }
+$sdkDir = if ($env:MARROW_SDK_DIR) { $env:MARROW_SDK_DIR } else { Join-Path $marrowHome "sdk" }
+$libDir = if ($env:MARROW_LIB_DIR) { $env:MARROW_LIB_DIR } else { Join-Path $marrowHome "lib" }
+$runtimesDir = Join-Path $marrowHome "runtimes"
 $dest = Join-Path $binDir "marrow.exe"
 
 $resolvedSdk = [IO.Path]::GetFullPath($sdkDir)
@@ -12,176 +21,124 @@ if ([string]::IsNullOrWhiteSpace($sdkDir) -or ($resolvedSdk -eq [IO.Path]::GetPa
   exit 1
 }
 
-$git = Get-Command git -ErrorAction SilentlyContinue
-if (-not $git) {
-  Write-Error "git was not found on PATH. Install Git first, then re-run this installer."
-  exit 1
+function Assert-Sha256([string]$FilePath, [string]$SumsPath) {
+  $base = Split-Path -Leaf $FilePath
+  $line = Get-Content $SumsPath | Where-Object { $_ -match ("^[0-9a-fA-F]{64}\s+\*?" + [regex]::Escape($base) + "$") } | Select-Object -First 1
+  if (-not $line) { throw "$base missing from SHA256SUMS" }
+  $expected = ($line.Trim() -split "\s+")[0].ToLowerInvariant()
+  $actual = (Get-FileHash -Algorithm SHA256 -Path $FilePath).Hash.ToLowerInvariant()
+  if ($actual -ne $expected) { throw "SHA-256 mismatch for ${base}: expected $expected, got $actual" }
 }
 
-$blood = Get-Command blood -ErrorAction SilentlyContinue
-if (-not $blood) {
-  Write-Error "The Blood compiler was not found on PATH. Install Blood first, then re-run this installer."
-  exit 1
-}
-
-$prevBloodEap = $ErrorActionPreference
-$ErrorActionPreference = "Continue"
-try {
-  $bloodVerOut = (& $blood.Source --version 2>&1 | Out-String)
-  $bloodVerCode = $LASTEXITCODE
-} finally {
-  $ErrorActionPreference = $prevBloodEap
-}
-if ($bloodVerCode -ne 0) {
-  Write-Error "error: failed to run 'blood --version' (exit $bloodVerCode)."
-  exit 1
-}
-$bloodVerLine = ($bloodVerOut -split "`r?`n" | Where-Object { $_.Trim().Length -gt 0 } | Select-Object -First 1)
-if ($bloodVerLine -and ($bloodVerLine -match '(?:^|\s)v?(\d+)\.(\d+)\.(\d+)')) {
-  $bloodMaj = [int]$Matches[1]
-  $bloodMin = [int]$Matches[2]
-  $bloodPat = [int]$Matches[3]
-  $bloodVer = "$bloodMaj.$bloodMin.$bloodPat"
-  if ($bloodMaj -eq 0 -and $bloodMin -eq 0 -and $bloodPat -lt 19) {
-    Write-Error "error: Blood $bloodVer is too old; Marrow requires Blood >= 0.0.19 (run 'blood update')."
-    exit 1
+function Ensure-UserPath([string]$Dir) {
+  $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+  $entries = if ($userPath) { @($userPath -split ";" | Where-Object { $_ }) } else { @() }
+  if (-not ($entries | Where-Object { $_.TrimEnd("\") -ieq $Dir.TrimEnd("\") })) {
+    $next = if ($userPath) { "$Dir;$userPath" } else { $Dir }
+    [Environment]::SetEnvironmentVariable("Path", $next, "User")
+    Write-Host "Added $Dir to your user PATH."
+  }
+  if (-not (($env:Path -split ";") | Where-Object { $_.TrimEnd("\") -ieq $Dir.TrimEnd("\") })) {
+    $env:Path = "$Dir;$env:Path"
   }
 }
 
-New-Item -ItemType Directory -Force $binDir, $libDir | Out-Null
-
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("marrow-install-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
-$db = Join-Path $tmp "db"
-$repo = Join-Path $tmp "marrow"
 New-Item -ItemType Directory -Force $tmp | Out-Null
 
 try {
-  Write-Host "Cloning https://github.com/MarrowMC/marrow.git..."
-  & $git.Source clone --quiet --depth 1 https://github.com/MarrowMC/marrow.git $repo
-  if ($LASTEXITCODE -ne 0) { throw "git clone failed" }
-
-  Write-Host "Building marrow CLI..."
-  Push-Location $repo
-  try {
-    & $blood.Source --no-color --db $db build cli.main --opt=2 -o $dest
-    if ($LASTEXITCODE -ne 0) { throw "blood build cli.main failed" }
-  } finally {
-    Pop-Location
-  }
-
-  Write-Host "Installing SDK and workspace store to $sdkDir..."
-  if (Test-Path $sdkDir) {
-    Remove-Item -Recurse -Force $sdkDir
-  }
-  New-Item -ItemType Directory -Force $sdkDir | Out-Null
-  foreach ($file in @("workspace.blood", "LICENSE")) {
-    $srcFile = Join-Path $repo $file
-    if (Test-Path $srcFile) {
-      Copy-Item -Force $srcFile (Join-Path $sdkDir $file)
-    }
-  }
-  foreach ($dir in @("packages", "kits", "mods", "examples", "cli", "host")) {
-    $srcDir = Join-Path $repo $dir
-    if (Test-Path $srcDir) {
-      Copy-Item -Recurse -Force $srcDir (Join-Path $sdkDir $dir)
-    }
-  }
-  Get-ChildItem -Path $sdkDir -Directory -Recurse -Filter "build" -ErrorAction SilentlyContinue |
-    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-
-  Write-Host "Running marrow sdk install into $sdkDir..."
-  & $dest sdk install --from $repo --dest $sdkDir
-  if ($LASTEXITCODE -ne 0) { throw "marrow sdk install failed" }
-
-  $dllTmp = Join-Path $tmp "marrow.dll"
-  $dllDest = Join-Path $libDir "marrow.dll"
-  $dllInstalled = $false
-  Write-Host "Building native runtime (marrow.dll)..."
-  Push-Location $repo
-  try {
-    & $blood.Source --no-color --db $db build runtime --cdylib --opt=2 -o $dllTmp
-    if ($LASTEXITCODE -eq 0 -and (Test-Path $dllTmp)) {
-      Copy-Item -Force $dllTmp $dllDest
-      $dllInstalled = $true
+  if ($Channel -ne "nightly") {
+    if ($Version) {
+      $tag = if ($Version.StartsWith("v")) { $Version } else { "v$Version" }
     } else {
-      Write-Warning "Could not build marrow.dll (check C11 toolchain). You can build it later from $sdkDir with: blood build runtime --cdylib --opt=2 -o `"$dllDest`""
+      $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repoSlug/releases/latest" -Headers @{ "User-Agent" = "marrow-installer" }
+      $tag = $rel.tag_name
+      if (-not $tag) { throw "Could not resolve latest stable release from $repoSlug." }
     }
-  } catch {
-    Write-Warning "Could not build marrow.dll: $($_.Exception.Message)"
+    $ver = $tag.TrimStart("v")
+    $baseUrl = "https://github.com/$repoSlug/releases/download/$tag"
+    $bundle = "marrow-$tag-windows-x86_64.zip"
+    $sdkArc = "marrow-sdk-$tag.zip"
+    $sums = Join-Path $tmp "SHA256SUMS"
+
+    Write-Host "Downloading Marrow $tag (windows-x86_64, channel=$Channel)..."
+    Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/SHA256SUMS" -OutFile $sums
+    try {
+      Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/$bundle" -OutFile (Join-Path $tmp $bundle)
+    } catch {
+      throw "Prebuilt $bundle is not available for $tag. To build from source instead, run with `$env:MARROW_CHANNEL='nightly'."
+    }
+    foreach ($f in @("marrow-agent-core.jar", "marrow-bridge-core.jar", $sdkArc, "release.json")) {
+      Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/$f" -OutFile (Join-Path $tmp $f)
+    }
+    foreach ($f in @($bundle, "marrow-agent-core.jar", "marrow-bridge-core.jar", $sdkArc, "release.json")) {
+      Assert-Sha256 (Join-Path $tmp $f) $sums
+    }
+
+    $rtDir = Join-Path $runtimesDir $ver
+    if (Test-Path $rtDir) { Remove-Item -Recurse -Force $rtDir }
+    New-Item -ItemType Directory -Force (Join-Path $rtDir "bin"), (Join-Path $rtDir "lib"), (Join-Path $rtDir "sdk") | Out-Null
+    Expand-Archive -Path (Join-Path $tmp $bundle) -DestinationPath $rtDir -Force
+    Expand-Archive -Path (Join-Path $tmp $sdkArc) -DestinationPath (Join-Path $rtDir "sdk") -Force
+    Copy-Item -Force (Join-Path $tmp "marrow-agent-core.jar") (Join-Path $rtDir "lib\marrow-agent-core.jar")
+    Copy-Item -Force (Join-Path $tmp "marrow-bridge-core.jar") (Join-Path $rtDir "lib\marrow-bridge-core.jar")
+    Copy-Item -Force (Join-Path $tmp "release.json") (Join-Path $rtDir "release.json")
+
+    if (-not $NoDefault) {
+      New-Item -ItemType Directory -Force $binDir, $libDir | Out-Null
+      Copy-Item -Force (Join-Path $rtDir "bin\marrow.exe") $dest
+      Copy-Item -Force (Join-Path $rtDir "lib\*") $libDir
+      if (Test-Path $sdkDir) { Remove-Item -Recurse -Force $sdkDir }
+      Copy-Item -Recurse -Force (Join-Path $rtDir "sdk") $sdkDir
+      Ensure-UserPath $binDir
+    }
+
+    $verOut = (& (Join-Path $rtDir "bin\marrow.exe") --version 2>&1).Trim()
+    Write-Host "Installed $verOut (Minecraft 26.4.1, JDK 25)"
+    Write-Host "  Runtime: $rtDir"
+    if (-not $NoDefault) { Write-Host "  Default: $dest" }
+    Write-Host "Run 'marrow doctor' to verify your environment."
+    return
+  }
+
+  # Opt-in nightly channel: build from main HEAD
+  $git = Get-Command git -ErrorAction SilentlyContinue
+  $blood = Get-Command blood -ErrorAction SilentlyContinue
+  if (-not $git -or -not $blood) { throw "Both 'git' and 'blood' (>= 0.0.19) are required for -Channel nightly." }
+  $repo = Join-Path $tmp "marrow"
+  $db = Join-Path $tmp "db"
+  $rtDir = Join-Path $runtimesDir "nightly"
+  if (Test-Path $rtDir) { Remove-Item -Recurse -Force $rtDir }
+  New-Item -ItemType Directory -Force (Join-Path $rtDir "bin"), (Join-Path $rtDir "lib"), (Join-Path $rtDir "sdk"), $binDir, $libDir | Out-Null
+
+  Write-Host "Cloning https://github.com/$repoSlug.git (nightly)..."
+  & $git.Source clone --quiet --depth 1 "https://github.com/$repoSlug.git" $repo
+  if ($LASTEXITCODE -ne 0) { throw "git clone failed" }
+  Push-Location $repo
+  try {
+    & $blood.Source --no-color --db $db build cli.main --opt=2 -o (Join-Path $rtDir "bin\marrow.exe")
+    if ($LASTEXITCODE -ne 0) { throw "blood build cli.main failed" }
+    & $blood.Source --no-color --db $db build runtime --cdylib --opt=2 -o (Join-Path $rtDir "lib\marrow.dll")
+    if ($LASTEXITCODE -ne 0) { Write-Warning "Could not build marrow.dll (check C11 toolchain)." }
   } finally {
     Pop-Location
   }
-
-  $agentInstalled = $false
-  $javacPath = $null
-  foreach ($javaRoot in @($env:MARROW_JDK25_HOME, $env:JAVA_HOME)) {
-    if ($javaRoot -and -not $javacPath) {
-      $candidate = Join-Path $javaRoot "bin\javac.exe"
-      if (Test-Path $candidate) { $javacPath = $candidate }
-    }
+  foreach ($f in @("workspace.blood", "LICENSE")) {
+    if (Test-Path (Join-Path $repo $f)) { Copy-Item -Force (Join-Path $repo $f) (Join-Path $rtDir "sdk\$f") }
   }
-  if (-not $javacPath) {
-    $javacCmd = Get-Command javac -ErrorAction SilentlyContinue
-    if ($javacCmd) { $javacPath = $javacCmd.Source }
+  foreach ($d in @("packages", "kits", "examples", "cli", "host")) {
+    if (Test-Path (Join-Path $repo $d)) { Copy-Item -Recurse -Force (Join-Path $repo $d) (Join-Path $rtDir "sdk\$d") }
   }
-
-  $javaMajor = 0
-  if ($javacPath) {
-    $prevEap = $ErrorActionPreference
-    $ErrorActionPreference = "Continue"
-    try {
-      $verLine = (& $javacPath -version 2>&1 | Out-String)
-      if ($verLine -match '(\d+)') {
-        $javaMajor = [int]$Matches[1]
-      }
-    } catch {
-      $javaMajor = 0
-    } finally {
-      $ErrorActionPreference = $prevEap
-    }
+  Get-ChildItem -Path (Join-Path $rtDir "sdk") -Directory -Recurse -Filter "build" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+  & (Join-Path $rtDir "bin\marrow.exe") sdk install --from $repo --dest (Join-Path $rtDir "sdk")
+  if (-not $NoDefault) {
+    Copy-Item -Force (Join-Path $rtDir "bin\marrow.exe") $dest
+    Copy-Item -Force (Join-Path $rtDir "lib\*") $libDir -ErrorAction SilentlyContinue
+    if (Test-Path $sdkDir) { Remove-Item -Recurse -Force $sdkDir }
+    Copy-Item -Recurse -Force (Join-Path $rtDir "sdk") $sdkDir
+    Ensure-UserPath $binDir
   }
-
-  if ($javaMajor -ge 25) {
-    Write-Host "Building unified Java host agent (marrow-agent-core.jar + marrow-bridge-core.jar)..."
-    $hostBuild = Join-Path $repo "host\src\build-core.ps1"
-    $psExe = (Get-Process -Id $PID).Path
-    try {
-      & $psExe -NoProfile -ExecutionPolicy Bypass -File $hostBuild
-      $builtAgent = Join-Path $repo "host\build\marrow-agent-core.jar"
-      $builtBridge = Join-Path $repo "host\build\marrow-bridge-core.jar"
-      if ($LASTEXITCODE -eq 0 -and (Test-Path $builtAgent) -and (Test-Path $builtBridge)) {
-        Copy-Item -Force $builtAgent (Join-Path $libDir "marrow-agent-core.jar")
-        Copy-Item -Force $builtBridge (Join-Path $libDir "marrow-bridge-core.jar")
-        $agentInstalled = $true
-      } else {
-        Write-Warning "Could not build marrow-agent-core.jar and marrow-bridge-core.jar. Build them later with: `"$sdkDir\host\src\build-core.ps1`" and copy host\build\marrow-agent-core.jar and host\build\marrow-bridge-core.jar to `"$libDir`"."
-      }
-    } catch {
-      Write-Warning "Could not build marrow-agent-core.jar and marrow-bridge-core.jar: $($_.Exception.Message)"
-    }
-  } else {
-    $foundDesc = if ($javaMajor -gt 0) { "JDK $javaMajor" } else { "none" }
-    Write-Warning "JDK 25 not found (detected: $foundDesc); skipped marrow-agent-core.jar and marrow-bridge-core.jar. Install JDK 25, run `"$sdkDir\host\src\build-core.ps1`", and copy host\build\marrow-agent-core.jar and host\build\marrow-bridge-core.jar to `"$libDir`"."
-  }
-
-  $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-  $entries = @()
-  if ($userPath) { $entries = $userPath -split ';' | Where-Object { $_ } }
-  if (-not ($entries | Where-Object { $_.TrimEnd('\') -ieq $binDir.TrimEnd('\') })) {
-    $nextPath = if ($userPath) { "$binDir;$userPath" } else { $binDir }
-    [Environment]::SetEnvironmentVariable("Path", $nextPath, "User")
-    $env:Path = "$binDir;$env:Path"
-    Write-Host "Added $binDir to your user PATH."
-  } elseif (-not (($env:Path -split ';') | Where-Object { $_.TrimEnd('\') -ieq $binDir.TrimEnd('\') })) {
-    $env:Path = "$binDir;$env:Path"
-  }
-
-  $ver = (& $dest --version 2>&1).Trim()
-  Write-Host "Installed $ver"
-  Write-Host "  CLI: $dest"
-  Write-Host "  SDK: $sdkDir"
-  Write-Host "  Lib: $libDir (marrow.dll: $(if ($dllInstalled) { 'installed' } else { 'skipped' }), marrow-agent-core.jar + marrow-bridge-core.jar: $(if ($agentInstalled) { 'installed' } else { 'skipped' }))"
-  Write-Host "Run 'marrow doctor' to verify your environment."
+  Write-Host "Installed nightly $((& (Join-Path $rtDir 'bin\marrow.exe') --version 2>&1).Trim()) -> $rtDir"
 } finally {
   Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $tmp
 }

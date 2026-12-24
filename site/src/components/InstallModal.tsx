@@ -44,7 +44,7 @@ export function InstallModal({
     ? "Your browser should ask to open Marrow. Confirm inside the launcher."
     : target.kind === "shader"
       ? "Adds to your shared Bloodstream library for every pack."
-      : "Opens the Marrow launcher. Mods already on your PC are skipped.";
+      : "Run the CLI command below to install for Minecraft 26.4.1 (PrismLauncher). Standalone launcher coming soon.";
 
   return (
     <div
@@ -94,7 +94,7 @@ export function InstallModal({
           className="mc-btn mc-btn-primary"
           onClick={() => setLaunched(true)}
         >
-          {launched ? "Open Marrow again" : "Open in Marrow"}
+          {launched ? "Open Marrow again" : "Open in Marrow (launcher preview)"}
         </a>
 
         <div className="mc-cmd-slot">
