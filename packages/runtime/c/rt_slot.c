@@ -100,7 +100,7 @@ static void mrt_store_u32_rel(mrt_atomic_u32 *p, uint32_t v) {
 #endif
 
 static mrt_atomic_u64 g_mrt_slots[MRT_SLOT_COUNT];
-static uint8_t g_mrt_scratch[MRT_SCRATCH_CAP];
+static _Thread_local uint64_t g_mrt_scratch[MRT_SCRATCH_CAP / 8u];
 static uint64_t g_mrt_vtables[MRT_MOD_SLOTS][MRT_VTABLE_WORDS];
 static mrt_atomic_u64 g_mrt_slot_caps[MRT_MOD_SLOTS];
 static mrt_atomic_u32 g_mrt_slot_flags[MRT_MOD_SLOTS];
@@ -145,6 +145,51 @@ void mrt_leave(void) {
 /* Returns 1 when the current thread currently holds the runtime entry guard. */
 int32_t mrt_is_entered(void) {
     return g_mrt_entered;
+}
+
+/* Independent per-side runtime domain locks (0 = client, 1 = server) so client
+ * rendering and integrated-server ticks can execute without sharing g_mrt_lock. */
+#define MRT_DOMAIN_COUNT 2u
+#ifdef _WIN32
+static SRWLOCK g_mrt_domain_locks[MRT_DOMAIN_COUNT] = { SRWLOCK_INIT, SRWLOCK_INIT };
+#else
+static pthread_mutex_t g_mrt_domain_locks[MRT_DOMAIN_COUNT] = {
+    PTHREAD_MUTEX_INITIALIZER,
+    PTHREAD_MUTEX_INITIALIZER
+};
+#endif
+static _Thread_local int32_t g_mrt_domain_entered[MRT_DOMAIN_COUNT] = { 0, 0 };
+
+int32_t mrt_domain_try_enter(uint32_t domain) {
+    if (domain >= MRT_DOMAIN_COUNT || g_mrt_domain_entered[domain] != 0) {
+        return 0;
+    }
+#ifdef _WIN32
+    AcquireSRWLockExclusive(&g_mrt_domain_locks[domain]);
+#else
+    pthread_mutex_lock(&g_mrt_domain_locks[domain]);
+#endif
+    g_mrt_domain_entered[domain] = 1;
+    return 1;
+}
+
+void mrt_domain_leave(uint32_t domain) {
+    if (domain >= MRT_DOMAIN_COUNT || g_mrt_domain_entered[domain] == 0) {
+        return;
+    }
+    g_mrt_domain_entered[domain] = 0;
+#ifdef _WIN32
+    ReleaseSRWLockExclusive(&g_mrt_domain_locks[domain]);
+#else
+    pthread_mutex_unlock(&g_mrt_domain_locks[domain]);
+#endif
+}
+
+int32_t mrt_domain_is_entered(uint32_t domain) {
+    if (domain >= MRT_DOMAIN_COUNT) {
+        return 0;
+    }
+    return g_mrt_domain_entered[domain];
 }
 
 uint64_t mrt_slot_get(uint32_t idx) {

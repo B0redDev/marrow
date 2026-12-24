@@ -165,6 +165,12 @@ pub shareable extern service RtC {
     fn mrt_leave() = "mrt_leave"
     /// Returns `1` when the calling thread currently holds the runtime entry guard, else `0`.
     fn mrt_is_entered() -> i32 = "mrt_is_entered"
+    /// Acquires the per-side domain lock (`0` client, `1` server); returns `0` on same-thread re-entry or invalid domain.
+    fn mrt_domain_try_enter(domain: u32) -> i32 = "mrt_domain_try_enter"
+    /// Releases the per-side domain lock (`0` client, `1` server) when held by the calling thread.
+    fn mrt_domain_leave(domain: u32) = "mrt_domain_leave"
+    /// Returns `1` when the calling thread currently holds the per-side domain lock, else `0`.
+    fn mrt_domain_is_entered(domain: u32) -> i32 = "mrt_domain_is_entered"
     /// Reads the opaque `std.hot` handle stored in slot `idx` (`0..7`).
     fn mrt_slot_get(idx: u32) -> u64 = "mrt_slot_get"
     /// Writes an opaque `std.hot` handle into slot `idx` (`0..7`).
