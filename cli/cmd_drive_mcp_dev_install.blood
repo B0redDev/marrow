@@ -1548,11 +1548,16 @@ priv fn prism_copy_file_if_diff(
     .Ok(true)
 }
 
+/// The installers copy the default runtime to `$MARROW_HOME/lib`.
 priv fn prism_push_user_artifact_cands(mut cands: Vec<str>, filename: str) needs { std.sys.Env } {
+    let marrow_home: str = std.sys.Env.var("MARROW_HOME") ?? ""
+    if marrow_home.len() > 0u64 {
+        cands.push(pjoin_os(pjoin_os(marrow_home, "lib"), filename))
+    }
     match std.sys.home_dir() {
         .Some(home) => {
             if home.len() > 0u64 {
-                cands.push(pjoin(pjoin(home, ".local/share/marrow"), filename))
+                cands.push(pjoin(pjoin(home, ".local/share/marrow/lib"), filename))
             }
         },
         .None => (),
@@ -1560,7 +1565,7 @@ priv fn prism_push_user_artifact_cands(mut cands: Vec<str>, filename: str) needs
     match std.sys.Env.var("LOCALAPPDATA") {
         .Some(la) => {
             if la.len() > 0u64 {
-                cands.push(pjoin_os(pjoin_os(la, "marrow"), filename))
+                cands.push(pjoin_os(pjoin_os(pjoin_os(la, "marrow"), "lib"), filename))
             }
         },
         .None => (),
@@ -4263,6 +4268,30 @@ test "cli_drive_arg_parsing_and_http_utf8_framing" {
             }
         },
         .Err { .. } => assert false,
+    }
+}
+
+test "cli_user_artifact_cands_match_installer_lib_dir" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.Clock.Live } {
+        let base: str = temp_stage_dir("inst-user-lib", std.sys.Clock.now())
+        let cleanup: str = base.clone()
+        defer fs_remove_tree_quiet(cleanup)
+
+        let la: str = pjoin_os(base, "la")
+        let home: str = pjoin_os(base, "home")
+        let la_jar: str = pjoin_os(pjoin_os(pjoin_os(la, "marrow"), "lib"), PRISM_AGENT_CORE_JAR)
+        let home_jar: str = pjoin(pjoin(home, ".local/share/marrow/lib"), PRISM_AGENT_CORE_JAR)
+        provide { ParityTestEnv(la.clone(), home.clone(), "") } {
+            let cands: Vec<str> = Vec.new<str>()
+            prism_push_user_artifact_cands(mut cands, PRISM_AGENT_CORE_JAR)
+            assert find_first_existing(cands).is_none()
+
+            assert fs_write_text(la_jar, "PK-la")
+            assert (find_first_existing(cands) ?? "") == la_jar
+
+            assert fs_write_text(home_jar, "PK-home")
+            assert (find_first_existing(cands) ?? "") == home_jar
+        }
     }
 }
 
