@@ -1548,8 +1548,12 @@ priv fn prism_copy_file_if_diff(
     .Ok(true)
 }
 
-/// The installers copy the default runtime to `$MARROW_HOME/lib`.
+/// The installers copy the default runtime to `$MARROW_LIB_DIR`, or `$MARROW_HOME/lib` when unset.
 priv fn prism_push_user_artifact_cands(mut cands: Vec<str>, filename: str) needs { std.sys.Env } {
+    let lib_dir: str = std.sys.Env.var("MARROW_LIB_DIR") ?? ""
+    if lib_dir.len() > 0u64 {
+        cands.push(pjoin_os(lib_dir, filename))
+    }
     let marrow_home: str = std.sys.Env.var("MARROW_HOME") ?? ""
     if marrow_home.len() > 0u64 {
         cands.push(pjoin_os(pjoin_os(marrow_home, "lib"), filename))
@@ -4268,6 +4272,48 @@ test "cli_drive_arg_parsing_and_http_utf8_framing" {
             }
         },
         .Err { .. } => assert false,
+    }
+}
+
+priv layer MarrowDirsTestEnv(marrow_home: str, lib_dir: str): std.sys.Env {
+    fn var(name: str) -> std.Option<str> {
+        if name == "MARROW_HOME" {
+            .Some(marrow_home.clone())
+        } else if name == "MARROW_LIB_DIR" {
+            .Some(lib_dir.clone())
+        } else {
+            .None
+        }
+    }
+    fn var_bytes(_name: str) -> std.Option<std.bytes.Bytes> { .None }
+    fn vars_bytes() -> Vec<std.sys.EnvEntryBytes> { Vec.new<std.sys.EnvEntryBytes>() }
+    fn arg(_i: u64) -> std.Option<str> { .None }
+    fn arg0_bytes() -> std.Option<std.bytes.Bytes> { .None }
+    fn arg_bytes(_i: u64) -> std.Option<std.bytes.Bytes> { .None }
+    fn hostname() -> str fails { std.sys.IoError } { "marrow-test" }
+}
+
+test "cli_user_artifact_cands_honour_marrow_lib_dir_and_home" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.Clock.Live } {
+        let base: str = temp_stage_dir("inst-marrow-dirs", std.sys.Clock.now())
+        let cleanup: str = base.clone()
+        defer fs_remove_tree_quiet(cleanup)
+
+        let marrow_home: str = pjoin_os(base, "home")
+        let lib_dir: str = pjoin_os(base, "custom-lib")
+        let home_jar: str = pjoin_os(pjoin_os(marrow_home, "lib"), PRISM_AGENT_CORE_JAR)
+        let lib_jar: str = pjoin_os(lib_dir, PRISM_AGENT_CORE_JAR)
+        provide { MarrowDirsTestEnv(marrow_home.clone(), lib_dir.clone()) } {
+            let cands: Vec<str> = Vec.new<str>()
+            prism_push_user_artifact_cands(mut cands, PRISM_AGENT_CORE_JAR)
+            assert find_first_existing(cands).is_none()
+
+            assert fs_write_text(home_jar, "PK-home")
+            assert (find_first_existing(cands) ?? "") == home_jar
+
+            assert fs_write_text(lib_jar, "PK-lib")
+            assert (find_first_existing(cands) ?? "") == lib_jar
+        }
     }
 }
 
