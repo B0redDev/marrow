@@ -1,0 +1,194 @@
+package com.marrow.hostcore;
+
+import com.marrow.hostcore.ClassFileHooker.Arg;
+import com.marrow.hostcore.ClassFileHooker.Hook;
+import com.marrow.hostcore.ClassFileHooker.InvokeMatch;
+import java.lang.classfile.ClassHierarchyResolver;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Declarative JDK 25 {@link ClassFileHooker} hook table for unobfuscated Minecraft {@code 26.4.1}.
+ *
+ * <p>Every hook targets a verified {@code 26.4.1} signature directly with zero {@code MVMAP},
+ * zero reflection, and zero manual {@code StackMapTable} rewriting. All hooks forward into the
+ * typed static entrypoints on {@code com.marrow.mc264.Mc264Adapter}.
+ */
+public final class Mc264Hooks {
+
+    public static final String ADAPTER = "com/marrow/mc264/Mc264Adapter";
+
+    public static final String CLS_REGISTRY_BUILDER = "net/minecraft/core/registries/BuiltinRegistryBuilder";
+    public static final String CLS_PACK_REPOSITORY = "net/minecraft/server/packs/repository/PackRepository";
+    public static final String CLS_MINECRAFT = "net/minecraft/client/Minecraft";
+    public static final String CLS_GAME_RENDERER = "net/minecraft/client/renderer/GameRenderer";
+    public static final String CLS_GUI = "net/minecraft/client/gui/Gui";
+    public static final String CLS_KEYBOARD = "net/minecraft/client/KeyboardHandler";
+    public static final String CLS_MOUSE = "net/minecraft/client/MouseHandler";
+    public static final String CLS_SERVER = "net/minecraft/server/MinecraftServer";
+    public static final String CLS_COMMANDS = "net/minecraft/commands/Commands";
+    public static final String CLS_LIVING_ENTITY = "net/minecraft/world/entity/LivingEntity";
+    public static final String CLS_SERVER_COMMON_NET = "net/minecraft/server/network/ServerCommonPacketListenerImpl";
+    public static final String CLS_CLIENT_COMMON_NET = "net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl";
+
+    public static final String DESC_PACK_REPO_INIT =
+        "([Lnet/minecraft/server/packs/repository/RepositorySource;)V";
+
+    private static final Map<String, List<Hook>> COMMON_HOOKS = Map.of(
+        CLS_REGISTRY_BUILDER, List.of(
+            Hook.beforeInvoke(
+                "bootStrap", "()V",
+                InvokeMatch.first(CLS_REGISTRY_BUILDER, "freeze", "()V"),
+                ADAPTER, "onBeforeRegistryFreeze", "()V")
+        ),
+        CLS_SERVER, List.of(
+            Hook.tail("loadLevel", "()V",
+                ADAPTER, "onServerLoadLevel", "(Lnet/minecraft/server/MinecraftServer;)V", Arg.THIS),
+            Hook.tail("tickServer", "(Ljava/util/function/BooleanSupplier;)V",
+                ADAPTER, "onServerTick", "(Lnet/minecraft/server/MinecraftServer;)V", Arg.THIS),
+            Hook.tail("saveAllChunks", "(ZZZ)Z",
+                ADAPTER, "onServerSave", "(Lnet/minecraft/server/MinecraftServer;)V", Arg.THIS),
+            Hook.head("stopServer", "()V",
+                ADAPTER, "onServerStop", "(Lnet/minecraft/server/MinecraftServer;)V", Arg.THIS)
+        ),
+        CLS_COMMANDS, List.of(
+            Hook.headVeto(
+                "performPrefixedCommand", "(Lnet/minecraft/commands/CommandSourceStack;Ljava/lang/String;)V",
+                ADAPTER, "onCommand",
+                "(Lnet/minecraft/commands/CommandSourceStack;Ljava/lang/String;)Z",
+                Arg.aload(1), Arg.aload(2))
+        ),
+        CLS_LIVING_ENTITY, List.of(
+            Hook.headVeto(
+                "hurtServer",
+                "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+                ADAPTER, "onLivingHurt",
+                "(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+                Arg.THIS, Arg.aload(1), Arg.aload(2), Arg.fload(3))
+        ),
+        CLS_SERVER_COMMON_NET, List.of(
+            Hook.headVeto(
+                "handleCustomPayload",
+                "(Lnet/minecraft/network/protocol/common/ServerboundCustomPayloadPacket;)V",
+                ADAPTER, "onServerCustomPayload",
+                "(Lnet/minecraft/server/network/ServerCommonPacketListenerImpl;Lnet/minecraft/network/protocol/common/ServerboundCustomPayloadPacket;)Z",
+                Arg.THIS, Arg.aload(1))
+        )
+    );
+
+    private static final Map<String, List<Hook>> CLIENT_HOOKS = Map.of(
+        CLS_MINECRAFT, List.of(
+            Hook.tail("<init>", "(Lnet/minecraft/client/main/GameConfig;)V",
+                ADAPTER, "onClientInit", "(Lnet/minecraft/client/Minecraft;)V", Arg.THIS),
+            Hook.tail("tick", "()V",
+                ADAPTER, "onClientTick", "(Lnet/minecraft/client/Minecraft;)V", Arg.THIS),
+            Hook.head("close", "()V",
+                ADAPTER, "onClientClose", "(Lnet/minecraft/client/Minecraft;)V", Arg.THIS)
+        ),
+        CLS_GAME_RENDERER, List.of(
+            Hook.head("render", "()V", ADAPTER, "onFrameBegin", "()V"),
+            Hook.tail("renderLevel", "()V", ADAPTER, "onWorldPost", "()V"),
+            Hook.tail("render", "()V", ADAPTER, "onFrameEnd", "()V")
+        ),
+        CLS_GUI, List.of(
+            Hook.tail("extractRenderState", "(Lnet/minecraft/client/DeltaTracker;ZZ)V",
+                ADAPTER, "onGuiExtract", "(Lnet/minecraft/client/gui/Gui;ZZ)V",
+                Arg.THIS, Arg.iload(2), Arg.iload(3))
+        ),
+        CLS_KEYBOARD, List.of(
+            Hook.headVeto("keyPress", "(JILnet/minecraft/client/input/KeyEvent;)V",
+                ADAPTER, "onKeyPress", "(JILnet/minecraft/client/input/KeyEvent;)Z",
+                Arg.lload(1), Arg.iload(3), Arg.aload(4)),
+            Hook.headVeto("charTyped", "(JLnet/minecraft/client/input/CharacterEvent;)V",
+                ADAPTER, "onCharTyped", "(JLnet/minecraft/client/input/CharacterEvent;)Z",
+                Arg.lload(1), Arg.aload(3))
+        ),
+        CLS_MOUSE, List.of(
+            Hook.headVeto("onButton", "(JLnet/minecraft/client/input/MouseButtonInfo;I)V",
+                ADAPTER, "onMouseButton", "(JLnet/minecraft/client/input/MouseButtonInfo;I)Z",
+                Arg.lload(1), Arg.aload(3), Arg.iload(4)),
+            Hook.headVeto("onScroll", "(JDD)V",
+                ADAPTER, "onMouseScroll", "(JDD)Z",
+                Arg.lload(1), Arg.dload(3), Arg.dload(5)),
+            Hook.head("onMove", "(JDDDD)V",
+                ADAPTER, "onMouseMove", "(JDDDD)V",
+                Arg.lload(1), Arg.dload(3), Arg.dload(5), Arg.dload(7), Arg.dload(9))
+        ),
+        CLS_CLIENT_COMMON_NET, List.of(
+            Hook.headVeto(
+                "handleCustomPayload",
+                "(Lnet/minecraft/network/protocol/common/ClientboundCustomPayloadPacket;)V",
+                ADAPTER, "onClientCustomPayload",
+                "(Lnet/minecraft/client/multiplayer/ClientCommonPacketListenerImpl;Lnet/minecraft/network/protocol/common/ClientboundCustomPayloadPacket;)Z",
+                Arg.THIS, Arg.aload(1))
+        )
+    );
+
+    private static final Set<String> SERVER_TARGETS;
+    private static final Set<String> CLIENT_TARGETS;
+
+    static {
+        java.util.Set<String> srv = new java.util.LinkedHashSet<>(COMMON_HOOKS.keySet());
+        srv.add(CLS_PACK_REPOSITORY);
+        SERVER_TARGETS = Set.copyOf(srv);
+
+        java.util.Set<String> cli = new java.util.LinkedHashSet<>(srv);
+        cli.addAll(CLIENT_HOOKS.keySet());
+        CLIENT_TARGETS = Set.copyOf(cli);
+    }
+
+    private Mc264Hooks() {}
+
+    /** Returns the immutable set of internal class names targeted for the given side. */
+    public static Set<String> targetClasses(boolean dedicatedServer) {
+        return dedicatedServer ? SERVER_TARGETS : CLIENT_TARGETS;
+    }
+
+    /** Returns {@code true} when {@code internalName} is patched on the given side. */
+    public static boolean isTargetClass(String internalName, boolean dedicatedServer) {
+        return internalName != null && targetClasses(dedicatedServer).contains(internalName);
+    }
+
+    /** Returns the declarative hooks for {@code internalName}, or an empty list. */
+    public static List<Hook> hooksFor(String internalName, boolean dedicatedServer) {
+        if (internalName == null) {
+            return List.of();
+        }
+        List<Hook> common = COMMON_HOOKS.get(internalName);
+        if (common != null) {
+            return common;
+        }
+        if (!dedicatedServer) {
+            List<Hook> client = CLIENT_HOOKS.get(internalName);
+            if (client != null) {
+                return client;
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * Patches a single Minecraft {@code 26.4.1} classfile using {@link ClassFileHooker}.
+     *
+     * @return patched bytes, or {@code null} if {@code internalName} is not targeted or unchanged.
+     */
+    public static byte[] patchClass(
+        String internalName,
+        byte[] classBytes,
+        boolean dedicatedServer,
+        ClassHierarchyResolver resolver
+    ) {
+        if (internalName == null || classBytes == null) {
+            return null;
+        }
+        if (CLS_PACK_REPOSITORY.equals(internalName)) {
+            return Mc26PatchPlan.patchPackRepositoryInit(classBytes, DESC_PACK_REPO_INIT, HostAbi.MC_26_4_1);
+        }
+        List<Hook> hooks = hooksFor(internalName, dedicatedServer);
+        if (hooks.isEmpty()) {
+            return null;
+        }
+        return ClassFileHooker.apply(classBytes, hooks, List.of(), resolver);
+    }
+}

@@ -8930,6 +8930,22 @@ public final class HostCoreRuntime {
         return pushPacketArenaGuarded(HostAbi.PACKET_C2S_OFF, chanHash, (int) senderPlayerId, payload, off, len);
     }
 
+    /** Enqueues an incoming server-to-client custom payload into the shared S2C packet ring. */
+    public boolean pushNetS2c(String channel, byte[] payload, int off, int len) {
+        if (shutdownDone || channel == null || channel.isEmpty() || payload == null) {
+            return false;
+        }
+        if (off < 0 || len < 0 || off > payload.length - len || (long) len > HostAbi.PACKET_MAX_PAYLOAD_BYTES) {
+            return false;
+        }
+        long chanHash = Xxh64.hash(channel);
+        if (pushPacketArenaGuarded(HostAbi.PACKET_S2C_OFF, chanHash, 0, payload, off, len)) {
+            this.pendingS2cNotify = true;
+            return true;
+        }
+        return false;
+    }
+
     /** Pops the head local or S2C {@code PacketArena} record when its channel matches {@code channel}, or returns {@code null}. */
     public byte[] popNetS2c(String channel) {
         if (channel == null || channel.isEmpty()) {

@@ -197,6 +197,15 @@ find "$SRC_DIR/main/java" -name '*.java' | sort > "$SRC_LIST_TMP"
 while IFS= read -r f; do MAIN_SRC+=("$f"); done < "$SRC_LIST_TMP"
 "$JAVAC" "${JAVAC_FLAGS[@]}" -cp "$BRIDGE_JAR" -d "$AGENT_CLASSES" "${MAIN_SRC[@]}"
 
+# 2b. Optionally compile direct-typed Minecraft 26.4.1 adapter when MARROW_MC264_CP is set.
+if [ -n "${MARROW_MC264_CP:-}" ]; then
+    MC264_SRC=()
+    find "$SRC_DIR/mc264/java" -name '*.java' | sort > "$SRC_LIST_TMP"
+    while IFS= read -r f; do MC264_SRC+=("$f"); done < "$SRC_LIST_TMP"
+    "$JAVAC" --release 25 -Xlint:all,-classfile -Werror -cp "$BRIDGE_JAR:$AGENT_CLASSES:$MARROW_MC264_CP" -d "$AGENT_CLASSES" "${MC264_SRC[@]}"
+    echo "[build-core] compiled com.marrow.mc264 (${#MC264_SRC[@]} files)"
+fi
+
 # 3. Package marrow-agent-core.jar and validate it.
 cp "$BRIDGE_JAR" "$AGENT_CLASSES/META-INF/marrow-bridge-core.jar"
 printf 'Manifest-Version: 1.0\nPremain-Class: com.marrow.hostcore.HostCoreAgent\nAgent-Class: com.marrow.hostcore.HostCoreAgent\nMain-Class: com.marrow.hostcore.HostCoreAgent\nBoot-Class-Path: marrow-bridge-core.jar\nClass-Path: marrow-bridge-core.jar\nEnable-Native-Access: ALL-UNNAMED\n\n' > "$MANIFEST"

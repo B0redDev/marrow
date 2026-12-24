@@ -158,6 +158,14 @@ try {
     & $Javac @JavacFlags -cp $BridgeJar -d $AgentClasses @MainSrc
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+    # 2b. Optionally compile direct-typed Minecraft 26.4.1 adapter when MARROW_MC264_CP is set.
+    if ($env:MARROW_MC264_CP) {
+        $Mc264Src = @(Get-ChildItem -Path (Join-Path $SrcDir "mc264\java") -Recurse -Filter "*.java" | Sort-Object FullName | Select-Object -ExpandProperty FullName)
+        & $Javac --release 25 -Xlint:all,-classfile -Werror -cp "$BridgeJar;$AgentClasses;$($env:MARROW_MC264_CP)" -d $AgentClasses @Mc264Src
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Write-Output "[build-core] compiled com.marrow.mc264 ($($Mc264Src.Count) files)"
+    }
+
     # 3. Package marrow-agent-core.jar and validate it.
     Copy-Item $BridgeJar (Join-Path $AgentClasses "META-INF\marrow-bridge-core.jar")
     $ManifestLines = @(
