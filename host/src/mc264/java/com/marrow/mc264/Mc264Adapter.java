@@ -214,6 +214,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
     private static final int MEM1_FLAG_HAS_PLAYER_VITALS = 1 << 6;
     private static final int MEM1_FLAG_HAS_PLAYER_EFFECTS = 1 << 7;
     private static final int MEM1_FLAG_HAS_PLAYER_MINING = 1 << 8;
+    private static final int MEM1_FLAG_OWN_PLAYER = 1 << 9;
     private static final int MEM1_PLAYER_VITALS_HEADER_BYTES = 4;
     private static final int MEM1_PLAYER_EFFECTS_HEADER_BYTES = 4;
     private static final int MEM1_PLAYER_MINING_HEADER_BYTES = 4;
@@ -1397,8 +1398,8 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         int tick = ++mirrorTick;
         CrosshairSnapshot crosshair = runtime.isDedicatedServer() ? CrosshairSnapshot.NONE : this.localCrosshair;
         try {
-            publishEntityMirror(players, mirrorEntities, mirrorBatchBuf, tick, null, null);
-            publishPlayerVitals(players, mirrorBatchBuf, tick, null, null, false, crosshair);
+            publishEntityMirror(players, mirrorEntities, mirrorBatchBuf, tick, null, null, 0);
+            publishPlayerVitals(players, mirrorBatchBuf, tick, null, null, false, crosshair, 0);
             publishPlayerEffects(players, mirrorBatchBuf, tick);
             if (serverMiningScratch == null) {
                 serverMiningScratch = new Mc264BlockFacts.MiningScratch();
@@ -1437,14 +1438,12 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
             }
         }
         GameType fallbackMode = mc.gameMode != null ? mc.gameMode.getPlayerMode() : null;
-        boolean localJump = mc.player.input != null
-            && mc.player.input.keyPresses != null
-            && mc.player.input.keyPresses.jump();
+        boolean localJump = jumpHeld(mc);
         CrosshairSnapshot crosshair = this.localCrosshair;
         int tick = ++clientMirrorTick;
         try {
-            publishEntityMirror(clientMirrorPlayers, clientMirrorEntities, clientMirrorBatchBuf, tick, local, fallbackMode);
-            publishPlayerVitals(clientMirrorPlayers, clientMirrorBatchBuf, tick, local, fallbackMode, localJump, crosshair);
+            publishEntityMirror(clientMirrorPlayers, clientMirrorEntities, clientMirrorBatchBuf, tick, local, fallbackMode, 0);
+            publishPlayerVitals(clientMirrorPlayers, clientMirrorBatchBuf, tick, local, fallbackMode, localJump, crosshair, 0);
             publishPlayerEffects(clientMirrorPlayers, clientMirrorBatchBuf, tick);
             if (clientMiningScratch == null) {
                 clientMiningScratch = new Mc264BlockFacts.MiningScratch();
@@ -1461,13 +1460,41 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         }
     }
 
+    private static boolean jumpHeld(Minecraft mc) {
+        return mc.player.input != null
+            && mc.player.input.keyPresses != null
+            && mc.player.input.keyPresses.jump();
+    }
+
+    /**
+     * Client hooks have to see the client's own player: the integrated server's copy lags behind and moves
+     * in jumps. Sent on a remote server too, after its snapshot, so that nothing of an earlier world stays.
+     */
+    private void streamOwnPlayer(Minecraft mc) {
+        clientMirrorPlayers.clear();
+        clientMirrorEntities.clear();
+        Player local = asPlayer(mc.player);
+        clientMirrorPlayers.add(local);
+        GameType fallbackMode = mc.gameMode != null ? mc.gameMode.getPlayerMode() : null;
+        int tick = ++clientMirrorTick;
+        try {
+            publishEntityMirror(clientMirrorPlayers, clientMirrorEntities, clientMirrorBatchBuf, tick, local,
+                fallbackMode, MEM1_FLAG_OWN_PLAYER);
+            publishPlayerVitals(clientMirrorPlayers, clientMirrorBatchBuf, tick, local, fallbackMode,
+                jumpHeld(mc), this.localCrosshair, MEM1_FLAG_OWN_PLAYER);
+        } finally {
+            clientMirrorPlayers.clear();
+        }
+    }
+
     private void publishEntityMirror(
         List<? extends Player> players,
         ArrayList<Entity> entities,
         byte[] buf,
         int tick,
         Player localPlayer,
-        GameType localFallbackMode
+        GameType localFallbackMode,
+        int sourceFlags
     ) {
         int pCount = Math.min(players.size(), MEM1_MAX_PLAYERS);
         int totalEntities = entities.size();
@@ -1481,7 +1508,9 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
                 Math.max(0, (MEM1_TARGET_BATCH_BYTES - MEM1_HEADER_BYTES - playerBytes) / MEM1_ENTITY_BYTES)
             );
             int ec = Math.min(maxE, totalEntities - cursor);
-            int batchFlags = first ? (MEM1_FLAG_BEGIN_TICK_CLEAR | MEM1_FLAG_COMMIT_PLAYERS) : 0;
+            // A batch of the own player replaces no snapshot.
+            int batchFlags = sourceFlags != 0 ? sourceFlags
+                : first ? (MEM1_FLAG_BEGIN_TICK_CLEAR | MEM1_FLAG_COMMIT_PLAYERS) : 0;
             if (pc > 0) {
                 batchFlags |= MEM1_FLAG_HAS_PLAYER_XP | MEM1_FLAG_HAS_PLAYER_NAMES;
             }
@@ -1657,7 +1686,8 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         Player localPlayer,
         GameType localFallbackMode,
         boolean localJumpInput,
-        CrosshairSnapshot crosshair
+        CrosshairSnapshot crosshair,
+        int sourceFlags
     ) {
         int pCount = Math.min(players.size(), MEM1_MAX_PLAYERS);
         if (pCount <= 0) {
@@ -1750,7 +1780,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
             }
             if (writtenCount > 0) {
                 putLe32(buf, 0, MEM1_MAGIC);
-                putLe16(buf, 4, MEM1_FLAG_HAS_PLAYER_VITALS);
+                putLe16(buf, 4, MEM1_FLAG_HAS_PLAYER_VITALS | sourceFlags);
                 putLe16(buf, 6, 0);
                 putLe32(buf, 8, 0);
                 putLe32(buf, 12, tick);
@@ -4413,6 +4443,10 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
             } else {
                 ad.clientSenses.clear();
             }
+        }
+        if (ad.runtime.isInitialized() && mc.level != null && mc.player != null
+            && ad.runtime.isEntityMirrorActive()) {
+            ad.streamOwnPlayer(mc);
         }
         ad.syncLogicalInput(mc);
         if (ad.isClientChunkOwner()) {
