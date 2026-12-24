@@ -540,6 +540,11 @@ pub struct HostBridge {
     pub cached_clot_lens: [u64; 256]
     /// Mounted `.clot` `msys_mmap_gen` generations across slots `0..255` matching the cached content packs.
     pub cached_clot_gens: [u64; 256]
+    /// Lengths of compiled sections `10..=13` last returned to a sizing probe (`0` when unknown),
+    /// valid while `clot_gens` equals `section_len_gens`.
+    pub section_lens: [i64; 4]
+    /// `clot_gens` snapshot that `section_lens` was computed from.
+    pub section_len_gens: [u64; 256]
     /// Additional cached `SECT_CONTENT_DEFS` payloads from later mounted slots in slot order.
     pub extra_content_packs: Vec<Vec<u8>>
     /// Cached canonical block `id_hash` values indexed by merged `def_id`, matching
@@ -1116,6 +1121,8 @@ pub fn HostBridge.new() -> HostBridge {
         cached_clot_addrs: [0u64; 256],
         cached_clot_lens: [0u64; 256],
         cached_clot_gens: [0u64; 256],
+        section_lens: [0i64; 4],
+        section_len_gens: [0u64; 256],
         extra_content_packs: Vec.new<Vec<u8>>(),
         block_hash_by_def_id: Vec.new<u64>(),
         frame_addr: 0u64,

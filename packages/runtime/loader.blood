@@ -6978,7 +6978,7 @@ priv fn svc_dispatch_data(
             let stack_buf: [u8; 268] = [0u8; 268]
             let b_bx77: std.Box<HostBridge> = rt_box_take<HostBridge>(bh)
             let b_sl77: [HostBridge] = std.Box.view_of_mut<HostBridge>(mut b_bx77)
-            let total: i64 = rtw_read_clot_section(b_sl77[0u64], section_id, mut stack_buf[12u64..(12u64 + cap)])
+            let total: i64 = rtw_read_clot_section(mut b_sl77[0u64], section_id, mut stack_buf[12u64..(12u64 + cap)])
             rt_box_put<HostBridge>(bh, move b_bx77)
             let oversized: bool = total > 0i64 && total.to_u64() > hard_payload
             let want: u64 = if total <= 0i64 || oversized {
@@ -6998,7 +6998,7 @@ priv fn svc_dispatch_data(
         let tmp: Vec<u8> = Vec.filled<u8>(cap, 0u8)
         let b_bx78: std.Box<HostBridge> = rt_box_take<HostBridge>(bh)
         let b_sl78: [HostBridge] = std.Box.view_of_mut<HostBridge>(mut b_bx78)
-        let total: i64 = rtw_read_clot_section(b_sl78[0u64], section_id, mut tmp.view_of_mut())
+        let total: i64 = rtw_read_clot_section(mut b_sl78[0u64], section_id, mut tmp.view_of_mut())
         rt_box_put<HostBridge>(bh, move b_bx78)
         let oversized: bool = total > 0i64 && total.to_u64() > hard_payload
         let want: u64 = if total <= 0i64 || oversized {

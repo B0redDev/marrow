@@ -3928,9 +3928,9 @@ test "read_clot_section_over_32mib_returns_copy_zero_without_truncating" {
         let nb: HostBridge = HostBridge.new()
         nb.sim.clot_sections.insert(11u8, move over_sec)
         let probe: [u8; 0] = []
-        assert rtw_read_clot_section(nb, 11u8, mut probe) == over_len.to_i64()
+        assert rtw_read_clot_section(mut nb, 11u8, mut probe) == over_len.to_i64()
         let direct_small: [u8; 32] = [0x55u8; 32]
-        assert rtw_read_clot_section(nb, 11u8, mut direct_small) == over_len.to_i64()
+        assert rtw_read_clot_section(mut nb, 11u8, mut direct_small) == over_len.to_i64()
         assert direct_small[0u64] == 0x55u8 && direct_small[31u64] == 0x55u8
         rt_slot_put<HostBridge>(bh, move nb)
 
@@ -8469,6 +8469,69 @@ test "f1_clot_slots_merge_mloc2_mlc2_dp_and_mloc1" {
         assert clot_slots_copy_section(s_addrs, s_lens, s_gens, pack.SECT_LOCALIZATION, mut probe) == m1.len().to_i64()
         x_gens[2u64] = 888_888u64
         assert clot_slots_copy_section(x_addrs, x_lens, x_gens, pack.SECT_LOCALIZATION, mut probe) == CLOT_COPY_STALE
+    }
+}
+
+test "clot_section_length_probe_is_cached_until_a_slot_changes" {
+    provide { sys.SysC, std.sys.SystemFs, std.sys.SystemEnv, std.sys.Clock.Live } {
+        let dir: str = test_temp_subdir("lt-section-len")
+        lt_rm_tree_quiet(dir)
+        defer lt_rm_tree_quiet(dir)
+        std.sys.Fs.make_dir_all(dir)?
+        let sect: u8 = pack.SECT_LOCALIZATION.to_u8()
+        let probe: [u8; 0] = []
+        let sa: u32 = 12u32
+        let sb: u32 = 13u32
+        let ca: Vec<u8> = lt_make_single_section_clot(
+            pack.SECT_LOCALIZATION, 1u32, lt_f1_build_mlc2_single("en_us", "item.demo.a", "A").view_of(),
+        )
+        let cb: Vec<u8> = lt_make_single_section_clot(
+            pack.SECT_LOCALIZATION, 1u32, lt_f1_build_mlc2_single("en_us", "item.demo.b", "B").view_of(),
+        )
+        let cb2: Vec<u8> = lt_make_single_section_clot(
+            pack.SECT_LOCALIZATION, 1u32, lt_f1_build_mlc2_single("en_us", "item.demo.b", "A longer name").view_of(),
+        )
+        let pa: str = path_join(dir, "a.clot")
+        let pb: str = path_join(dir, "b.clot")
+        let pb2: str = path_join(dir, "b2.clot")
+        std.sys.Fs.write_atomic(pa, ca.view_of())?
+        std.sys.Fs.write_atomic(pb, cb.view_of())?
+        std.sys.Fs.write_atomic(pb2, cb2.view_of())?
+
+        let b: HostBridge = HostBridge.new()
+        assert sys.SysC.msys_mmap_open(sa, pa) == ca.len().to_i64()
+        defer sys.SysC.msys_mmap_close(sa)
+        assert sys.SysC.msys_mmap_open(sb, pb) == cb.len().to_i64()
+        defer sys.SysC.msys_mmap_close(sb)
+        b.clot_addrs[12u64] = 1u64
+        b.clot_lens[12u64] = ca.len()
+        b.clot_gens[12u64] = sys.SysC.msys_mmap_gen(sa)
+        b.clot_addrs[13u64] = 1u64
+        b.clot_lens[13u64] = cb.len()
+        b.clot_gens[13u64] = sys.SysC.msys_mmap_gen(sb)
+
+        let merged: i64 = rtw_read_clot_section(mut b, sect, mut probe)
+        assert merged > 0i64
+        // The sentinel proves the second probe does not merge again, and that real reads ignore the cache.
+        b.section_lens[3u64] = 7i64
+        assert rtw_read_clot_section(mut b, sect, mut probe) == 7i64
+        let buf: Vec<u8> = Vec.filled<u8>(merged.to_u64(), 0u8)
+        assert rtw_read_clot_section(mut b, sect, mut buf.view_of_mut()) == merged
+        assert lt_f1_mlc2_lookup(buf.view_of(), "en_us", "item.demo.b") == .Some("B")
+
+        // A remap behind the bridge's back fails closed instead of answering from the cache.
+        assert sys.SysC.msys_mmap_open(sb, pb2) == cb2.len().to_i64()
+        assert rtw_read_clot_section(mut b, sect, mut probe) == CLOT_COPY_STALE
+
+        // Remounting measures the new content; unmounting drops back to the single slot.
+        b.clot_lens[13u64] = cb2.len()
+        b.clot_gens[13u64] = sys.SysC.msys_mmap_gen(sb)
+        assert rtw_read_clot_section(mut b, sect, mut probe) > merged
+        b.clot_addrs[13u64] = 0u64
+        b.clot_lens[13u64] = 0u64
+        b.clot_gens[13u64] = 0u64
+        let single: i64 = rtw_read_clot_section(mut b, sect, mut probe)
+        assert single > 0i64 && single < merged
     }
 }
 
