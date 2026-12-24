@@ -1,7 +1,6 @@
 package com.marrow.hostcore;
 
 import com.marrow.bridge.MarrowBridge;
-import com.marrow.bridge.VesselRuntime;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -81,17 +80,6 @@ public final class HostCoreRuntime {
 
     /** Native config key carrying lowercase hex of {@code assets/minecraft/font/include/default.json}. */
     public static final String CFG_MC_FONT_INCLUDE_DEFAULT_JSON_HEX = "ui.mc_font_include_default_json_hex";
-
-    /** Native config key toggling server-side JEI cheat/utility actions (fail-closed {@code false}). */
-    public static final String CFG_JEI_CHEAT_MODE = "jei.cheat_mode";
-
-    /** Canonical XXH64 channel hash for {@link VanillaJeiTransferBridge#RECIPE_TRANSFER_CHANNEL}. */
-    public static final long CHANNEL_HASH_RECIPE_TRANSFER =
-        Xxh64.hash(VanillaJeiTransferBridge.RECIPE_TRANSFER_CHANNEL);
-
-    /** Canonical XXH64 channel hash for {@link VanillaJeiTransferBridge#UTILITY_CHANNEL}. */
-    public static final long CHANNEL_HASH_JEI_UTILITY =
-        Xxh64.hash(VanillaJeiTransferBridge.UTILITY_CHANNEL);
 
     /** Native config key carrying the absolute path of the running {@code minecraft-*.jar}. */
     public static final String CFG_MC_JAR_PATH = "ui.mc_jar_path";
@@ -334,42 +322,6 @@ public final class HostCoreRuntime {
         boolean onClientCommand(int opcode, int flags, byte[] payload, int offset, int length);
     }
 
-    /** Server-authoritative recipe ingredient list and grid dimensions for a vanilla JEI transfer. */
-    public static final class ResolvedJeiRecipe {
-        public final VanillaJeiTransferBridge.RecipeSlot[] slots;
-        public final int width;
-        public final int height;
-
-        public ResolvedJeiRecipe(VanillaJeiTransferBridge.RecipeSlot[] slots, int width, int height) {
-            this.slots = slots != null ? slots.clone() : new VanillaJeiTransferBridge.RecipeSlot[0];
-            this.width = width;
-            this.height = height;
-        }
-    }
-
-    /** Resolves a server-authoritative recipe for a vanilla JEI {@code [+]} transfer request. */
-    public interface JeiRecipeResolver {
-        ResolvedJeiRecipe resolveRecipe(
-            int recipeId,
-            long categoryHash,
-            VanillaJeiTransferBridge.VanillaMenuLayout layout
-        );
-    }
-
-    /** Handles decoded JEI custom-payload bytes routed from {@code PacketArena} C2S on the server thread. */
-    public interface JeiPayloadHandler {
-        boolean onJeiPayload(long senderPlayerId, String channel, byte[] payload, int off, int len);
-    }
-
-    /**
-     * Gate consulted before {@link #drainJeiC2sPackets()} pops a {@code marrow:recipe_transfer}
-     * packet for {@link VanillaJeiTransferBridge}. Returning {@code false} leaves the packet
-     * untouched so Blood mod screens (RS2, Mekanism, Ember) can consume it instead.
-     */
-    public interface JeiTransferGate {
-        boolean allowsVanillaRecipeTransfer(long senderPlayerId);
-    }
-
     /** Immutable host-extracted vanilla recipe descriptor for compact {@code MRC2} encoding. */
     public static final class ExportedRecipe {
         public final long recipeIdHash;
@@ -484,13 +436,10 @@ public final class HostCoreRuntime {
     private final PortMirrorContainer.Store portStore;
     private final InputDpiNormalizer inputNormalizer;
     private final RenderFrameSync renderFrameSync;
-    private final LazyGbufferGlCallbacks gbufferGl;
-    private final ShaderGbufferBridge gbufferBridge;
     private volatile int gbufferShadowFbo;
     private volatile int gbufferMainColorTex;
     private volatile int gbufferMainDepthTex;
     private volatile int gbufferDepthTex1;
-    private volatile NativeShaderBridge nativeShaderBridge;
     private long lastNativeShaderSyncFrame = Long.MIN_VALUE;
     private final byte[] shaderStageFbosBytesScratch = new byte[HostAbi.SHADER_STAGE_FBOS_BYTES];
     private final int[] shaderStageFbosScratch = new int[HostAbi.SHADER_STAGE_FBOS_COUNT];
@@ -500,7 +449,6 @@ public final class HostCoreRuntime {
     static final int SHADER_SHADOW_CFG_BYTES = 12;
     static final String CFG_SHADER_MSFU_REGION = "shader.msfu_region";
     static final int MSFU_REGION_HEADER_BYTES = 8;
-    static final int MSFU_REGION_BYTES = MSFU_REGION_HEADER_BYTES + NativeShaderBridge.MSFU_BYTES;
     private OffHeapRegion shaderMsfuRegion;
     private boolean shaderMsfuRegionPublished;
     private long shaderMsfuRegionSeq;
@@ -634,22 +582,6 @@ public final class HostCoreRuntime {
     private final AtomicBoolean lastBlockBreakSuppressVanillaDrops = new AtomicBoolean();
     private final Object keybindDefsLock = new Object();
     private volatile List<HostKeybindBridge.KeybindSpec> keybindDefs = Collections.emptyList();
-    private final Object vesselMmdl2Lock = new Object();
-    private OffHeapRegion vesselMmdl2Region;
-    private int vesselMmdl2LastCrc;
-    private int vesselMmdl2LastLen;
-    private volatile boolean vesselMmdl2Published;
-    private long vesselMmdl2ReloadEpoch;
-    private long vesselMmdl2PublishedEpoch;
-    private int vesselMmdl2TargetMcVersion;
-    private int vesselMmdl2BiomeCount;
-    private boolean vesselMmdl2HasBlockColors;
-    private volatile int vesselMmdl2FancyLeaves = VesselMmdl2Exporter.ReflectiveModelExportSource.FANCY_LEAVES_UNKNOWN;
-    private volatile FancyProbeCache vesselFancyProbeCache;
-    private WeakReference<Object> vesselMmdl2ModelManagerRef;
-    private WeakReference<Object> vesselMmdl2BlockColorsRef;
-    private WeakReference<SymbolTable> vesselMmdl2SymbolTableRef;
-    private VesselMmdl2Exporter.ExportStats vesselMmdl2LastStats;
 
     private volatile long lastHudPollNanos;
     private volatile boolean hudActive;
@@ -711,13 +643,8 @@ public final class HostCoreRuntime {
     private volatile ClassLoader portBusBoundLoader;
     private volatile ComponentInternBridge.StackSerializer<Object> portBusStackSerializer;
     private volatile ComponentInternBridge.StackSerializer<Object> portBusBoundSerializer;
-    private final Object jeiHandlesLock = new Object();
-    private volatile VanillaJeiTransferBridge.ReflectiveHandles jeiTransferHandles;
     private volatile SymbolTable jeiHandlesBoundSymbols;
     private volatile ClassLoader jeiHandlesBoundLoader;
-    private volatile JeiRecipeResolver jeiRecipeResolver;
-    private volatile JeiPayloadHandler jeiPayloadHandler;
-    private volatile JeiTransferGate jeiTransferGate;
     private final Object vanillaDataLock = new Object();
     private volatile byte[] cachedVanillaMrcp;
     private volatile byte[] cachedVanillaMrcpDigest;
@@ -725,12 +652,8 @@ public final class HostCoreRuntime {
     private byte[] publishedVanillaMtagDigest;
     private volatile NetS2cSender netS2cSender;
     private volatile NetS2cSender adapterDefaultNetS2cSender;
-    private volatile boolean jeiCheatEnabled;
-    private final Object jeiRecipeCacheLock = new Object();
-    private volatile boolean jeiRecipeCacheDirty = true;
     private String cachedMrcpSourceKey;
     private byte[] cachedMrcpDigest;
-    private MrcpJeiIndex cachedMrcpIndex;
 
     private volatile int activeScreenPlayer;
     private volatile int activeScreenId;
@@ -936,10 +859,6 @@ public final class HostCoreRuntime {
         this.portStore = new PortMirrorContainer.Store();
         this.inputNormalizer = new InputDpiNormalizer();
         this.renderFrameSync = new RenderFrameSync();
-        this.gbufferGl = new LazyGbufferGlCallbacks(mcVersion, this.diagRing);
-        this.gbufferBridge = new ShaderGbufferBridge(
-            this.gbufferGl, new ShaderGbufferBridge.ShaderFrameUniforms(), this.diagRing
-        );
         this.soundQueue = new SoundCommandQueue(this.diagRing);
         this.virtualPack = new VirtualPackV2(mcVersion);
         if (mcVersion == HostAbi.MC_1_7_10) {
@@ -1078,65 +997,11 @@ public final class HostCoreRuntime {
         this.clientCommandListener = listener;
     }
 
-    /** Sets the server-authoritative recipe resolver for vanilla JEI transfers. */
-    public void setJeiRecipeResolver(JeiRecipeResolver resolver) {
-        synchronized (jeiHandlesLock) {
-            this.jeiRecipeResolver = resolver;
-        }
-    }
+    private final Object netS2cLock = new Object();
 
-    /** Returns the installed vanilla JEI recipe resolver, or {@code null} when unset. */
-    public JeiRecipeResolver jeiRecipeResolver() {
-        return jeiRecipeResolver;
-    }
-
-    void installDefaultJeiRecipeResolver(JeiRecipeResolver resolver) {
-        if (resolver == null) {
-            return;
-        }
-        synchronized (jeiHandlesLock) {
-            if (this.jeiRecipeResolver == null) {
-                this.jeiRecipeResolver = resolver;
-            }
-        }
-    }
-
-    void clearDefaultJeiRecipeResolver(JeiRecipeResolver resolver) {
-        if (resolver == null) {
-            return;
-        }
-        synchronized (jeiHandlesLock) {
-            if (this.jeiRecipeResolver == resolver) {
-                this.jeiRecipeResolver = null;
-            }
-        }
-    }
-
-    /** Sets the server-thread handler invoked for inbound JEI payloads in {@code PacketArena}. */
-    public void setJeiPayloadHandler(JeiPayloadHandler handler) {
-        synchronized (jeiHandlesLock) {
-            this.jeiPayloadHandler = handler;
-        }
-    }
-
-    /** Returns the installed JEI payload handler, or {@code null} when unset. */
-    public JeiPayloadHandler jeiPayloadHandler() {
-        return jeiPayloadHandler;
-    }
-
-    /** Installs or clears the {@link JeiTransferGate} protecting {@code marrow:recipe_transfer}. */
-    public void setJeiTransferGate(JeiTransferGate gate) {
-        this.jeiTransferGate = gate;
-    }
-
-    /** Returns the installed {@link JeiTransferGate}, or {@code null} when unset. */
-    public JeiTransferGate jeiTransferGate() {
-        return this.jeiTransferGate;
-    }
-
-    /** Sets the host-side S2C transport for custom-payload responses (for example 48 B JEI results). */
+    /** Sets the host-side S2C transport for custom-payload responses. */
     public void setNetS2cSender(NetS2cSender sender) {
-        synchronized (jeiHandlesLock) {
+        synchronized (netS2cLock) {
             this.netS2cSender = sender;
         }
     }
@@ -1145,7 +1010,7 @@ public final class HostCoreRuntime {
         if (sender == null) {
             return;
         }
-        synchronized (jeiHandlesLock) {
+        synchronized (netS2cLock) {
             this.adapterDefaultNetS2cSender = sender;
             if (this.netS2cSender == null) {
                 this.netS2cSender = sender;
@@ -1157,7 +1022,7 @@ public final class HostCoreRuntime {
         if (sender == null) {
             return;
         }
-        synchronized (jeiHandlesLock) {
+        synchronized (netS2cLock) {
             if (this.adapterDefaultNetS2cSender == sender) {
                 this.adapterDefaultNetS2cSender = null;
             }
@@ -1170,16 +1035,6 @@ public final class HostCoreRuntime {
     /** Returns the installed host-side S2C transport, or {@code null} when unset. */
     public NetS2cSender netS2cSender() {
         return netS2cSender;
-    }
-
-    /** Enables or disables server-side JEI utility/cheat actions (defaults to {@code false}). */
-    public void setJeiCheatEnabled(boolean enabled) {
-        this.jeiCheatEnabled = enabled;
-    }
-
-    /** Returns {@code true} when server-side JEI utility/cheat mode is enabled. */
-    public boolean isJeiCheatEnabled() {
-        return jeiCheatEnabled;
     }
 
     /** Sets the sound player invoked when draining {@link SoundCommandQueue} on client ticks. */
@@ -1763,9 +1618,7 @@ public final class HostCoreRuntime {
 
     /** Applies the few settings the host itself reads; every other key only goes to the backend. */
     private void applyHostConfig(String key, String value) {
-        if (CFG_JEI_CHEAT_MODE.equals(key)) {
-            this.jeiCheatEnabled = parseBoolConfig(value);
-        } else if (CFG_BLOODSTREAM_OLD_LIGHTING_DISABLED.equals(key)) {
+        if (CFG_BLOODSTREAM_OLD_LIGHTING_DISABLED.equals(key)) {
             applyOldLightingConfig("1".equals(value));
         } else if (CFG_VESSEL_SHADED_MDI.equals(key)) {
             this.shadedTerrainEnabled = parseSwitch(value, this.shadedTerrainEnabled);
@@ -1783,57 +1636,6 @@ public final class HostCoreRuntime {
             this.oldLightingDisabledByConfig = disable;
             syncOldLightingOwnershipLocked();
         }
-    }
-
-    private NativeShaderBridge createNativeShaderBridge() {
-        NativeShaderBridge bridge = new NativeShaderBridge(this.diagRing);
-        bridge.setRequirePopulatedProjection(true);
-        bridge.setLightingFlagsListener(new NativeShaderBridge.LightingFlagsListener() {
-            @Override
-            public void onLightingFlagsChanged(boolean oldLightingDisabled, boolean separateAoEnabled) {
-                applyOldLightingStateFlag(oldLightingDisabled);
-            }
-        });
-        bridge.setMsfuSink(new NativeShaderBridge.MsfuSink() {
-            @Override
-            public boolean writeMsfu(byte[] bytes, int offset, int length, ByteBuffer directView, long offHeapAddr) {
-                return writeShaderMsfuRegion(bytes, offset, length);
-            }
-        });
-        return bridge;
-    }
-
-    private synchronized boolean writeShaderMsfuRegion(byte[] bytes, int offset, int length) {
-        if (shutdownDone || !backend.isBound() || bytes == null || length != NativeShaderBridge.MSFU_BYTES) {
-            return false;
-        }
-        OffHeapRegion reg = this.shaderMsfuRegion;
-        if (reg == null) {
-            reg = backend.allocAligned(MSFU_REGION_BYTES, HostAbi.ALIGNMENT);
-            if (reg == null || reg.address() == 0L || reg.byteSize() < MSFU_REGION_BYTES) {
-                return false;
-            }
-            reg.fillZero(0L, MSFU_REGION_BYTES);
-            this.shaderMsfuRegion = reg;
-            this.shaderMsfuRegionPublished = false;
-            this.shaderMsfuRegionSeq = 0L;
-        }
-        if (!this.shaderMsfuRegionPublished) {
-            int rc = backend.setConfig(0L, CFG_SHADER_MSFU_REGION,
-                Long.toUnsignedString(reg.address()) + ":" + MSFU_REGION_BYTES);
-            if (rc < 0) {
-                return false;
-            }
-            this.shaderMsfuRegionPublished = true;
-        }
-        reg.putBytes(MSFU_REGION_HEADER_BYTES, bytes, offset, length);
-        long nextSeq = this.shaderMsfuRegionSeq + 1L;
-        if (nextSeq == 0L) {
-            nextSeq = 1L;
-        }
-        this.shaderMsfuRegionSeq = nextSeq;
-        reg.storeLongRelease(0L, nextSeq);
-        return true;
     }
 
     private void clearShaderMsfuRegionOnShutdown() {
@@ -2940,7 +2742,6 @@ public final class HostCoreRuntime {
         discoveredClotCount = 0;
         contentLoaded = false;
         hasContentDefs = false;
-        invalidateJeiRecipeCache();
         virtualPack.clear();
         if (paths == null || paths.isEmpty()) {
             return 0;
@@ -3630,7 +3431,6 @@ public final class HostCoreRuntime {
             dispatchIfActive(HostAbi.HOOK_NET_C2S);
             drainServerCommands();
         }
-        drainJeiC2sPackets();
         if (dedicatedServer) {
             drainNativeDiag();
             publishDiagnostics();
@@ -3680,18 +3480,6 @@ public final class HostCoreRuntime {
     /** Runs the post-world 3D render hook on the client/render thread. */
     public int onWorldPost(Object target, Object mv, Object proj, int versionTag) {
         flushRenderToHostFrame();
-        if (gbufferBridge.isEnabled()) {
-            syncShaderUniforms();
-            if (backend.isBound()) {
-                boolean drawScoped = gbufferBridge.isDrawScopedSwap();
-                boolean drawn = gbufferBridge.hasRenderedGbufferThisFrame()
-                    || (!drawScoped && gbufferBridge.isGeometryDrawnThisFrame()
-                        && (gbufferBridge.isGbufferClearedThisFrame() || gbufferBridge.getGbufferFbo() <= 0));
-                if (drawScoped || drawn) {
-                    setConfig(CFG_BLOODSTREAM_GEOM_DRAWN, drawn ? "1" : "0");
-                }
-            }
-        }
         int out = dispatchClientHookWithDimension(HostAbi.HOOK_WORLD_POST);
         syncClientOutputs(out);
         return out;
@@ -3892,7 +3680,6 @@ public final class HostCoreRuntime {
         worldEventGate.reset();
         lastBlockBreakSuppressVanillaDrops.set(false);
         resetPlayerDestroyScopesOnTick();
-        invalidateNativeShaderDeduplication();
         if (initialized && backend.isBound() && !shutdownDone) {
             ensureComponentDeltaRing();
             publishComponentDeltaRingIfNeeded();
@@ -3976,29 +3763,16 @@ public final class HostCoreRuntime {
     public void beginResourceReload() {
         boolean wasReloading = vesselReloadActive;
         vesselReloadActive = true;
-        if (!wasReloading) {
-            synchronized (vesselMmdl2Lock) {
-                vesselMmdl2ReloadEpoch++;
-            }
-        }
-        BridgeAdapter.beginVesselReload();
         virtualPack.invalidateIndex();
-        invalidateNativeShaderDeduplication();
     }
 
     /** Closes the resource-reload deduplication window in {@link VesselRuntime}. */
     public void endResourceReload() {
         vesselReloadActive = false;
-        BridgeAdapter.endVesselReload();
         SoundCommandQueue.MinecraftSoundDispatcher dispatcher = ownedDefaultSoundDispatcher;
         if (dispatcher != null) {
             dispatcher.indexVirtualPack(virtualPack);
             dispatcher.refreshMinecraftSoundIndex();
-        }
-        invalidateJeiRecipeCache();
-        invalidateNativeShaderDeduplication();
-        if (!shutdownDone) {
-            gbufferBridge.invalidateTextureDimensionCache();
         }
         if (!dedicatedServer && initialized && backend.isBound() && !shutdownDone) {
             Object mc = this.lastClientInstance;
@@ -4086,13 +3860,6 @@ public final class HostCoreRuntime {
         return componentBridgeEpoch.get();
     }
 
-    private void invalidateNativeShaderDeduplication() {
-        NativeShaderBridge nsb = this.nativeShaderBridge;
-        if (nsb != null && !shutdownDone) {
-            nsb.invalidateDeduplicationState();
-        }
-    }
-
     /** Drops state scoped to the current dimension when it unloads. */
     public void onWorldUnload() {
         lastBlockBreakSuppressVanillaDrops.set(false);
@@ -4100,365 +3867,6 @@ public final class HostCoreRuntime {
         if (!dedicatedServer) {
             soundQueue.clear();
         }
-        VesselRuntime.onWorldUnload();
-    }
-
-    /**
-     * Exports baked block-state models into a retained aligned {@link OffHeapRegion} when
-     * this runtime is initialized and {@code sym} satisfies all required reflective
-     * bindings, then publishes {@code addr:len:crc32} under {@value #CFG_VESSEL_MMDL2_REGION}.
-     * Fails closed when inactive, unbound, or missing symbols.
-     */
-    boolean exportAndPublishVesselMmdl2(
-        int targetMcVersion,
-        SymbolTable sym,
-        ClassLoader loader,
-        Object modelManager,
-        HostDiagRing diag
-    ) {
-        return exportAndPublishVesselMmdl2(
-            targetMcVersion, sym, loader, modelManager, null, Collections.emptyList(), diag
-        );
-    }
-
-    boolean exportAndPublishVesselMmdl2(
-        int targetMcVersion,
-        SymbolTable sym,
-        ClassLoader loader,
-        Object modelManager,
-        Object blockColors,
-        java.util.List<?> biomes,
-        HostDiagRing diag
-    ) {
-        return exportAndPublishVesselMmdl2(
-            targetMcVersion, sym, loader, modelManager, blockColors, biomes,
-            VesselMmdl2Exporter.ReflectiveModelExportSource.FANCY_LEAVES_UNKNOWN, diag
-        );
-    }
-
-    boolean exportAndPublishVesselMmdl2(
-        int targetMcVersion,
-        SymbolTable sym,
-        ClassLoader loader,
-        Object modelManager,
-        Object blockColors,
-        java.util.List<?> biomes,
-        int fancyLeavesOverride,
-        HostDiagRing diag
-    ) {
-        if (shutdownDone || dedicatedServer || !initialized || sym == null) {
-            return false;
-        }
-        NativeBackend b = this.backend;
-        if (b == null || !b.isBound()) {
-            return false;
-        }
-        HostDiagRing log = diag != null ? diag : this.diagRing;
-        java.util.List<?> safeBiomes = biomes != null ? biomes : Collections.emptyList();
-        synchronized (vesselMmdl2Lock) {
-            if (shutdownDone || !initialized || !b.isBound()) {
-                return false;
-            }
-            try {
-                VesselMmdl2Exporter.ReflectiveModelExportSource.FancyLeavesProbe fancyProbe =
-                    resolveFancyLeavesProbe(targetMcVersion, sym, loader, log);
-                int probedFancy = fancyProbe != null
-                    ? fancyProbe.probe()
-                    : VesselMmdl2Exporter.ReflectiveModelExportSource.FANCY_LEAVES_UNKNOWN;
-                int normOverride = (fancyLeavesOverride >= 0 && fancyProbe != null && fancyProbe.canOverrideLeaves())
-                    ? (fancyLeavesOverride != 0
-                        ? VesselMmdl2Exporter.ReflectiveModelExportSource.FANCY_LEAVES_FANCY
-                        : VesselMmdl2Exporter.ReflectiveModelExportSource.FANCY_LEAVES_FAST)
-                    : VesselMmdl2Exporter.ReflectiveModelExportSource.FANCY_LEAVES_UNKNOWN;
-                int effectiveFancy = normOverride >= 0 ? normOverride : probedFancy;
-                int publishedFancy = effectiveFancy;
-                VesselMmdl2Exporter.ExportResult res = null;
-                boolean sameModels = vesselMmdl2Published
-                    && vesselMmdl2Region != null
-                    && vesselMmdl2Region.address() != 0L
-                    && vesselMmdl2LastLen >= VesselMmdl2Exporter.HEADER_BYTES
-                    && vesselMmdl2Region.byteSize() >= vesselMmdl2LastLen
-                    && vesselMmdl2PublishedEpoch == vesselMmdl2ReloadEpoch
-                    && vesselMmdl2TargetMcVersion == targetMcVersion
-                    && vesselMmdl2FancyLeaves == effectiveFancy
-                    && modelManager != null
-                    && vesselMmdl2ModelManagerRef != null
-                    && vesselMmdl2ModelManagerRef.get() == modelManager
-                    && vesselMmdl2SymbolTableRef != null
-                    && vesselMmdl2SymbolTableRef.get() == sym
-                    && ((blockColors == null && !vesselMmdl2HasBlockColors)
-                        || (blockColors != null && vesselMmdl2BlockColorsRef != null
-                            && vesselMmdl2BlockColorsRef.get() == blockColors));
-                int exportedBiomeCount = safeBiomes.size();
-                if (sameModels) {
-                    if (safeBiomes.isEmpty() && vesselMmdl2BiomeCount == 0) {
-                        return true;
-                    }
-                    byte[] existing = new byte[vesselMmdl2LastLen];
-                    vesselMmdl2Region.getBytes(0L, existing, 0, vesselMmdl2LastLen);
-                    VesselMmdl2Exporter.BiomeColorEntry[] biomeEntries =
-                        VesselMmdl2Exporter.ReflectiveModelExportSource.exportBiomesOnly(
-                            targetMcVersion, sym, loader, safeBiomes, log
-                        );
-                    exportedBiomeCount = biomeEntries.length;
-                    res = VesselMmdl2Exporter.replaceBiomes(existing, biomeEntries, vesselMmdl2LastStats);
-                } else {
-                    int exportOverride = (normOverride >= 0 && normOverride != probedFancy)
-                        ? normOverride
-                        : VesselMmdl2Exporter.ReflectiveModelExportSource.FANCY_LEAVES_UNKNOWN;
-                    VesselMmdl2Exporter.ReflectiveModelExportSource src =
-                        VesselMmdl2Exporter.ReflectiveModelExportSource.createIfReady(
-                            targetMcVersion, sym, loader, modelManager, blockColors, safeBiomes, exportOverride, log
-                        );
-                    if (src == null || !src.hasRequiredBindings() || src.stateCount() <= 0) {
-                        return false;
-                    }
-                    publishedFancy = src.appliedFancyLeaves(probedFancy);
-                    res = VesselMmdl2Exporter.export(src, true);
-                    if (res == null || res.stats().stateCount() <= 0 || res.byteLength() <= 0) {
-                        return false;
-                    }
-                    exportedBiomeCount = res.stats().biomeCount();
-                }
-                int len = res.byteLength();
-                int crc = res.crc32();
-                if (vesselMmdl2Published
-                    && vesselMmdl2Region != null
-                    && vesselMmdl2LastLen == len
-                    && vesselMmdl2LastCrc == crc) {
-                    vesselMmdl2PublishedEpoch = vesselMmdl2ReloadEpoch;
-                    vesselMmdl2TargetMcVersion = targetMcVersion;
-                    vesselMmdl2BiomeCount = exportedBiomeCount;
-                    vesselMmdl2HasBlockColors = blockColors != null;
-                    vesselMmdl2FancyLeaves = publishedFancy;
-                    vesselMmdl2ModelManagerRef = modelManager != null ? new WeakReference<Object>(modelManager) : null;
-                    vesselMmdl2BlockColorsRef = blockColors != null ? new WeakReference<Object>(blockColors) : null;
-                    vesselMmdl2SymbolTableRef = new WeakReference<SymbolTable>(sym);
-                    vesselMmdl2LastStats = res.stats();
-                    return true;
-                }
-                OffHeapRegion prev = vesselMmdl2Region;
-                OffHeapRegion allocated = res.toOffHeap(b);
-                if (allocated == null || allocated.address() == 0L || allocated.byteSize() < len) {
-                    if (allocated != null && allocated != prev) {
-                        retireMmdl2Region(allocated, log);
-                    }
-                    if (log != null) {
-                        log.warn("MMDL2_REGION_ALLOC_FAIL", "Failed allocating off-heap MMD2 region len=" + len);
-                    }
-                    return false;
-                }
-                b.releaseFence();
-                String descriptor = allocated.address() + ":" + len + ":" + Integer.toUnsignedLong(crc);
-                int rc = setConfig(0L, CFG_VESSEL_MMDL2_REGION, descriptor);
-                if (rc < 0) {
-                    if (allocated != prev) {
-                        retireMmdl2Region(allocated, log);
-                    }
-                    return false;
-                }
-                vesselMmdl2Region = allocated;
-                if (prev != allocated) {
-                    retireMmdl2Region(prev, log);
-                }
-                vesselMmdl2LastLen = len;
-                vesselMmdl2LastCrc = crc;
-                vesselMmdl2Published = true;
-                vesselMmdl2PublishedEpoch = vesselMmdl2ReloadEpoch;
-                vesselMmdl2TargetMcVersion = targetMcVersion;
-                vesselMmdl2BiomeCount = exportedBiomeCount;
-                vesselMmdl2HasBlockColors = blockColors != null;
-                vesselMmdl2FancyLeaves = publishedFancy;
-                vesselMmdl2ModelManagerRef = modelManager != null ? new WeakReference<Object>(modelManager) : null;
-                vesselMmdl2BlockColorsRef = blockColors != null ? new WeakReference<Object>(blockColors) : null;
-                vesselMmdl2SymbolTableRef = new WeakReference<SymbolTable>(sym);
-                vesselMmdl2LastStats = res.stats();
-                return true;
-            } catch (Throwable t) {
-                if (t instanceof VirtualMachineError) {
-                    throw (VirtualMachineError) t;
-                }
-                if (log != null) {
-                    log.warn("MMDL2_PUBLISH_FAIL", "Failed exporting/publishing MMD2 region: " + t);
-                }
-                return false;
-            }
-        }
-    }
-
-    boolean isVesselMmdl2Published() {
-        return vesselMmdl2Published;
-    }
-
-    int vesselMmdl2FancyLeaves() {
-        return vesselMmdl2FancyLeaves;
-    }
-
-    int probeVesselFancyLeaves(int targetMcVersion, SymbolTable sym, ClassLoader loader, HostDiagRing diag) {
-        VesselMmdl2Exporter.ReflectiveModelExportSource.FancyLeavesProbe probe =
-            resolveFancyLeavesProbe(targetMcVersion, sym, loader, diag);
-        return probe != null
-            ? probe.probe()
-            : VesselMmdl2Exporter.ReflectiveModelExportSource.FANCY_LEAVES_UNKNOWN;
-    }
-
-    private VesselMmdl2Exporter.ReflectiveModelExportSource.FancyLeavesProbe resolveFancyLeavesProbe(
-        int targetMcVersion,
-        SymbolTable sym,
-        ClassLoader loader,
-        HostDiagRing diag
-    ) {
-        if (sym == null || loader == null) {
-            return null;
-        }
-        FancyProbeCache cached = this.vesselFancyProbeCache;
-        if (cached != null
-            && cached.mcVersion == targetMcVersion
-            && cached.symRef.get() == sym
-            && cached.loaderRef.get() == loader) {
-            return cached.probe;
-        }
-        VesselMmdl2Exporter.ReflectiveModelExportSource.FancyLeavesProbe created =
-            VesselMmdl2Exporter.ReflectiveModelExportSource.FancyLeavesProbe.create(
-                targetMcVersion, sym, loader, diag
-            );
-        this.vesselFancyProbeCache = new FancyProbeCache(targetMcVersion, sym, loader, created);
-        return created;
-    }
-
-    private static final class FancyProbeCache {
-        final int mcVersion;
-        final WeakReference<SymbolTable> symRef;
-        final WeakReference<ClassLoader> loaderRef;
-        final VesselMmdl2Exporter.ReflectiveModelExportSource.FancyLeavesProbe probe;
-
-        FancyProbeCache(
-            int mcVersion,
-            SymbolTable sym,
-            ClassLoader loader,
-            VesselMmdl2Exporter.ReflectiveModelExportSource.FancyLeavesProbe probe
-        ) {
-            this.mcVersion = mcVersion;
-            this.symRef = new WeakReference<SymbolTable>(sym);
-            this.loaderRef = new WeakReference<ClassLoader>(loader);
-            this.probe = probe;
-        }
-    }
-
-    /** Retires the retained {@code MMD2} region and optionally clears {@value #CFG_VESSEL_MMDL2_REGION}. */
-    void clearVesselMmdl2Region(boolean clearNativeConfig) {
-        synchronized (vesselMmdl2Lock) {
-            OffHeapRegion prev = vesselMmdl2Region;
-            vesselMmdl2Region = null;
-            boolean wasPublished = vesselMmdl2Published;
-            vesselMmdl2Published = false;
-            vesselMmdl2LastLen = 0;
-            vesselMmdl2LastCrc = 0;
-            vesselMmdl2ReloadEpoch++;
-            vesselMmdl2PublishedEpoch = 0L;
-            vesselMmdl2TargetMcVersion = 0;
-            vesselMmdl2BiomeCount = 0;
-            vesselMmdl2HasBlockColors = false;
-            vesselMmdl2FancyLeaves = VesselMmdl2Exporter.ReflectiveModelExportSource.FANCY_LEAVES_UNKNOWN;
-            vesselFancyProbeCache = null;
-            vesselMmdl2ModelManagerRef = null;
-            vesselMmdl2BlockColorsRef = null;
-            vesselMmdl2SymbolTableRef = null;
-            vesselMmdl2LastStats = null;
-            retireMmdl2Region(prev, this.diagRing);
-            if (clearNativeConfig && wasPublished && backend != null && backend.isBound()) {
-                try {
-                    backend.setConfig(0L, CFG_VESSEL_MMDL2_REGION, "");
-                } catch (Throwable t) {
-                    if (t instanceof VirtualMachineError) {
-                        throw (VirtualMachineError) t;
-                    }
-                    diagRing.warn("MMDL2_CLEAR_CONFIG_FAIL", "Failed clearing " + CFG_VESSEL_MMDL2_REGION + ": " + t);
-                }
-            }
-        }
-    }
-
-    OffHeapRegion vesselMmdl2RegionForTest() {
-        synchronized (vesselMmdl2Lock) {
-            return vesselMmdl2Region;
-        }
-    }
-
-    private static void retireMmdl2Region(OffHeapRegion region, HostDiagRing diag) {
-        if (region == null) {
-            return;
-        }
-        try {
-            VesselMmdl2Exporter.clearReloadGuard(region);
-            long sz = region.byteSize();
-            if (sz > 0L) {
-                region.fillZero(0L, Math.min(sz, VesselMmdl2Exporter.HEADER_BYTES));
-            }
-            if (region instanceof AutoCloseable) {
-                ((AutoCloseable) region).close();
-            }
-        } catch (Throwable t) {
-            if (t instanceof VirtualMachineError) {
-                throw (VirtualMachineError) t;
-            }
-            if (diag != null) {
-                diag.warn("MMDL2_REGION_RETIRE_FAIL", "Failed retiring MMD2 off-heap region: " + t);
-            }
-        }
-    }
-
-    /**
-     * Registers {@link VesselRuntime} renderer-cache member names resolved strictly from {@code sym}
-     * (never using hardcoded obfuscated literals). Returns {@code true} when at least one non-null
-     * symbol override was resolved and registered.
-     */
-    static boolean registerVesselRendererMemberNames(
-        SymbolTable sym,
-        String entityCls,
-        String entityGetTypeMethod,
-        String entityGetTypeDesc,
-        String beCls,
-        String beGetTypeMethod,
-        String beGetTypeDesc,
-        String entityDispCls,
-        String entityRenderersField,
-        String beDispCls,
-        String beRenderersField,
-        String playerCls,
-        String mannequinCls
-    ) {
-        if (sym == null) {
-            return false;
-        }
-        SymbolTable.Entry eGet = (entityCls != null && entityGetTypeMethod != null && entityGetTypeDesc != null)
-            ? sym.findMethod(entityCls, entityGetTypeMethod, entityGetTypeDesc) : null;
-        SymbolTable.Entry bGet = (beCls != null && beGetTypeMethod != null && beGetTypeDesc != null)
-            ? sym.findMethod(beCls, beGetTypeMethod, beGetTypeDesc) : null;
-        SymbolTable.Entry eFld = (entityDispCls != null && entityRenderersField != null)
-            ? sym.findField(entityDispCls, entityRenderersField) : null;
-        SymbolTable.Entry bFld = (beDispCls != null && beRenderersField != null)
-            ? sym.findField(beDispCls, beRenderersField) : null;
-        String pCls = playerCls != null ? sym.findClass(playerCls) : null;
-        String mCls = mannequinCls != null ? sym.findClass(mannequinCls) : null;
-
-        String eName = eGet != null ? eGet.name() : null;
-        String eDesc = (eGet != null && eGet.desc() != null && !eGet.desc().isEmpty())
-            ? eGet.desc() : null;
-        String bName = bGet != null ? bGet.name() : null;
-        String bDesc = (bGet != null && bGet.desc() != null && !bGet.desc().isEmpty())
-            ? bGet.desc() : null;
-        String efName = eFld != null ? eFld.name() : null;
-        String bfName = bFld != null ? bFld.name() : null;
-
-        VesselRuntime.registerRendererMemberNames(eName, eDesc, bName, bDesc, efName, bfName, pCls, mCls);
-        return eName != null || eDesc != null || bName != null || bDesc != null
-            || efName != null || bfName != null || pCls != null || mCls != null;
-    }
-
-    /** Restores {@link VesselRuntime} renderer-cache member names to built-in defaults. */
-    static void resetVesselRendererMemberNames() {
-        VesselRuntime.registerRendererMemberNames(null, null, null, null, null, null, null, null);
     }
 
     /** Shuts down the runtime cleanly (idempotent). */
@@ -4467,25 +3875,17 @@ public final class HostCoreRuntime {
             return;
         }
         shutdownDone = true;
-        disableGbufferBridgeLocked(true, true);
-        clearShaderPackMetaLocked();
         this.blockEntityLutListener = null;
         this.blockEntityLutBytesScratch = null;
         this.blockEntityLutScratch = null;
         clearOldLightingOwnership();
         this.chunkRebuildHandles = null;
         this.chunkRebuildListener = null;
-        clearVesselMmdl2Region(true);
         lastBlockBreakSuppressVanillaDrops.set(false);
         resetPlayerDestroyScopesOnTick();
         destroyDropGuard.remove();
         registeredNetChannels.clear();
         pendingItemActionSnapshot.remove();
-        if (this.nativeShaderBridge != null) {
-            this.nativeShaderBridge.setLightingFlagsListener(null);
-            this.nativeShaderBridge.reset();
-            this.nativeShaderBridge = null;
-        }
         this.lastNativeShaderSyncFrame = Long.MIN_VALUE;
         if (!this.pendingShaderDisable) {
             this.shaderDisableListener = null;
@@ -4493,10 +3893,6 @@ public final class HostCoreRuntime {
         this.shadowPass121Hook = null;
         if (vesselReloadActive) {
             vesselReloadActive = false;
-            BridgeAdapter.endVesselReload();
-        }
-        if (initialized) {
-            VesselRuntime.onShutdown();
         }
         virtualPack.clear();
         synchronized (packetArenaLock) {
@@ -4585,23 +3981,11 @@ public final class HostCoreRuntime {
             this.pendingClearBatchMetaPoison = true;
         }
         componentBridgeEpoch.incrementAndGet();
-        synchronized (jeiHandlesLock) {
-            jeiTransferHandles = null;
-            jeiHandlesBoundSymbols = null;
-            jeiHandlesBoundLoader = null;
-        }
         synchronized (vanillaDataLock) {
             cachedVanillaMrcp = null;
             cachedVanillaMrcpDigest = null;
             publishedVanillaMrcpDigest = null;
             publishedVanillaMtagDigest = null;
-        }
-        this.jeiTransferGate = null;
-        synchronized (jeiRecipeCacheLock) {
-            jeiRecipeCacheDirty = true;
-            cachedMrcpSourceKey = null;
-            cachedMrcpDigest = null;
-            cachedMrcpIndex = null;
         }
         SoundCommandQueue.MinecraftSoundDispatcher extraOwned;
         synchronized (soundPlayerLock) {
@@ -5179,7 +4563,6 @@ public final class HostCoreRuntime {
                     forwardToServerCommandListener(opcode, flags, buf, payloadOff, payloadLen);
                     break;
                 case HostAbi.CMD_NET_SEND: {
-                    drainJeiC2sPackets();
                     ServerCommandListener netListener = serverCommandListener;
                     if (netListener != null) {
                         netListener.onServerCommand(opcode, flags, buf, payloadOff, payloadLen);
@@ -5834,141 +5217,12 @@ public final class HostCoreRuntime {
         if (ProxyBlockFactory.getShapeReader() == shapeReader) {
             ProxyBlockFactory.setShapeReader(null);
         }
-        invalidateNativeShaderDeduplication();
     }
 
     private void publishBridgeAddresses() {
         if (bridgeInstalled) {
             BridgeAdapter.publishAddresses(hostFrame.address(), rings, packetArenaAddress(), activeHooksMask);
         }
-    }
-
-    /**
-     * Enables or disables standalone OptiFine/Iris G-buffer and shadow stage switching.
-     *
-     * <p>When {@code enabled} is {@code false} (or after {@link #shutdown()}), the bridge listener
-     * is detached ({@code null}) so patched render hooks incur a single volatile null branch.
-     */
-    public synchronized void setGbufferShaderPrograms(
-        boolean enabled,
-        int[] stagePrograms,
-        int gbufferFbo,
-        int shadowFbo,
-        int shadowRes,
-        int mainColorTex,
-        int mainDepthTex,
-        int depthTex1
-    ) {
-        setGbufferShaderPrograms(
-            enabled, stagePrograms, gbufferFbo, shadowFbo, shadowRes,
-            mainColorTex, mainDepthTex, depthTex1, 0
-        );
-    }
-
-    /**
-     * Enables or disables standalone OptiFine/Iris G-buffer and shadow stage switching with an
-     * explicit destination framebuffer {@code depthSnapshotFbo} for pre-translucent
-     * {@code depthtex1} snapshots. When {@code depthSnapshotFbo == 0} and {@code depthTex1 > 0},
-     * {@link ShaderGbufferBridge} lazily creates and caches a scratch FBO on the OpenGL thread and
-     * destroys it when disabled or shut down.
-     */
-    public synchronized void setGbufferShaderPrograms(
-        boolean enabled,
-        int[] stagePrograms,
-        int gbufferFbo,
-        int shadowFbo,
-        int shadowRes,
-        int mainColorTex,
-        int mainDepthTex,
-        int depthTex1,
-        int depthSnapshotFbo
-    ) {
-        setGbufferShaderPrograms(
-            enabled, stagePrograms, gbufferFbo, shadowFbo, shadowRes,
-            mainColorTex, mainDepthTex, depthTex1, depthSnapshotFbo, this.syncingNativeShaderState
-        );
-    }
-
-    /**
-     * Enables or disables standalone OptiFine/Iris G-buffer and shadow stage switching with an
-     * explicit destination framebuffer {@code depthSnapshotFbo} and an explicit
-     * {@code stageProgramsFullyResolved} flag controlling whether {@code 0} entries in
-     * {@code stagePrograms} skip {@link ShaderGbufferBridge#fallbackParent(int)} traversal.
-     */
-    public synchronized void setGbufferShaderPrograms(
-        boolean enabled,
-        int[] stagePrograms,
-        int gbufferFbo,
-        int shadowFbo,
-        int shadowRes,
-        int mainColorTex,
-        int mainDepthTex,
-        int depthTex1,
-        int depthSnapshotFbo,
-        boolean stageProgramsFullyResolved
-    ) {
-        if (!enabled || shutdownDone) {
-            disableGbufferBridgeLocked(false, !shutdownDone);
-            return;
-        }
-        this.pendingShaderDisable = false;
-        this.pendingShaderDisableResetGl = false;
-        this.pendingShaderDisableClearFrame = false;
-        gbufferGl.ensureBound(this.lastClientInstance);
-        boolean wasGbufferEnabled = gbufferBridge.isEnabled();
-        int prevGbufferFbo = gbufferBridge.getGbufferFbo();
-        int resolvedGbufferFbo = Math.max(0, gbufferFbo);
-        int resolvedShadowFbo = Math.max(0, shadowFbo);
-        int resolvedDepthSnapshotFbo = Math.max(0, depthSnapshotFbo);
-        int resolvedShadowRes = shadowRes > 0
-            ? Math.min(shadowRes, ShaderGbufferBridge.MAX_SHADOW_RESOLUTION)
-            : ShaderGbufferBridge.DEFAULT_SHADOW_RESOLUTION;
-        gbufferShadowFbo = resolvedShadowFbo;
-        gbufferMainColorTex = Math.max(0, mainColorTex);
-        gbufferMainDepthTex = Math.max(0, mainDepthTex);
-        gbufferDepthTex1 = Math.max(0, depthTex1);
-        gbufferBridge.configureFramebuffers(
-            resolvedGbufferFbo, resolvedDepthSnapshotFbo, resolvedShadowFbo, resolvedShadowRes);
-        gbufferBridge.setDepthtex1Texture(gbufferDepthTex1);
-        gbufferBridge.setStagePrograms(stagePrograms, stageProgramsFullyResolved);
-        gbufferBridge.invalidateGbufferAttachmentCache();
-        gbufferBridge.invalidateProgramUniformCache();
-        this.hasShaderStageFbos = false;
-        if (hostFrame != null && hostFrame.address() != 0L) {
-            hostFrame.putInt(HostAbi.HF_GBUFFER_FBO, resolvedGbufferFbo);
-            hostFrame.putInt(HostAbi.HF_SHADOW_FBO, resolvedShadowFbo);
-            hostFrame.putInt(HostAbi.HF_DEPTHTEX1, gbufferDepthTex1);
-            if (gbufferMainColorTex > 0) {
-                hostFrame.putInt(HostAbi.HF_MAIN_COLOR_TEX, gbufferMainColorTex);
-            }
-            if (gbufferMainDepthTex > 0) {
-                hostFrame.putInt(HostAbi.HF_MAIN_DEPTH_TEX, gbufferMainDepthTex);
-            }
-        }
-        ShaderGbufferBridge.computeVanillaLightmapTextureMatrix(shaderLightmapMatScratch, 0);
-        gbufferBridge.setPackWaterEntityId(this.packWaterEntityId);
-        gbufferBridge.setTextureMatrix(1, shaderLightmapMatScratch);
-        gbufferBridge.setEnabled(true);
-        syncGbufferUniformsFromHostFrameLocked(0.0f);
-        syncGbufferBridgeListener(true);
-        syncGbufferInterceptActive();
-        if (!this.syncingNativeShaderState
-            && wasGbufferEnabled
-            && prevGbufferFbo > 0
-            && resolvedGbufferFbo == prevGbufferFbo) {
-            invalidateNativeShaderDeduplication();
-        }
-    }
-
-    private boolean isShaderEnvironmentActive() {
-        if (shutdownDone) {
-            return false;
-        }
-        if (gbufferBridge.isEnabled()) {
-            return true;
-        }
-        NativeShaderBridge nsb = this.nativeShaderBridge;
-        return nsb != null && (nsb.isShaderEnabled() || nsb.shouldSuppressVanillaClouds());
     }
 
     private static float clampColor01(float v) {
@@ -5985,302 +5239,7 @@ public final class HostCoreRuntime {
         return v;
     }
 
-    /**
-     * Updates the shader {@code MSFU} environment colors ({@code fogColor}, {@code skyColor}) and
-     * fog distance bounds ({@code fogStart}, {@code fogEnd}) without touching model-view or
-     * projection matrices. Non-finite inputs are sanitized to {@code 0.0f} and RGB channels are
-     * clamped to {@code [0, 1]}. Leaves existing values untouched when shaders are inactive.
-     */
-    public void setShaderEnvironmentColors(
-        float fogR,
-        float fogG,
-        float fogB,
-        float skyR,
-        float skyG,
-        float skyB,
-        float fogStart,
-        float fogEnd
-    ) {
-        if (!isShaderEnvironmentActive()) {
-            return;
-        }
-        float fr = clampColor01(fogR);
-        float fg = clampColor01(fogG);
-        float fb = clampColor01(fogB);
-        float sr = clampColor01(skyR);
-        float sg = clampColor01(skyG);
-        float sb = clampColor01(skyB);
-        float fs = sanitizeFiniteFloat(fogStart);
-        float fe = sanitizeFiniteFloat(fogEnd);
-        synchronized (this) {
-            if (!isShaderEnvironmentActive()) {
-                return;
-            }
-            ShaderGbufferBridge.ShaderFrameUniforms u = gbufferBridge.getUniforms();
-            u.fogColor[0] = fr;
-            u.fogColor[1] = fg;
-            u.fogColor[2] = fb;
-            u.skyColor[0] = sr;
-            u.skyColor[1] = sg;
-            u.skyColor[2] = sb;
-            u.fogStart = fs;
-            u.fogEnd = fe;
-            this.explicitShaderFogRange = true;
-        }
-    }
-
-    /**
-     * Returns {@code true} when any shader pack is active, including composite-only packs where
-     * {@link #shaderGbufferBridge()} remains disabled, and {@code false} when off or shut down.
-     */
-    public boolean isShaderPackActive() {
-        if (shutdownDone) {
-            return false;
-        }
-        if (gbufferBridge.isEnabled()) {
-            return true;
-        }
-        NativeShaderBridge nsb = this.nativeShaderBridge;
-        if (nsb != null && (nsb.isShaderEnabled() || nsb.shouldSuppressVanillaClouds())) {
-            return true;
-        }
-        if (bridgeInstalled && BridgeAdapter.isSuppressVanillaClouds()) {
-            return true;
-        }
-        OffHeapRegion hf = this.hostFrame;
-        return hf != null && hf.address() != 0L && hf.getInt(HostAbi.HF_ACTIVE_PACK_IDX) != 0;
-    }
-
-    /**
-     * Returns {@code true} only when an external OptiFine/Iris {@code .zip} shader pack
-     * ({@code HF_ACTIVE_PACK_IDX >= 1000} or active G-buffer bridge) is active. Built-in native
-     * Tier-A Bloodstream presets ({@code 1..999}) return {@code false} so Vessel's unshaded MDI
-     * terrain pipeline renders world terrain and feeds the native shadow map at full speed.
-     */
-    public boolean isExternalZipShaderActive() {
-        if (shutdownDone) {
-            return false;
-        }
-        if (gbufferBridge.isEnabled()) {
-            return true;
-        }
-        OffHeapRegion hf = this.hostFrame;
-        return hf != null
-            && hf.address() != 0L
-            && Integer.compareUnsigned(hf.getInt(HostAbi.HF_ACTIVE_PACK_IDX), 1000) >= 0;
-    }
-
-    /** Returns the lazily created {@link NativeShaderBridge}, or {@code null} after {@link #shutdown()}. */
-    public NativeShaderBridge nativeShaderBridge() {
-        if (shutdownDone) {
-            return null;
-        }
-        NativeShaderBridge existing = this.nativeShaderBridge;
-        if (existing != null) {
-            return existing;
-        }
-        synchronized (this) {
-            if (shutdownDone) {
-                return null;
-            }
-            if (this.nativeShaderBridge == null) {
-                this.nativeShaderBridge = createNativeShaderBridge();
-            }
-            return this.nativeShaderBridge;
-        }
-    }
-
-    private boolean canSyncNativeShaderState() {
-        return initialized
-            && !dedicatedServer
-            && backend.isBound()
-            && (lastInitGlLoaderAddr != 0L
-                || (mcVersion == HostAbi.MC_1_7_10 && this.lastClientInstance != null));
-    }
-
-    /**
-     * Begins a shader-wrapped frame on {@link ShaderGbufferBridge} using {@code frameAddr} to sync
-     * fallback framebuffer dimensions when matching {@link #hostFrame()}. When the client OpenGL
-     * runtime is live ({@code gl_loader != 0}, or {@code 1.7.10} with a client instance attached),
-     * polls {@link NativeShaderBridge#syncShaderState(HostCoreRuntime)} and
-     * {@link HostAbi#QUERY_SHADER_STAGE_FBOS} once per frame. Uniform {@code MSFU} packets are
-     * pushed via {@link #syncShaderUniforms()} once the current frame's world matrices are flushed.
-     */
-    public void onShaderFrameBegin(long frameAddr) {
-        if (shutdownDone) {
-            return;
-        }
-        if (this.pendingShaderDisable && !gbufferBridge.isInFrame()) {
-            finishPendingShaderDisableIfNeeded();
-        }
-        NativeShaderBridge nsb = null;
-        if (!gbufferBridge.isInFrame() && canSyncNativeShaderState()) {
-            long curFrame = this.frameCount;
-            if (curFrame == 0L || curFrame != lastNativeShaderSyncFrame) {
-                synchronized (this) {
-                    if (!shutdownDone && !gbufferBridge.isInFrame() && canSyncNativeShaderState()) {
-                        long lockedFrame = this.frameCount;
-                        if (lockedFrame == 0L || lockedFrame != lastNativeShaderSyncFrame) {
-                            lastNativeShaderSyncFrame = lockedFrame;
-                            if (this.nativeShaderBridge == null) {
-                                this.nativeShaderBridge = createNativeShaderBridge();
-                            }
-                            nsb = this.nativeShaderBridge;
-                            boolean prevSync = this.syncingNativeShaderState;
-                            this.syncingNativeShaderState = true;
-                            try {
-                                nsb.syncShaderState(this);
-                            } finally {
-                                this.syncingNativeShaderState = prevSync;
-                            }
-                            syncShaderStageFbosLocked(nsb);
-                        }
-                    }
-                }
-            }
-        }
-        if (shutdownDone) {
-            BridgeAdapter.setSuppressVanillaClouds(false);
-            syncGbufferInterceptActive();
-            return;
-        }
-        NativeShaderBridge curNsb = nsb != null ? nsb : this.nativeShaderBridge;
-        BridgeAdapter.setSuppressVanillaClouds(curNsb != null && curNsb.shouldSuppressVanillaClouds());
-        applyOldLightingStateFlag(!this.pendingShaderDisable && curNsb != null && curNsb.isOldLightingDisabled());
-        if (!gbufferBridge.isEnabled()) {
-            syncGbufferInterceptActive();
-            return;
-        }
-        float dtSec = 0.0f;
-        if (frameAddr != 0L && hostFrame != null && hostFrame.address() == frameAddr) {
-            int w = hostFrame.getInt(HostAbi.HF_FB_WIDTH);
-            int h = hostFrame.getInt(HostAbi.HF_FB_HEIGHT);
-            if (w > 0 && h > 0) {
-                gbufferBridge.setViewportSize(w, h);
-            }
-            float rawDt = hostFrame.getFloat(HostAbi.HF_DT_SEC);
-            if (Float.isFinite(rawDt) && rawDt > 0.0f) {
-                dtSec = rawDt;
-            }
-        }
-        Object mc = this.lastClientInstance;
-        if (!gbufferGl.isBoundFor(mc)) {
-            gbufferGl.ensureBound(mc);
-        }
-        synchronized (this) {
-            if (shutdownDone || !gbufferBridge.isEnabled() || this.pendingShaderDisable) {
-                BridgeAdapter.setSuppressVanillaClouds(
-                    !shutdownDone && curNsb != null && curNsb.shouldSuppressVanillaClouds());
-                syncGbufferInterceptActive();
-                return;
-            }
-            this.shaderRenderThread = Thread.currentThread();
-            this.worldGbufferDispatchedThisFrame = false;
-            this.worldDeferredDispatchedThisFrame = false;
-            this.explicitShaderFogRange = false;
-            try {
-                if (frameAddr != 0L && hostFrame != null && hostFrame.address() == frameAddr) {
-                    gbufferBridge.syncRenderDistanceFromHostFrame(hostFrame);
-                }
-                syncGbufferUniformsFromHostFrameLocked(dtSec);
-                if (dtSec > 0.0f) {
-                    gbufferBridge.beginFrame(dtSec);
-                } else {
-                    gbufferBridge.beginFrame();
-                }
-            } finally {
-                syncGbufferInterceptActive();
-            }
-        }
-    }
-
-    /** Ends the active shader-wrapped frame on {@link ShaderGbufferBridge}. Fast no-op when disabled. */
-    public void onShaderFrameEnd() {
-        if (!gbufferBridge.isEnabled() && !gbufferBridge.isInFrame() && !this.pendingShaderDisable) {
-            syncGbufferInterceptActive();
-            return;
-        }
-        this.worldGbufferDispatchedThisFrame = false;
-        this.worldDeferredDispatchedThisFrame = false;
-        try {
-            if (gbufferBridge.isInFrame()) {
-                gbufferBridge.endFrame();
-            }
-        } finally {
-            if (this.pendingShaderDisable) {
-                finishPendingShaderDisableIfNeeded();
-            } else {
-                this.shaderRenderThread = null;
-            }
-            syncGbufferInterceptActive();
-        }
-    }
-
-    private void syncShaderStageFbosLocked(NativeShaderBridge nsb) {
-        if (shutdownDone || nsb == null || !nsb.isGbuffersActive() || !gbufferBridge.isEnabled()) {
-            clearShaderStageFbosLocked();
-            clearShaderPackMetaLocked();
-            return;
-        }
-        if (!backend.isBound()) {
-            clearShaderStageFbosLocked();
-            clearShaderPackMetaLocked();
-            return;
-        }
-        if (!offHeapAddressesReady && !offHeapRebindFailed) {
-            ensureOffHeapAddressesBound();
-        }
-        long applyCount = nsb.stateApplyCount();
-        if (!hasShaderPackMeta || applyCount != lastShaderPackMetaApplyCount) {
-            pollShaderPackMetaLocked(applyCount);
-        }
-        long rc;
-        synchronized (queryLock) {
-            if (queryBuf.address() == 0L || queryBuf.byteSize() < HostAbi.SHADER_STAGE_FBOS_BYTES) {
-                return;
-            }
-            rc = backend.query(
-                HostAbi.QUERY_SHADER_STAGE_FBOS, 0L, queryBuf.address(), HostAbi.SHADER_STAGE_FBOS_BYTES);
-            if (rc == HostAbi.SHADER_STAGE_FBOS_BYTES) {
-                backend.acquireFence();
-                queryBuf.getBytes(0L, shaderStageFbosBytesScratch, 0, HostAbi.SHADER_STAGE_FBOS_BYTES);
-            }
-        }
-        if (rc <= 0L) {
-            clearShaderStageFbosLocked();
-            return;
-        }
-        if (rc != HostAbi.SHADER_STAGE_FBOS_BYTES) {
-            diagRing.warn(
-                "SHADER_STAGE_FBOS_BAD_LENGTH",
-                "QUERY_SHADER_STAGE_FBOS returned " + rc + " bytes (expected "
-                    + HostAbi.SHADER_STAGE_FBOS_BYTES + ")");
-            clearShaderStageFbosLocked();
-            return;
-        }
-        for (int i = 0; i < HostAbi.SHADER_STAGE_FBOS_COUNT; i++) {
-            int fbo = Xxh64.le32(shaderStageFbosBytesScratch, i * 4);
-            if (i == ShaderGbufferBridge.STAGE_NONE) {
-                shaderStageFbosScratch[i] = 0;
-            } else if (fbo < 0) {
-                diagRing.warn(
-                    "SHADER_STAGE_FBO_NEGATIVE",
-                    "Ignoring negative stage FBO handle stage=" + i + " fbo=" + fbo);
-                shaderStageFbosScratch[i] = 0;
-            } else {
-                shaderStageFbosScratch[i] = fbo;
-            }
-        }
-        if (!hasShaderStageFbos || !Arrays.equals(shaderStageFbosScratch, lastShaderStageFbos)) {
-            gbufferBridge.setStageFbos(shaderStageFbosScratch);
-            System.arraycopy(
-                shaderStageFbosScratch, 0, lastShaderStageFbos, 0, HostAbi.SHADER_STAGE_FBOS_COUNT);
-            hasShaderStageFbos = true;
-        }
-    }
-
     private void clearShaderStageFbosLocked() {
-        gbufferBridge.clearStageFbos();
         if (hasShaderStageFbos) {
             Arrays.fill(lastShaderStageFbos, 0);
             hasShaderStageFbos = false;
@@ -6291,108 +5250,12 @@ public final class HostCoreRuntime {
     void setPackWaterEntityId(int id) {
         int next = Math.max(0, id);
         this.packWaterEntityId = next;
-        gbufferBridge.setPackWaterEntityId(next);
     }
     int packLavaEntityId() { return packLavaEntityId; }
     void setPackLavaEntityId(int id) { this.packLavaEntityId = Math.max(0, id); }
     int blockMapEpoch() { return blockMapEpoch; }
     void setBlockMapEpoch(int epoch) { this.blockMapEpoch = epoch; }
     int packBlockRuleCount() { return packBlockRuleCount; }
-
-    /**
-     * Polls {@link HostAbi#QUERY_SHADER_PACK_META} (16 B) and updates cached water/lava entity IDs,
-     * block-map epoch, and rule count. Returns {@code true} when a valid 16 B payload was read.
-     */
-    synchronized boolean pollShaderPackMeta() {
-        NativeShaderBridge nsb = this.nativeShaderBridge;
-        return pollShaderPackMetaLocked(nsb != null ? nsb.stateApplyCount() : Long.MIN_VALUE);
-    }
-
-    private boolean pollShaderPackMetaLocked(long applyCount) {
-        if (shutdownDone || !backend.isBound()) {
-            clearShaderPackMetaLocked();
-            return false;
-        }
-        if (!offHeapAddressesReady && !offHeapRebindFailed) {
-            ensureOffHeapAddressesBound();
-        }
-        long rc;
-        long rcShadowCfg = 0L;
-        synchronized (queryLock) {
-            if (queryBuf.address() == 0L || queryBuf.byteSize() < HostAbi.SHADER_PACK_META_BYTES) {
-                return false;
-            }
-            rc = backend.query(
-                HostAbi.QUERY_SHADER_PACK_META, 0L, queryBuf.address(), HostAbi.SHADER_PACK_META_BYTES);
-            if (rc == HostAbi.SHADER_PACK_META_BYTES) {
-                backend.acquireFence();
-                queryBuf.getBytes(0L, shaderPackMetaBytesScratch, 0, HostAbi.SHADER_PACK_META_BYTES);
-                rcShadowCfg = backend.query(
-                    QUERY_SHADER_SHADOW_CFG, 0L, queryBuf.address(), SHADER_SHADOW_CFG_BYTES);
-                if (rcShadowCfg == SHADER_SHADOW_CFG_BYTES) {
-                    backend.acquireFence();
-                    queryBuf.getBytes(0L, shaderShadowCfgBytesScratch, 0, SHADER_SHADOW_CFG_BYTES);
-                }
-            }
-        }
-        lastShaderPackMetaApplyCount = applyCount;
-        if (rc <= 0L) {
-            packWaterEntityId = 0;
-            packLavaEntityId = 0;
-            blockMapEpoch = 0;
-            packBlockRuleCount = 0;
-            gbufferBridge.setPackWaterEntityId(0);
-            gbufferBridge.configureShadow(
-                0.0f,
-                ShaderGbufferBridge.DEFAULT_SHADOW_DISTANCE,
-                ShaderGbufferBridge.DEFAULT_SHADOW_INTERVAL_SIZE);
-            blockEntityLutQueried = false;
-            blockEntityLutQueriedEpoch = 0;
-            clearBlockEntityLutLocked();
-            hasShaderPackMeta = true;
-            return false;
-        }
-        if (rc != HostAbi.SHADER_PACK_META_BYTES) {
-            diagRing.warn(
-                "SHADER_PACK_META_BAD_LENGTH",
-                "QUERY_SHADER_PACK_META returned " + rc + " bytes (expected "
-                    + HostAbi.SHADER_PACK_META_BYTES + ")");
-            clearShaderPackMetaLocked();
-            lastShaderPackMetaApplyCount = applyCount;
-            hasShaderPackMeta = true;
-            return false;
-        }
-        int prevEpoch = this.blockMapEpoch;
-        packWaterEntityId = Math.max(0, Xxh64.le32(shaderPackMetaBytesScratch, 0));
-        packLavaEntityId = Math.max(0, Xxh64.le32(shaderPackMetaBytesScratch, 4));
-        int nextEpoch = Xxh64.le32(shaderPackMetaBytesScratch, 8);
-        blockMapEpoch = nextEpoch;
-        int nextRules = Math.max(0, Xxh64.le32(shaderPackMetaBytesScratch, 12));
-        packBlockRuleCount = nextRules;
-        gbufferBridge.setPackWaterEntityId(packWaterEntityId);
-        if (rcShadowCfg == SHADER_SHADOW_CFG_BYTES) {
-            float sunRot = Float.intBitsToFloat(Xxh64.le32(shaderShadowCfgBytesScratch, 0));
-            float shDist = Float.intBitsToFloat(Xxh64.le32(shaderShadowCfgBytesScratch, 4));
-            float shInt = Float.intBitsToFloat(Xxh64.le32(shaderShadowCfgBytesScratch, 8));
-            float safeRot = Float.isFinite(sunRot) ? sunRot : 0.0f;
-            float safeDist = (Float.isFinite(shDist) && shDist > 0.0f)
-                ? shDist
-                : ShaderGbufferBridge.DEFAULT_SHADOW_DISTANCE;
-            float safeInt = (Float.isFinite(shInt) && shInt >= 0.0f)
-                ? shInt
-                : ShaderGbufferBridge.DEFAULT_SHADOW_INTERVAL_SIZE;
-            gbufferBridge.configureShadow(safeRot, safeDist, safeInt);
-        }
-        hasShaderPackMeta = true;
-        boolean shouldQueryLut = !blockEntityLutQueried
-            || nextEpoch != blockEntityLutQueriedEpoch
-            || nextEpoch != prevEpoch
-            || (!hasBlockEntityLut && nextRules > 0);
-        if (shouldQueryLut) {
-            pollBlockEntityLutLocked(nextEpoch);
-        }
-        return true;
-    }
 
     private void pollBlockEntityLutLocked(int epoch) {
         if (shutdownDone || !backend.isBound()) {
@@ -6530,271 +5393,6 @@ public final class HostCoreRuntime {
         }
     }
 
-    private void clearShaderPackMetaLocked() {
-        packWaterEntityId = 0;
-        packLavaEntityId = 0;
-        blockMapEpoch = 0;
-        packBlockRuleCount = 0;
-        gbufferBridge.setPackWaterEntityId(0);
-        gbufferBridge.configureShadow(
-            0.0f,
-            ShaderGbufferBridge.DEFAULT_SHADOW_DISTANCE,
-            ShaderGbufferBridge.DEFAULT_SHADOW_INTERVAL_SIZE);
-        hasShaderPackMeta = false;
-        lastShaderPackMetaApplyCount = Long.MIN_VALUE;
-        blockEntityLutQueried = false;
-        blockEntityLutQueriedEpoch = 0;
-        clearBlockEntityLutLocked();
-    }
-
-    private void finishPendingShaderDisableIfNeeded() {
-        synchronized (this) {
-            if (!this.pendingShaderDisable) {
-                return;
-            }
-            boolean rg = this.pendingShaderDisableResetGl;
-            boolean cf = this.pendingShaderDisableClearFrame;
-            this.pendingShaderDisable = false;
-            this.pendingShaderDisableResetGl = false;
-            this.pendingShaderDisableClearFrame = false;
-            disableGbufferBridgeLocked(rg, cf);
-        }
-    }
-
-    /**
-     * Enters {@code stage} on {@link ShaderGbufferBridge}, or exits the active stage when
-     * {@code stage == ShaderGbufferBridge.STAGE_NONE}. Dispatches {@link HostAbi#HOOK_WORLD_GBUFFER}
-     * once per frame on the first G-buffer geometry stage when active and enabled. Fast no-op when disabled.
-     */
-    public void onShaderGbufferStage(int stage) {
-        onShaderGbufferStage(stage, -2);
-    }
-
-    private void onShaderGbufferStage(int stage, int layerRenderStage) {
-        if (shutdownDone || !gbufferBridge.isEnabled()) {
-            syncGbufferInterceptActive();
-            return;
-        }
-        try {
-            if (stage == ShaderGbufferBridge.STAGE_NONE) {
-                gbufferBridge.endStage();
-            } else {
-                syncShaderUniforms();
-                // Dispatch HOOK_WORLD_GBUFFER before beginStage on the first non-shadow stage so
-                // native first-bind clears and .Prepare passes run before any geometry draws.
-                if (!worldGbufferDispatchedThisFrame
-                    && stage >= ShaderGbufferBridge.STAGE_GBUFFERS_BASIC
-                    && stage <= ShaderGbufferBridge.MAX_STAGE_ID
-                    && (activeHooksMask & HostAbi.HOOK_WORLD_GBUFFER) != 0L) {
-                    worldGbufferDispatchedThisFrame = true;
-                    dispatch(HostAbi.HOOK_WORLD_GBUFFER);
-                }
-                // Unwind any active opaque stage and dispatch HOOK_WORLD_DEFERRED once per frame
-                // before the first translucent water stage so deferred passes run prior to water.
-                if (!worldDeferredDispatchedThisFrame
-                    && !gbufferBridge.isInShadowPass()
-                    && ShaderGbufferBridge.isTranslucentWaterStage(stage)
-                    && (activeHooksMask & HostAbi.HOOK_WORLD_DEFERRED) != 0L) {
-                    if (gbufferBridge.getCurrentStage() != ShaderGbufferBridge.STAGE_NONE) {
-                        gbufferBridge.endStage();
-                    }
-                    worldDeferredDispatchedThisFrame = true;
-                    dispatch(HostAbi.HOOK_WORLD_DEFERRED);
-                }
-                if (layerRenderStage >= -1) {
-                    gbufferBridge.beginStage(stage, layerRenderStage);
-                } else {
-                    gbufferBridge.beginStage(stage);
-                }
-            }
-        } finally {
-            syncGbufferInterceptActive();
-        }
-    }
-
-    /**
-     * Populates {@link ShaderGbufferBridge#getUniforms()} from the latest {@link RenderFrameSync}
-     * and {@code HostFrame} state, and pushes the {@code MSFU} packet via {@link NativeShaderBridge}
-     * only when {@code gbufferProjection} has been populated with a non-zero, non-identity matrix.
-     *
-     * @return {@code true} when a new {@code MSFU} packet was transmitted to the native backend
-     */
-    public boolean syncShaderUniforms() {
-        if (shutdownDone || !gbufferBridge.isEnabled()) {
-            return false;
-        }
-        synchronized (this) {
-            if (shutdownDone || !gbufferBridge.isEnabled()) {
-                return false;
-            }
-            syncGbufferUniformsFromHostFrameLocked(0.0f);
-            NativeShaderBridge nsb = this.nativeShaderBridge;
-            ShaderGbufferBridge.ShaderFrameUniforms u = gbufferBridge.getUniforms();
-            if (nsb != null && isPopulatedProjectionMatrix(u.gbufferProjection)) {
-                if (this.explicitShaderFogRange) {
-                    float savedStart = u.fogStart;
-                    float savedEnd = u.fogEnd;
-                    boolean pushed = nsb.pushUniforms(this);
-                    if (Float.compare(u.fogStart, savedStart) != 0 || Float.compare(u.fogEnd, savedEnd) != 0) {
-                        u.fogStart = savedStart;
-                        u.fogEnd = savedEnd;
-                        pushed = nsb.pushUniforms(gbufferBridge, backend) || pushed;
-                    }
-                    return pushed;
-                }
-                return nsb.pushUniforms(this);
-            }
-            return false;
-        }
-    }
-
-    private void syncGbufferUniformsFromHostFrameLocked(float dtSec) {
-        if (shutdownDone || !gbufferBridge.isEnabled()) {
-            return;
-        }
-        ShaderGbufferBridge.ShaderFrameUniforms u = gbufferBridge.getUniforms();
-        OffHeapRegion frame = this.hostFrame;
-        boolean hasFrame = frame != null && frame.address() != 0L;
-
-        renderFrameSync.copyModelView(shaderMvScratch, 0);
-        if (hasFrame && (!isNonZeroFiniteMatrix(shaderMvScratch) || isIdentityMatrix(shaderMvScratch))) {
-            readMat4FromHostFrame(frame, HostAbi.HF_GBUFFER_MV, shaderMatProbeScratch);
-            if (isNonZeroFiniteMatrix(shaderMatProbeScratch) && !isIdentityMatrix(shaderMatProbeScratch)) {
-                System.arraycopy(shaderMatProbeScratch, 0, shaderMvScratch, 0, 16);
-            }
-        }
-        if (isNonZeroFiniteMatrix(shaderMvScratch) && !Arrays.equals(shaderMvScratch, u.gbufferModelView)) {
-            u.setGbufferModelView(shaderMvScratch);
-        }
-
-        renderFrameSync.copyProjection(shaderProjScratch, 0);
-        if (hasFrame && !isPopulatedProjectionMatrix(shaderProjScratch)) {
-            readMat4FromHostFrame(frame, HostAbi.HF_GBUFFER_PROJ, shaderMatProbeScratch);
-            if (isPopulatedProjectionMatrix(shaderMatProbeScratch)) {
-                System.arraycopy(shaderMatProbeScratch, 0, shaderProjScratch, 0, 16);
-            }
-        }
-        if (isNonZeroFiniteMatrix(shaderProjScratch) && !Arrays.equals(shaderProjScratch, u.gbufferProjection)) {
-            u.setGbufferProjection(shaderProjScratch);
-        }
-
-        double cx = renderFrameSync.getCamX();
-        double cy = renderFrameSync.getCamY();
-        double cz = renderFrameSync.getCamZ();
-        if (hasFrame && cx == 0.0d && cy == 0.0d && cz == 0.0d) {
-            double hx = frame.getDouble(HostAbi.HF_CAM_POS);
-            double hy = frame.getDouble(HostAbi.HF_CAM_POS + 8L);
-            double hz = frame.getDouble(HostAbi.HF_CAM_POS + 16L);
-            if (Double.isFinite(hx) && Double.isFinite(hy) && Double.isFinite(hz)
-                && (hx != 0.0d || hy != 0.0d || hz != 0.0d)) {
-                cx = hx;
-                cy = hy;
-                cz = hz;
-            }
-        }
-        u.setCameraPosition(cx, cy, cz);
-
-        int vw = hasFrame ? frame.getInt(HostAbi.HF_FB_WIDTH) : 0;
-        int vh = hasFrame ? frame.getInt(HostAbi.HF_FB_HEIGHT) : 0;
-        if (vw <= 0 || vh <= 0) {
-            InputDpiNormalizer.Viewport vp = inputNormalizer.getCurrentViewport();
-            if (vp != null && vp.fbWidth > 0 && vp.fbHeight > 0) {
-                vw = vp.fbWidth;
-                vh = vp.fbHeight;
-            }
-        }
-        if (vw > 0 && vh > 0) {
-            gbufferBridge.setViewportSize(vw, vh);
-            u.setViewport((float) vw, (float) vh);
-        }
-
-        float near = renderFrameSync.getDepthNear();
-        if (Float.isFinite(near) && near > 0.0f) {
-            u.near = near;
-        }
-        float far = renderFrameSync.getDepthFar();
-        if (hasFrame) {
-            float hfDf = frame.getFloat(HostAbi.HF_DEPTH_FAR);
-            if (Float.isFinite(hfDf) && hfDf > u.near && hfDf <= 1_000_000.0f
-                && far == RenderFrameSync.DEFAULT_DEPTH_FAR && hfDf != far) {
-                far = hfDf;
-            }
-        }
-        float rdBlocks = renderFrameSync.getRenderDistanceBlocks();
-        if (rdBlocks <= 0.0f && hasFrame) {
-            rdBlocks = frame.getFloat(HostAbi.HF_RENDER_DISTANCE);
-        }
-        if (Float.isFinite(rdBlocks) && rdBlocks > u.near && rdBlocks <= 4096.0f) {
-            far = rdBlocks;
-        }
-        if (Float.isFinite(far) && far > u.near) {
-            u.far = far;
-            if (!this.explicitShaderFogRange) {
-                u.fogEnd = far;
-                u.fogStart = far * 0.75f;
-            }
-        }
-
-        if (hasFrame) {
-            long ticks = frame.getLong(HostAbi.HF_WORLD_TIME_TICKS);
-            long dayRem = ((ticks % 24000L) + 24000L) % 24000L;
-            u.worldTime = (int) dayRem;
-            long dayNum = ticks >= 0L ? (ticks / 24000L) : 0L;
-            u.worldDay = (int) (dayNum % 2_147_483_647L);
-            u.moonPhase = (int) (((dayNum % 8L) + 8L) % 8L);
-
-            float sunRad = frame.getFloat(HostAbi.HF_SUN_ANGLE_RAD);
-            float sunAngle;
-            if (Float.isFinite(sunRad) && Math.abs(sunRad) > 1.0e-5f) {
-                double frac = ((double) sunRad / (Math.PI * 2.0d)) + 0.25d;
-                sunAngle = (float) (frac - Math.floor(frac));
-            } else {
-                sunAngle = (float) ((double) dayRem / 24000.0d);
-            }
-            u.computeCelestialPositions(sunAngle, gbufferBridge.getSunPathRotationDeg());
-
-            long frameIdx = frame.getLong(HostAbi.HF_FRAME_INDEX);
-            if (frameIdx > 0L) {
-                u.frameCounter = (int) (frameIdx % 2_147_483_647L);
-            }
-            long vns = frame.getLong(HostAbi.HF_VIRTUAL_TIME_NS);
-            long tns = vns > 0L ? vns : ((dtSec <= 0.0f && u.frameTimeCounter == 0.0f) ? frame.getLong(HostAbi.HF_WALL_TIME_NS) : 0L);
-            if (tns > 0L) {
-                double secs = (double) tns * 1.0e-9d;
-                double wrapped = secs - Math.floor(secs / 3600.0d) * 3600.0d;
-                u.frameTimeCounter = (float) wrapped;
-            }
-
-            float rawRain = frame.getFloat(HostAbi.HF_RAIN_STRENGTH);
-            float rain = Float.isFinite(rawRain) ? Math.max(0.0f, Math.min(1.0f, rawRain)) : 0.0f;
-            u.rainStrength = rain;
-            if (!u.hasCommittedFrame() && dtSec <= 0.0f) {
-                u.wetness = rain;
-            }
-
-            float rawNv = frame.getFloat(HostAbi.HF_NIGHT_VISION);
-            u.nightVision = Float.isFinite(rawNv) ? Math.max(0.0f, Math.min(1.0f, rawNv)) : 0.0f;
-
-            int eyeWater = frame.getInt(HostAbi.HF_EYE_IN_WATER);
-            u.isEyeInWater = Math.max(0, eyeWater);
-
-            int blk = Math.max(0, Math.min(240, frame.getInt(HostAbi.HF_EYE_BLOCK_LIGHT)));
-            int sky = Math.max(0, Math.min(240, frame.getInt(HostAbi.HF_EYE_SKY_LIGHT)));
-            u.eyeBrightness[0] = blk;
-            u.eyeBrightness[1] = sky;
-            if (!u.hasCommittedFrame() && dtSec <= 0.0f) {
-                u.eyeBrightnessSmooth[0] = blk;
-                u.eyeBrightnessSmooth[1] = sky;
-            }
-
-            u.dimensionId = frame.getInt(HostAbi.HF_DIMENSION_ID);
-            float heldLight = frame.getFloat(HostAbi.HF_HELD_LIGHT);
-            if (Float.isFinite(heldLight) && heldLight >= 0.0f) {
-                u.heldBlockLightValue = Math.min(15, Math.round(heldLight <= 1.0f ? heldLight * 15.0f : heldLight));
-            }
-        }
-    }
-
     /** Returns {@code true} when {@code m} is 16 finite floats that are neither all-zero nor identity. */
     static boolean isPopulatedProjectionMatrix(float[] m) {
         return isNonZeroFiniteMatrix(m) && !isIdentityMatrix(m);
@@ -6833,30 +5431,17 @@ public final class HostCoreRuntime {
         }
     }
 
-    /** Delegates a patched {@code glUseProgram} call to {@link ShaderGbufferBridge#interceptUseProgram(int)}. */
-    public int onGlUseProgram(int program) {
-        if (shutdownDone) {
-            return program;
-        }
-        return gbufferBridge.interceptUseProgram(program);
-    }
-
     /** Delegates a patched {@code glBindFramebuffer} call to {@link ShaderGbufferBridge#interceptBindFramebuffer(int, int)}. */
     public int onGlBindFramebuffer(int target, int fbo) {
         if (shutdownDone) {
             return fbo;
         }
-        return gbufferBridge.interceptBindFramebuffer(target, fbo);
+        return fbo;
     }
 
     /** Syncs {@code MarrowBridge.gbufferInterceptActive} strictly to active in-stage/shadow state. */
     void syncGbufferInterceptActive() {
-        boolean active = bridgeInstalled
-            && !shutdownDone
-            && !pendingShaderDisable
-            && gbufferBridge.isEnabled()
-            && gbufferBridge.isInterceptActive();
-        BridgeAdapter.setGbufferInterceptActive(active);
+        BridgeAdapter.setGbufferInterceptActive(false);
     }
 
     interface ShadowPass121Hook {
@@ -6911,84 +5496,8 @@ public final class HostCoreRuntime {
         return snap != null ? snap.clone() : null;
     }
 
-    void setGbufferGlCallbacksForTest(ShaderGbufferBridge.GlCallbacks callbacks) {
-        gbufferGl.setDelegateForTest(callbacks);
-    }
-
     void setLastHudPollNanosForTest(long nanos) {
         this.lastHudPollNanos = nanos;
-    }
-
-    private void disableGbufferBridgeLocked(boolean resetGl, boolean clearFrame) {
-        if (gbufferBridge.isInFrame()) {
-            Thread rtThread = this.shaderRenderThread;
-            if (rtThread != null && rtThread != Thread.currentThread()) {
-                this.pendingShaderDisable = true;
-                this.pendingShaderDisableResetGl = this.pendingShaderDisableResetGl || resetGl;
-                this.pendingShaderDisableClearFrame = this.pendingShaderDisableClearFrame || clearFrame;
-                BridgeAdapter.setSuppressVanillaClouds(false);
-                clearOldLightingOwnership();
-                syncGbufferBridgeListener(false);
-                if (!this.syncingNativeShaderState) {
-                    invalidateNativeShaderDeduplication();
-                }
-                return;
-            }
-            try {
-                gbufferBridge.endFrame();
-            } catch (Throwable t) {
-                if (t instanceof VirtualMachineError) {
-                    throw (VirtualMachineError) t;
-                }
-                diagRing.warn("SHADER_END_FRAME_FAIL", "endFrame before disable threw: " + t);
-            }
-        }
-        this.pendingShaderDisable = false;
-        this.pendingShaderDisableResetGl = false;
-        this.pendingShaderDisableClearFrame = false;
-        this.worldGbufferDispatchedThisFrame = false;
-        this.worldDeferredDispatchedThisFrame = false;
-        this.explicitShaderFogRange = false;
-        this.shaderRenderThread = null;
-        gbufferBridge.setEnabled(false);
-        gbufferBridge.clearStagePrograms();
-        clearShaderStageFbosLocked();
-        clearShaderPackMetaLocked();
-        gbufferBridge.releaseGlResources();
-        gbufferBridge.setDepthtex1Texture(0);
-        gbufferBridge.configureFramebuffers(0, 0, 0, ShaderGbufferBridge.DEFAULT_SHADOW_RESOLUTION);
-        gbufferShadowFbo = 0;
-        gbufferMainColorTex = 0;
-        gbufferMainDepthTex = 0;
-        gbufferDepthTex1 = 0;
-        if (resetGl) {
-            gbufferGl.reset();
-        }
-        if (clearFrame && hostFrame != null && hostFrame.address() != 0L) {
-            hostFrame.putInt(HostAbi.HF_GBUFFER_FBO, 0);
-            hostFrame.putInt(HostAbi.HF_SHADOW_FBO, 0);
-            hostFrame.putInt(HostAbi.HF_DEPTHTEX1, 0);
-        }
-        BridgeAdapter.setSuppressVanillaClouds(false);
-        clearOldLightingOwnership();
-        syncGbufferBridgeListener(false);
-        if (!this.syncingNativeShaderState) {
-            invalidateNativeShaderDeduplication();
-        }
-        Runnable disableListener = this.shaderDisableListener;
-        if (disableListener != null) {
-            try {
-                disableListener.run();
-            } catch (Throwable t) {
-                if (t instanceof VirtualMachineError) {
-                    throw (VirtualMachineError) t;
-                }
-                diagRing.warn("SHADER_DISABLE_LISTENER_FAIL", "Shader disable listener threw: " + t);
-            }
-        }
-        if (shutdownDone) {
-            this.shaderDisableListener = null;
-        }
     }
 
     private void syncGbufferBridgeListener(boolean enabled) {
@@ -7169,51 +5678,11 @@ public final class HostCoreRuntime {
         return shadedTerrainEnabled;
     }
 
-    /**
-     * Stops vanilla from meshing the chunk sections the native terrain renderer draws, until the
-     * returned delegate is closed. Returns {@code null} when the veto does not apply.
-     *
-     * <p>Opt-in through {@value #PROP_PERF_ENABLED}: without it the vanilla meshes stay visible
-     * behind gaps in the native passes (26.1.2 fluids), so vetoing by default would change the picture.
-     */
-    VesselSectionCompileDelegate installSectionCompileVeto(SymbolTable sym, ClassLoader loader, HostDiagRing diag) {
-        if (sym == null || dedicatedServer || !isVesselTerrainDrawActive()
-            || !parseSwitch(System.getProperty(PROP_PERF_ENABLED), false)) {
-            return null;
-        }
-        try {
-            return VesselSectionCompileDelegate.install(sym, loader, this::nativeTerrainReplacesVanilla, diag);
-        } catch (Throwable t) {
-            if (t instanceof VirtualMachineError) {
-                throw (VirtualMachineError) t;
-            }
-            diag.warn("VESSEL_SCD_BIND_FAIL", "VesselSectionCompileDelegate.install failed: " + t);
-            return null;
-        }
-    }
-
     /** Shader packs may still draw vanilla sections, so the G-buffer must be free. */
     private boolean nativeTerrainReplacesVanilla() {
         return isVesselTerrainDrawActive()
             && MarrowBridge.gbufferListener == null
             && MarrowBridge.gbufferDrawListener == null;
-    }
-
-    /** Keeps host-side G-buffer/deferred frame flags aligned when native shaded MDI draws a terrain layer. */
-    void markShadedTerrainPassDispatched(int passBit) {
-        if (shutdownDone || !gbufferBridge.isEnabled()) {
-            return;
-        }
-        if (gbufferBridge.getCurrentStage() != ShaderGbufferBridge.STAGE_NONE && !gbufferBridge.isInShadowPass()) {
-            gbufferBridge.endStage();
-        }
-        if (!gbufferBridge.isInShadowPass()) {
-            worldGbufferDispatchedThisFrame = true;
-            if ((passBit & HostAbi.TERRAIN_PASS_BIT_TRANSLUCENT) != 0) {
-                worldDeferredDispatchedThisFrame = true;
-            }
-        }
-        syncGbufferInterceptActive();
     }
 
     /**
@@ -7368,8 +5837,6 @@ public final class HostCoreRuntime {
     public PortMirrorContainer.Store portStore() { return portStore; }
     public InputDpiNormalizer inputNormalizer() { return inputNormalizer; }
     public RenderFrameSync renderFrameSync() { return renderFrameSync; }
-    public ShaderGbufferBridge gbufferBridge() { return gbufferBridge; }
-    public ShaderGbufferBridge shaderGbufferBridge() { return gbufferBridge; }
 
     /**
      * Installs or clears the raw-stack {@link ComponentInternBridge.StackSerializer} attached to
@@ -8047,7 +6514,6 @@ public final class HostCoreRuntime {
                 if (cacheChanged) {
                     this.cachedVanillaMrcp = Arrays.copyOf(mrcp2, mrcp2.length);
                     this.cachedVanillaMrcpDigest = dig;
-                    invalidateJeiRecipeCache();
                 }
                 boolean cfgChanged = this.publishedVanillaMrcpDigest == null
                     || !Blake3.constantTimeEquals(this.publishedVanillaMrcpDigest, 0, dig, 0, Blake3.DIGEST_LEN);
@@ -8476,53 +6942,6 @@ public final class HostCoreRuntime {
         }
     }
 
-    /**
-     * Returns the lazily bound {@link VanillaJeiTransferBridge.ReflectiveHandles} for the active
-     * {@link SymbolTable} and default client {@link ClassLoader} (zero startup/idle cost).
-     */
-    public VanillaJeiTransferBridge.ReflectiveHandles jeiTransferHandles() {
-        return jeiTransferHandles(null);
-    }
-
-    /**
-     * Returns the lazily bound {@link VanillaJeiTransferBridge.ReflectiveHandles} for the active
-     * {@link SymbolTable} and {@code loader}, re-binding whenever either changes.
-     */
-    public VanillaJeiTransferBridge.ReflectiveHandles jeiTransferHandles(ClassLoader loader) {
-        SymbolTable syms = this.symbolTable;
-        ClassLoader cl = loader != null ? loader : resolveClientClassLoader(this.lastClientInstance);
-        if (syms == null || cl == null) {
-            return null;
-        }
-        VanillaJeiTransferBridge.ReflectiveHandles existing = this.jeiTransferHandles;
-        if (existing != null && this.jeiHandlesBoundSymbols == syms && this.jeiHandlesBoundLoader == cl) {
-            return existing;
-        }
-        synchronized (jeiHandlesLock) {
-            syms = this.symbolTable;
-            cl = loader != null ? loader : resolveClientClassLoader(this.lastClientInstance);
-            if (syms == null || cl == null) {
-                return null;
-            }
-            existing = this.jeiTransferHandles;
-            if (existing != null && this.jeiHandlesBoundSymbols == syms && this.jeiHandlesBoundLoader == cl) {
-                return existing;
-            }
-            VanillaJeiTransferBridge.ReflectiveHandles created;
-            try {
-                created = VanillaJeiTransferBridge.ReflectiveHandles.bind(
-                    syms, cl, MethodHandles.publicLookup(), diagRing);
-            } catch (TypeNotPresentException e) {
-                diagRing.warn("JEI_HANDLES_BIND_FAIL", "Missing type binding VanillaJeiTransferBridge: " + e.getMessage());
-                return null;
-            }
-            this.jeiHandlesBoundSymbols = syms;
-            this.jeiHandlesBoundLoader = cl;
-            this.jeiTransferHandles = created;
-            return created;
-        }
-    }
-
     /** Returns the lazily allocated 256 KiB {@code PacketArena}, or {@code null} after {@link #shutdown()}. */
     public OffHeapRegion packetArena() {
         return ensurePacketArena();
@@ -8929,12 +7348,11 @@ public final class HostCoreRuntime {
         }
     }
 
+    static final long CHANNEL_HASH_CONTAINER_TRANSFER = Xxh64.hash(ContainerTransfer.CHANNEL);
+
     static String resolvePacketChannelName(long chanHash) {
-        if (chanHash == CHANNEL_HASH_RECIPE_TRANSFER) {
-            return VanillaJeiTransferBridge.RECIPE_TRANSFER_CHANNEL;
-        }
-        if (chanHash == CHANNEL_HASH_JEI_UTILITY) {
-            return VanillaJeiTransferBridge.UTILITY_CHANNEL;
+        if (chanHash == CHANNEL_HASH_CONTAINER_TRANSFER) {
+            return ContainerTransfer.CHANNEL;
         }
         return CHANNEL_MARROW_RAW;
     }
@@ -8997,118 +7415,11 @@ public final class HostCoreRuntime {
         return notify;
     }
 
-    private boolean allowsVanillaRecipeTransfer(long senderPlayerId) {
-        if (this.activeScreenOpen) {
-            if (!dedicatedServer) {
-                return false;
-            }
-            int activePid = this.activeScreenPlayer;
-            if (activePid == 0 || (senderPlayerId != 0L && activePid == (int) senderPlayerId)) {
-                return false;
-            }
-        }
-        JeiTransferGate gate = this.jeiTransferGate;
-        if (gate != null) {
-            try {
-                if (!gate.allowsVanillaRecipeTransfer(senderPlayerId)) {
-                    return false;
-                }
-            } catch (Throwable t) {
-                rethrowIfVmError(t);
-                diagRing.warn("JEI_TRANSFER_GATE_FAIL", "JeiTransferGate threw: " + t);
-                return false;
-            }
-        }
-        return true;
-    }
-
     private boolean peekJeiC2sHeadLocked(long[] metaOut) {
         synchronized (packetArenaLock) {
             OffHeapRegion cur = this.packetArena;
             return cur != null && peekPacketArenaMeta(cur, HostAbi.PACKET_C2S_OFF, metaOut);
         }
-    }
-
-    private byte[] popJeiC2sChannelLocked(long wantChan, long[] metaOut) {
-        synchronized (packetArenaLock) {
-            OffHeapRegion cur = this.packetArena;
-            if (cur == null) {
-                return null;
-            }
-            byte[] payload = tryPopPacketArena(cur, HostAbi.PACKET_C2S_OFF, wantChan, metaOut);
-            if (payload != null) {
-                metaOut[2] = wantChan;
-            }
-            return payload;
-        }
-    }
-
-    /**
-     * Drains contiguous head-of-line JEI C2S packets ({@code marrow:recipe_transfer} and
-     * {@code marrow:jei_utility}) from {@code PacketArena} into the installed {@link JeiPayloadHandler}.
-     * Leaves unrelated channels untouched at the head of the queue, and leaves
-     * {@code marrow:recipe_transfer} untouched while a Marrow mod screen is open or when the
-     * installed {@link JeiTransferGate} rejects vanilla handling.
-     */
-    public int drainJeiC2sPackets() {
-        JeiPayloadHandler handler = this.jeiPayloadHandler;
-        if (handler == null || shutdownDone) {
-            return 0;
-        }
-        if (offHeapAddressesReady || offHeapRebindFailed) {
-            if (!hasPendingNetC2s()) {
-                return 0;
-            }
-        }
-        int drained = 0;
-        long[] meta = new long[3];
-        while (drained < MAX_DRAIN_PER_CALL && !shutdownDone) {
-            final boolean hasHead;
-            if (!offHeapAddressesReady && !offHeapRebindFailed) {
-                synchronized (ringRebindLock) {
-                    hasHead = peekJeiC2sHeadLocked(meta);
-                }
-            } else {
-                hasHead = peekJeiC2sHeadLocked(meta);
-            }
-            if (!hasHead) {
-                break;
-            }
-            long headChan = meta[2];
-            if (headChan == CHANNEL_HASH_RECIPE_TRANSFER) {
-                long peekSender = Integer.toUnsignedLong((int) meta[0]);
-                if (!allowsVanillaRecipeTransfer(peekSender)) {
-                    break;
-                }
-            } else if (headChan != CHANNEL_HASH_JEI_UTILITY) {
-                break;
-            }
-            final byte[] payload;
-            if (!offHeapAddressesReady && !offHeapRebindFailed) {
-                synchronized (ringRebindLock) {
-                    payload = popJeiC2sChannelLocked(headChan, meta);
-                }
-            } else {
-                payload = popJeiC2sChannelLocked(headChan, meta);
-            }
-            if (payload == null) {
-                break;
-            }
-            long senderId = Integer.toUnsignedLong((int) meta[0]);
-            String channel = meta[2] == CHANNEL_HASH_RECIPE_TRANSFER
-                ? VanillaJeiTransferBridge.RECIPE_TRANSFER_CHANNEL
-                : VanillaJeiTransferBridge.UTILITY_CHANNEL;
-            drained++;
-            try {
-                handler.onJeiPayload(senderId, channel, payload, 0, payload.length);
-            } catch (Throwable t) {
-                if (t instanceof VirtualMachineError) {
-                    throw (VirtualMachineError) t;
-                }
-                diagRing.error("JEI_PAYLOAD_HANDLER_FAIL", "JeiPayloadHandler failed channel='" + channel + "': " + t);
-            }
-        }
-        return drained;
     }
 
     private static void ringWriteBytes(
@@ -9271,145 +7582,6 @@ public final class HostCoreRuntime {
         return out;
     }
 
-    /**
-     * Decodes a v1/v2 vanilla JEI transfer payload ({@code decodeCompat}), executes it through
-     * {@link VanillaJeiTransferBridge#executeTransfer}, and sends the encoded 48-byte
-     * {@link VanillaJeiTransferBridge.JeiTransferResultS2c} back via {@link #sendNetS2c}.
-     */
-    public VanillaJeiTransferBridge.TransferResult dispatchJeiTransfer(
-        byte[] payload,
-        int off,
-        int len,
-        Object player,
-        long authoritativePlayerId,
-        Object menu,
-        VanillaJeiTransferBridge.ItemIdentityResolver itemResolver,
-        int currentRevision,
-        boolean canReach,
-        ClassLoader loader
-    ) {
-        final VanillaJeiTransferBridge.JeiTransferC2sV2 pkt;
-        try {
-            pkt = VanillaJeiTransferBridge.JeiTransferC2sV2.decodeCompat(payload, off, len);
-        } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
-            diagRing.warn("JEI_TRANSFER_BAD_PAYLOAD", "Rejected JEI transfer payload: " + e.getMessage());
-            return new VanillaJeiTransferBridge.TransferResult(
-                VanillaJeiTransferBridge.JeiTransferStatus.INVALID_REQUEST,
-                VanillaJeiTransferBridge.TransferMode.CRAFT_ONE,
-                false, 0, 0, -1, 0L, 0L, 0, currentRevision
-            );
-        }
-        long targetPid = authoritativePlayerId != 0L ? authoritativePlayerId : pkt.playerEntityId;
-        if (player == null) {
-            return failAndSendJeiTransfer(
-                targetPid, pkt, VanillaJeiTransferBridge.JeiTransferStatus.INVALID_REQUEST, currentRevision);
-        }
-        if (authoritativePlayerId != 0L && pkt.playerEntityId != 0L && pkt.playerEntityId != authoritativePlayerId) {
-            diagRing.warn(
-                "JEI_TRANSFER_PLAYER_MISMATCH",
-                "Rejected JEI transfer player mismatch: pkt=" + pkt.playerEntityId + " auth=" + authoritativePlayerId
-            );
-            return failAndSendJeiTransfer(
-                authoritativePlayerId, pkt, VanillaJeiTransferBridge.JeiTransferStatus.INVALID_REQUEST, currentRevision);
-        }
-        SymbolTable syms = this.symbolTable;
-        VanillaJeiTransferBridge.VanillaMenuLayout layout =
-            VanillaJeiTransferBridge.VanillaMenuLayout.classify(menu, syms);
-        if (layout == null) {
-            return failAndSendJeiTransfer(
-                targetPid, pkt, VanillaJeiTransferBridge.JeiTransferStatus.INVALID_TARGET, currentRevision);
-        }
-        JeiRecipeResolver resolver = this.jeiRecipeResolver;
-        ResolvedJeiRecipe recipe = resolver != null
-            ? resolver.resolveRecipe(pkt.recipeId, pkt.categoryHash, layout)
-            : null;
-        if (recipe == null) {
-            return failAndSendJeiTransfer(
-                targetPid, pkt, VanillaJeiTransferBridge.JeiTransferStatus.INVALID_REQUEST, currentRevision);
-        }
-        ClassLoader useCl = loader != null ? loader : player.getClass().getClassLoader();
-        VanillaJeiTransferBridge.ReflectiveHandles handles = jeiTransferHandles(useCl);
-        if (handles == null || !handles.isMenuReady() || itemResolver == null) {
-            diagRing.warn("JEI_TRANSFER_UNBOUND", "VanillaJeiTransferBridge menu handles or itemResolver unavailable");
-            return failAndSendJeiTransfer(
-                targetPid, pkt, VanillaJeiTransferBridge.JeiTransferStatus.INVALID_TARGET, currentRevision);
-        }
-        VanillaJeiTransferBridge.ReflectiveMenuOps ops = new VanillaJeiTransferBridge.ReflectiveMenuOps(
-            handles, menu, player, itemResolver, currentRevision, diagRing
-        );
-        VanillaJeiTransferBridge.TransferRequest req = new VanillaJeiTransferBridge.TransferRequest(
-            targetPid, pkt.screenId, true, pkt.screenRev, pkt.recipeId, pkt.categoryHash,
-            pkt.mode, pkt.allowPartialGhost, canReach, recipe.width, recipe.height
-        );
-        VanillaJeiTransferBridge.TransferResult result =
-            VanillaJeiTransferBridge.executeTransfer(ops, layout, req, recipe.slots, diagRing);
-        byte[] s2c = result.toPacket(targetPid, pkt.screenId, pkt.recipeId).encode();
-        sendNetS2c(targetPid, VanillaJeiTransferBridge.RECIPE_TRANSFER_CHANNEL, s2c, 0, s2c.length);
-        return result;
-    }
-
-    private VanillaJeiTransferBridge.TransferResult failAndSendJeiTransfer(
-        long targetPid,
-        VanillaJeiTransferBridge.JeiTransferC2sV2 pkt,
-        VanillaJeiTransferBridge.JeiTransferStatus status,
-        int currentRevision
-    ) {
-        VanillaJeiTransferBridge.TransferResult res = new VanillaJeiTransferBridge.TransferResult(
-            status, pkt.mode, false, 0, 0, -1, 0L, 0L, 0, currentRevision
-        );
-        byte[] s2c = res.toPacket(targetPid, pkt.screenId, pkt.recipeId).encode();
-        sendNetS2c(targetPid, VanillaJeiTransferBridge.RECIPE_TRANSFER_CHANNEL, s2c, 0, s2c.length);
-        return res;
-    }
-
-    void invalidateJeiRecipeCache() {
-        synchronized (jeiRecipeCacheLock) {
-            jeiRecipeCacheDirty = true;
-            cachedMrcpSourceKey = null;
-            cachedMrcpDigest = null;
-            cachedMrcpIndex = null;
-        }
-    }
-
-    ResolvedJeiRecipe resolveMrcpJeiRecipe(
-        int recipeId,
-        long categoryHash,
-        VanillaJeiTransferBridge.VanillaMenuLayout layout
-    ) {
-        MrcpJeiIndex index = loadMrcpJeiIndex();
-        if (index == null) {
-            return null;
-        }
-        return index.resolve(recipeId, categoryHash, layout);
-    }
-
-    static boolean layoutMatchesMrcpType(VanillaJeiTransferBridge.VanillaMenuLayout layout, int mrcpType) {
-        if (layout == null) {
-            return false;
-        }
-        switch (mrcpType) {
-            case 0: // SHAPED
-            case 1: // SHAPELESS
-                return layout == VanillaJeiTransferBridge.VanillaMenuLayout.CRAFTING
-                    || layout == VanillaJeiTransferBridge.VanillaMenuLayout.INVENTORY;
-            case 2: // SMELTING
-                return layout == VanillaJeiTransferBridge.VanillaMenuLayout.FURNACE;
-            case 3: // BLASTING
-                return layout == VanillaJeiTransferBridge.VanillaMenuLayout.BLAST_FURNACE;
-            case 4: // SMOKING
-                return layout == VanillaJeiTransferBridge.VanillaMenuLayout.SMOKER;
-            case 6: // STONECUTTING
-                return layout == VanillaJeiTransferBridge.VanillaMenuLayout.STONECUTTER;
-            case 7: // SMITHING
-                return layout == VanillaJeiTransferBridge.VanillaMenuLayout.SMITHING;
-            case 8: // BREWING
-                return layout == VanillaJeiTransferBridge.VanillaMenuLayout.BREWING_STAND
-                    || layout == VanillaJeiTransferBridge.VanillaMenuLayout.BREWING_STAND_17;
-            default:
-                return false;
-        }
-    }
-
     private static void addUniqueMrcpSection(List<byte[]> sections, List<byte[]> digests, byte[] sec) {
         if (sec == null || sec.length < 4 || Xxh64.le32(sec, 0) != MRCP2_MAGIC) {
             return;
@@ -9422,72 +7594,6 @@ public final class HostCoreRuntime {
         }
         digests.add(dig);
         sections.add(sec);
-    }
-
-    private MrcpJeiIndex loadMrcpJeiIndex() {
-        byte[] queried = backend.isBound() ? queryBytes(HostAbi.QUERY_CLOT_SECTION, SECT_RECIPE_GRAPH) : null;
-        if (queried != null && (queried.length < 4 || Xxh64.le32(queried, 0) != MRCP2_MAGIC)) {
-            queried = null;
-        }
-        byte[] queriedDigest = queried != null ? blake3Digest(queried) : null;
-        byte[] vanilla = this.cachedVanillaMrcp;
-        byte[] vanillaDigest = this.cachedVanillaMrcpDigest;
-        List<Path> clots = activeClotPaths();
-        if (queried == null && vanilla == null && clots.isEmpty()) {
-            return null;
-        }
-        StringBuilder keySb = new StringBuilder("mrcp:");
-        if (queriedDigest != null) {
-            keySb.append("q=").append(toLowerHex(queriedDigest)).append(';');
-        }
-        for (int i = 0; i < clots.size(); i++) {
-            Path clot = clots.get(i);
-            keySb.append(clot.toString()).append(':');
-            try {
-                keySb.append(Files.size(clot)).append(':').append(Files.getLastModifiedTime(clot).toMillis());
-            } catch (IOException e) {
-                keySb.append("missing");
-            }
-            keySb.append(';');
-        }
-        if (vanilla != null && vanillaDigest != null) {
-            keySb.append("v=").append(toLowerHex(vanillaDigest)).append(';');
-        }
-        String sourceKey = keySb.toString();
-        synchronized (jeiRecipeCacheLock) {
-            if (!jeiRecipeCacheDirty && sourceKey.equals(cachedMrcpSourceKey)) {
-                return cachedMrcpIndex;
-            }
-        }
-        List<byte[]> sections = new ArrayList<byte[]>(clots.size() + 2);
-        List<byte[]> digests = new ArrayList<byte[]>(clots.size() + 2);
-        if (queried != null) {
-            digests.add(queriedDigest);
-            sections.add(queried);
-        }
-        for (int i = 0; i < clots.size(); i++) {
-            Path clot = clots.get(i);
-            try {
-                byte[] sec = ClotReader.readSection(clot, SECT_RECIPE_GRAPH);
-                addUniqueMrcpSection(sections, digests, sec);
-            } catch (IOException | IllegalArgumentException e) {
-                diagRing.warn(
-                    "JEI_MRCP_READ_FAIL",
-                    "Failed reading SECT_RECIPE_GRAPH from " + clot + ": " + e.getMessage()
-                );
-            }
-        }
-        if (vanilla != null) {
-            addUniqueMrcpSection(sections, digests, vanilla);
-        }
-        MrcpJeiIndex parsed = sections.isEmpty() ? null : MrcpJeiIndex.parseAll(sections, diagRing);
-        synchronized (jeiRecipeCacheLock) {
-            cachedMrcpSourceKey = sourceKey;
-            cachedMrcpDigest = queriedDigest;
-            cachedMrcpIndex = parsed;
-            jeiRecipeCacheDirty = false;
-        }
-        return parsed;
     }
 
     private static final int MRCP2_MAGIC = 0x3243524D;
@@ -9511,460 +7617,6 @@ public final class HostCoreRuntime {
     private static final int MRCP2_COMPACT_OUT_STRIDE = 16;
     private static final int MRCP2_COMPACT_SHAPED_STRIDE = 40;
     private static final int MRCP2_COMPACT_ATOM_ITEM = 0;
-
-    private static final class MrcpJeiEntry {
-        final int mrcpType;
-        final long categoryHash;
-        final ResolvedJeiRecipe recipe;
-
-        MrcpJeiEntry(int mrcpType, long categoryHash, ResolvedJeiRecipe recipe) {
-            this.mrcpType = mrcpType;
-            this.categoryHash = categoryHash;
-            this.recipe = recipe;
-        }
-
-        boolean matches(long reqCategoryHash, VanillaJeiTransferBridge.VanillaMenuLayout layout) {
-            if (!layoutMatchesMrcpType(layout, mrcpType)) {
-                return false;
-            }
-            if (reqCategoryHash == 0L) {
-                return true;
-            }
-            if (categoryHash != 0L && categoryHash == reqCategoryHash) {
-                return true;
-            }
-            return layout != null && layout.defaultCategoryHash() == reqCategoryHash;
-        }
-    }
-
-    private static final class MrcpJeiIndex {
-        private final Map<Integer, MrcpJeiEntry> byId = new HashMap<Integer, MrcpJeiEntry>();
-        private final List<MrcpJeiEntry> byIndex = new ArrayList<MrcpJeiEntry>();
-
-        ResolvedJeiRecipe resolve(
-            int recipeId,
-            long categoryHash,
-            VanillaJeiTransferBridge.VanillaMenuLayout layout
-        ) {
-            MrcpJeiEntry hit = byId.get(Integer.valueOf(recipeId));
-            if (hit != null && hit.matches(categoryHash, layout)) {
-                return hit.recipe;
-            }
-            if (recipeId >= 0 && recipeId < byIndex.size()) {
-                MrcpJeiEntry idxHit = byIndex.get(recipeId);
-                if (idxHit != null && idxHit.matches(categoryHash, layout)) {
-                    return idxHit.recipe;
-                }
-            }
-            return null;
-        }
-
-        static MrcpJeiIndex parseAll(List<byte[]> blobs, HostDiagRing diag) {
-            MrcpJeiIndex index = new MrcpJeiIndex();
-            boolean any = false;
-            for (int i = 0; i < blobs.size(); i++) {
-                byte[] raw = blobs.get(i);
-                if (raw == null || raw.length < 8) {
-                    continue;
-                }
-                try {
-                    if (Xxh64.le32(raw, 0) != MRCP2_MAGIC || Xxh64.le32(raw, 4) != MRCP2_VERSION) {
-                        continue;
-                    }
-                    MrcpJeiIndex staged = new MrcpJeiIndex();
-                    if (staged.parseSigned(raw) || staged.parseCompact(raw)) {
-                        index.mergeFrom(staged);
-                        any = true;
-                    }
-                } catch (IllegalArgumentException e) {
-                    diag.warn("JEI_MRCP_INVALID", "Ignored invalid MRCP2 recipe graph: " + e.getMessage());
-                }
-            }
-            return any ? index : null;
-        }
-
-        private void mergeFrom(MrcpJeiIndex other) {
-            for (Map.Entry<Integer, MrcpJeiEntry> e : other.byId.entrySet()) {
-                if (!byId.containsKey(e.getKey())) {
-                    byId.put(e.getKey(), e.getValue());
-                }
-            }
-            byIndex.addAll(other.byIndex);
-        }
-
-        private boolean parseSigned(byte[] raw) {
-            if (raw.length < MRCP2_SIGNED_HDR) {
-                return false;
-            }
-            int flags = Xxh64.le32(raw, 12);
-            long total = Xxh64.le64(raw, 16);
-            if (flags != MRCP2_FLAG_BLAKE3 || total != raw.length
-                || (total & (MRCP2_ALIGN - 1L)) != 0L
-                || Xxh64.le32(raw, 84) != 0 || Xxh64.le64(raw, 88) != 0L) {
-                return false;
-            }
-            Blake3.Hasher hasher = new Blake3.Hasher();
-            hasher.update(raw, 0, MRCP2_DIGEST_OFF);
-            if (raw.length > MRCP2_SIGNED_HDR) {
-                hasher.update(raw, MRCP2_SIGNED_HDR, raw.length - MRCP2_SIGNED_HDR);
-            }
-            byte[] digest = hasher.digest();
-            if (!Blake3.constantTimeEquals(digest, 0, raw, MRCP2_DIGEST_OFF, Blake3.DIGEST_LEN)) {
-                throw new IllegalArgumentException("signed MRCP2 BLAKE3 digest mismatch");
-            }
-            long recCnt = Integer.toUnsignedLong(Xxh64.le32(raw, 8));
-            long ingCnt = Integer.toUnsignedLong(Xxh64.le32(raw, 24));
-            long outCnt = Integer.toUnsignedLong(Xxh64.le32(raw, 28));
-            long recOff = Integer.toUnsignedLong(Xxh64.le32(raw, 32));
-            long ingOff = Integer.toUnsignedLong(Xxh64.le32(raw, 36));
-            long outOff = Integer.toUnsignedLong(Xxh64.le32(raw, 40));
-            long patOff = Integer.toUnsignedLong(Xxh64.le32(raw, 44));
-            long patCnt = Integer.toUnsignedLong(Xxh64.le32(raw, 48));
-            checkSpan(recOff, recCnt, MRCP2_REC_STRIDE, total);
-            checkSpan(ingOff, ingCnt, MRCP2_ING_STRIDE, total);
-            checkSpan(outOff, outCnt, MRCP2_OUT_STRIDE, total);
-            checkSpan(patOff, patCnt, MRCP2_PAT_STRIDE, total);
-
-            for (int i = 0; i < (int) recCnt; i++) {
-                int ro = (int) recOff + i * MRCP2_REC_STRIDE;
-                int rid = Xxh64.le32(raw, ro);
-                int rtype = raw[ro + 14] & 0xFF;
-                long catHash = Xxh64.le64(raw, ro + 24);
-                long inOff = Integer.toUnsignedLong(Xxh64.le32(raw, ro + 32));
-                int inLen = (raw[ro + 36] & 0xFF) | ((raw[ro + 37] & 0xFF) << 8);
-                int outLen = (raw[ro + 38] & 0xFF) | ((raw[ro + 39] & 0xFF) << 8);
-                long oOff = Integer.toUnsignedLong(Xxh64.le32(raw, ro + 40));
-                int patIdx = Xxh64.le32(raw, ro + 44);
-                if (inOff > ingCnt || inLen > ingCnt - inOff || oOff > outCnt || outLen > outCnt - oOff) {
-                    throw new IllegalArgumentException("signed MRCP2 recipe span out of bounds");
-                }
-                ResolvedJeiRecipe resolved = decodeSignedRecipe(
-                    raw, rtype, ingOff, inOff, inLen, patOff, patCnt, patIdx
-                );
-                if (resolved != null) {
-                    Integer key = Integer.valueOf(rid);
-                    if (!byId.containsKey(key)) {
-                        byId.put(key, new MrcpJeiEntry(rtype, catHash, resolved));
-                    }
-                }
-            }
-            return true;
-        }
-
-        private static ResolvedJeiRecipe decodeSignedRecipe(
-            byte[] raw, int rtype, long ingOff, long inOff, int inLen, long patOff, long patCnt, int patIdx
-        ) {
-            if (rtype == 0) {
-                long patIdxU = Integer.toUnsignedLong(patIdx);
-                if (patIdx == MRCP2_NO_PATTERN || patIdxU >= patCnt) {
-                    return null;
-                }
-                int po = (int) (patOff + patIdxU * MRCP2_PAT_STRIDE);
-                int gw = raw[po] & 0xFF;
-                int gh = raw[po + 1] & 0xFF;
-                int tagMask = (raw[po + 4] & 0xFF) | ((raw[po + 5] & 0xFF) << 8);
-                if (gw < 1 || gw > 3 || gh < 1 || gh > 3) {
-                    return null;
-                }
-                int n = gw * gh;
-                VanillaJeiTransferBridge.RecipeSlot[] slots = new VanillaJeiTransferBridge.RecipeSlot[n];
-                for (int c = 0; c < n; c++) {
-                    if ((tagMask & (1 << c)) != 0) {
-                        return null;
-                    }
-                    long key = Xxh64.le64(raw, po + 8 + c * 8);
-                    slots[c] = key == 0L
-                        ? VanillaJeiTransferBridge.RecipeSlot.empty(c)
-                        : VanillaJeiTransferBridge.RecipeSlot.exact(c, key, 1);
-                }
-                return new ResolvedJeiRecipe(slots, gw, gh);
-            }
-            if (inLen <= 0 || inLen > 64) {
-                return null;
-            }
-            VanillaJeiTransferBridge.RecipeSlot[] slots = new VanillaJeiTransferBridge.RecipeSlot[inLen];
-            for (int k = 0; k < inLen; k++) {
-                int io = (int) (ingOff + (inOff + k) * MRCP2_ING_STRIDE);
-                long key = Xxh64.le64(raw, io);
-                long countL = Xxh64.le64(raw, io + 8);
-                int iflags = raw[io + 16] & 0xFF;
-                int slotIdx = raw[io + 17] & 0xFF;
-                if ((iflags & MRCP2_ING_FLAG_IS_TAG) != 0 || key == 0L || countL <= 0L) {
-                    return null;
-                }
-                int count = (int) Math.min((long) VanillaJeiTransferBridge.DEFAULT_MAX_STACK, countL);
-                int localIdx = (slotIdx != MRCP2_SLOT_ANY && slotIdx < 64) ? slotIdx : k;
-                slots[k] = VanillaJeiTransferBridge.RecipeSlot.exact(localIdx, key, count);
-            }
-            return new ResolvedJeiRecipe(slots, 0, 0);
-        }
-
-        private boolean parseCompact(byte[] raw) {
-            long n = raw.length;
-            if (n < MRCP2_COMPACT_MIN || Xxh64.le32(raw, 56) != MRCP2_COMPACT_HDR) {
-                return false;
-            }
-            long rn = Integer.toUnsignedLong(Xxh64.le32(raw, 8));
-            long sln = Integer.toUnsignedLong(Xxh64.le32(raw, 12));
-            long an = Integer.toUnsignedLong(Xxh64.le32(raw, 16));
-            long on = Integer.toUnsignedLong(Xxh64.le32(raw, 20));
-            long shn = Integer.toUnsignedLong(Xxh64.le32(raw, 24));
-            long okn = Integer.toUnsignedLong(Xxh64.le32(raw, 28));
-            long oen = Integer.toUnsignedLong(Xxh64.le32(raw, 32));
-            long ikn = Integer.toUnsignedLong(Xxh64.le32(raw, 36));
-            long ien = Integer.toUnsignedLong(Xxh64.le32(raw, 40));
-            long pln = Integer.toUnsignedLong(Xxh64.le32(raw, 44));
-            long cur = MRCP2_COMPACT_HDR;
-            if (rn > 1_000_000L || rn > (n - cur) / MRCP2_COMPACT_REC_STRIDE) {
-                throw new IllegalArgumentException("compact MRCP2 recipes span out of bounds");
-            }
-            long slotsOff = cur + rn * MRCP2_COMPACT_REC_STRIDE;
-            if (sln > (n - slotsOff) / MRCP2_COMPACT_SLOT_STRIDE) {
-                throw new IllegalArgumentException("compact MRCP2 slots span out of bounds");
-            }
-            long atomsOff = slotsOff + sln * MRCP2_COMPACT_SLOT_STRIDE;
-            if (an > (n - atomsOff) / MRCP2_COMPACT_ATOM_STRIDE) {
-                throw new IllegalArgumentException("compact MRCP2 atoms span out of bounds");
-            }
-            long outsOff = atomsOff + an * MRCP2_COMPACT_ATOM_STRIDE;
-            if (on > (n - outsOff) / MRCP2_COMPACT_OUT_STRIDE) {
-                throw new IllegalArgumentException("compact MRCP2 outputs span out of bounds");
-            }
-            long shapedOff = outsOff + on * MRCP2_COMPACT_OUT_STRIDE;
-            if (shn > (n - shapedOff) / MRCP2_COMPACT_SHAPED_STRIDE) {
-                throw new IllegalArgumentException("compact MRCP2 shaped span out of bounds");
-            }
-            long okKeysOff = shapedOff + shn * MRCP2_COMPACT_SHAPED_STRIDE;
-            if (okn > (n - okKeysOff) / 8L) {
-                throw new IllegalArgumentException("compact MRCP2 output CSR keys out of bounds");
-            }
-            long okOffsOff = okKeysOff + okn * 8L;
-            if (okn + 1L > (n - okOffsOff) / 4L) {
-                throw new IllegalArgumentException("compact MRCP2 output CSR offsets out of bounds");
-            }
-            long okEdgesOff = okOffsOff + (okn + 1L) * 4L;
-            if (oen > (n - okEdgesOff) / 4L) {
-                throw new IllegalArgumentException("compact MRCP2 output CSR edges out of bounds");
-            }
-            long ikKeysOff = okEdgesOff + oen * 4L;
-            if (ikn > (n - ikKeysOff) / 8L) {
-                throw new IllegalArgumentException("compact MRCP2 input CSR keys out of bounds");
-            }
-            long ikOffsOff = ikKeysOff + ikn * 8L;
-            if (ikn + 1L > (n - ikOffsOff) / 4L) {
-                throw new IllegalArgumentException("compact MRCP2 input CSR offsets out of bounds");
-            }
-            long ikEdgesOff = ikOffsOff + (ikn + 1L) * 4L;
-            if (ien > (n - ikEdgesOff) / 4L) {
-                throw new IllegalArgumentException("compact MRCP2 input CSR edges out of bounds");
-            }
-            long payloadOff = ikEdgesOff + ien * 4L;
-            long declaredPayloadOff = Integer.toUnsignedLong(Xxh64.le32(raw, 60));
-            if (declaredPayloadOff != payloadOff || pln != n - payloadOff) {
-                throw new IllegalArgumentException("compact MRCP2 payload offset mismatch");
-            }
-            for (int i = 0; i < (int) rn; i++) {
-                int ro = (int) (MRCP2_COMPACT_HDR + (long) i * MRCP2_COMPACT_REC_STRIDE);
-                long idHash = Xxh64.le64(raw, ro);
-                long typeHash = Xxh64.le64(raw, ro + 8);
-                long inOff = Integer.toUnsignedLong(Xxh64.le32(raw, ro + 16));
-                int shapedIdx = Xxh64.le32(raw, ro + 24);
-                int kind = raw[ro + 48] & 0xFF;
-                int inLen = raw[ro + 49] & 0xFF;
-                if (inOff > sln || inLen > sln - inOff) {
-                    throw new IllegalArgumentException("compact MRCP2 recipe input span out of bounds");
-                }
-                int mrcpType = kind == 8 ? 7 : (kind == 9 ? 10 : kind);
-                ResolvedJeiRecipe resolved = decodeCompactRecipe(
-                    raw, mrcpType, slotsOff, sln, atomsOff, an, shapedOff, shn, inOff, inLen, shapedIdx
-                );
-                MrcpJeiEntry entry = resolved != null ? new MrcpJeiEntry(mrcpType, typeHash, resolved) : null;
-                byIndex.add(entry);
-                if (entry != null) {
-                    Integer key = Integer.valueOf((int) idHash);
-                    if (!byId.containsKey(key)) {
-                        byId.put(key, entry);
-                    }
-                }
-            }
-            return true;
-        }
-
-        private static ResolvedJeiRecipe decodeCompactRecipe(
-            byte[] raw,
-            int mrcpType,
-            long slotsOff,
-            long sln,
-            long atomsOff,
-            long an,
-            long shapedOff,
-            long shn,
-            long inOff,
-            int inLen,
-            int shapedIdx
-        ) {
-            if (mrcpType == 0) {
-                long shIdxU = Integer.toUnsignedLong(shapedIdx);
-                if (shapedIdx == MRCP2_NO_PATTERN || shIdxU >= shn) {
-                    return null;
-                }
-                int po = (int) (shapedOff + shIdxU * MRCP2_COMPACT_SHAPED_STRIDE);
-                int gw = raw[po] & 0xFF;
-                int gh = raw[po + 1] & 0xFF;
-                if (gw < 1 || gw > 3 || gh < 1 || gh > 3) {
-                    return null;
-                }
-                int cells = gw * gh;
-                VanillaJeiTransferBridge.RecipeSlot[] slots = new VanillaJeiTransferBridge.RecipeSlot[cells];
-                for (int c = 0; c < cells; c++) {
-                    int localSlot = Xxh64.le32(raw, po + 4 + c * 4);
-                    if (localSlot == MRCP2_NO_PATTERN) {
-                        slots[c] = VanillaJeiTransferBridge.RecipeSlot.empty(c);
-                    } else if (localSlot < 0 || localSlot >= inLen) {
-                        return null;
-                    } else {
-                        VanillaJeiTransferBridge.RecipeSlot rs = decodeCompactSlot(
-                            raw, slotsOff, sln, atomsOff, an, inOff + localSlot, c
-                        );
-                        if (rs == null) {
-                            return null;
-                        }
-                        slots[c] = rs;
-                    }
-                }
-                return new ResolvedJeiRecipe(slots, gw, gh);
-            }
-            if (inLen <= 0 || inLen > 64) {
-                return null;
-            }
-            VanillaJeiTransferBridge.RecipeSlot[] slots = new VanillaJeiTransferBridge.RecipeSlot[inLen];
-            for (int k = 0; k < inLen; k++) {
-                int so = (int) (slotsOff + (inOff + k) * MRCP2_COMPACT_SLOT_STRIDE);
-                int slotIdx = raw[so + 6] & 0xFF;
-                int localIdx = slotIdx < 64 ? slotIdx : k;
-                VanillaJeiTransferBridge.RecipeSlot rs = decodeCompactSlot(
-                    raw, slotsOff, sln, atomsOff, an, inOff + k, localIdx
-                );
-                if (rs == null) {
-                    return null;
-                }
-                slots[k] = rs;
-            }
-            return new ResolvedJeiRecipe(slots, 0, 0);
-        }
-
-        private static VanillaJeiTransferBridge.RecipeSlot decodeCompactSlot(
-            byte[] raw, long slotsOff, long sln, long atomsOff, long an, long globalSlot, int localIdx
-        ) {
-            if (globalSlot < 0L || globalSlot >= sln) {
-                return null;
-            }
-            int so = (int) (slotsOff + globalSlot * MRCP2_COMPACT_SLOT_STRIDE);
-            long atomOff = Integer.toUnsignedLong(Xxh64.le32(raw, so));
-            int atomLen = (raw[so + 4] & 0xFF) | ((raw[so + 5] & 0xFF) << 8);
-            if (atomLen <= 0 || atomOff > an || atomLen > an - atomOff) {
-                return null;
-            }
-            long[] hashes = new long[atomLen];
-            int count = 1;
-            for (int i = 0; i < atomLen; i++) {
-                int ao = (int) (atomsOff + (atomOff + i) * MRCP2_COMPACT_ATOM_STRIDE);
-                long idHash = Xxh64.le64(raw, ao);
-                int akind = raw[ao + 8] & 0xFF;
-                long acount = Integer.toUnsignedLong(Xxh64.le32(raw, ao + 12));
-                if (akind != MRCP2_COMPACT_ATOM_ITEM || idHash == 0L) {
-                    return null;
-                }
-                hashes[i] = idHash;
-                if (i == 0 && acount > 0L) {
-                    count = (int) Math.min((long) VanillaJeiTransferBridge.DEFAULT_MAX_STACK, acount);
-                }
-            }
-            return atomLen == 1
-                ? VanillaJeiTransferBridge.RecipeSlot.exact(localIdx, hashes[0], count)
-                : VanillaJeiTransferBridge.RecipeSlot.anyOf(localIdx, hashes, count);
-        }
-
-        private static void checkSpan(long off, long count, int stride, long total) {
-            if (count == 0L) {
-                if (off != 0L && (off < MRCP2_SIGNED_HDR || (off & (MRCP2_ALIGN - 1L)) != 0L || off > total)) {
-                    throw new IllegalArgumentException("signed MRCP2 empty table offset invalid");
-                }
-                return;
-            }
-            if (count > 1_000_000L || off < MRCP2_SIGNED_HDR || (off & (MRCP2_ALIGN - 1L)) != 0L) {
-                throw new IllegalArgumentException("signed MRCP2 table misaligned or too large");
-            }
-            long bytes = count * (long) stride;
-            if (off > total || bytes > total - off) {
-                throw new IllegalArgumentException("signed MRCP2 table span out of bounds");
-            }
-        }
-    }
-
-    /**
-     * Decodes a {@code JUT1} (24 B), {@code JUT2} (32 B), or {@code JUP1} (36 B) JEI utility payload
-     * and executes it through {@link VanillaJeiTransferBridge#executeUtility} respecting
-     * {@link #isJeiCheatEnabled()} and the fail-closed OP level 2 / Creative gate.
-     *
-     * <p>{@code JUT2} payloads decode through {@link VanillaJeiTransferBridge.UtilityRequest#decodeJut2},
-     * preserving {@code key}, {@code count}, and {@code metaId} (dropping {@code kind}, {@code target},
-     * and {@code hotbarSlot} until {@link VanillaJeiTransferBridge.UtilityOps} supports extended placement).
-     */
-    public VanillaJeiTransferBridge.UtilityResult dispatchJeiUtility(
-        byte[] payload,
-        int off,
-        int len,
-        Object player,
-        Object menu,
-        VanillaJeiTransferBridge.ItemIdentityResolver itemResolver,
-        ClassLoader loader
-    ) {
-        final VanillaJeiTransferBridge.UtilityRequest req;
-        try {
-            if (len == VanillaJeiTransferBridge.UTILITY_PKT_BYTES) {
-                req = VanillaJeiTransferBridge.UtilityEnvelope.decode(payload, off, len).request;
-            } else if (len == VanillaJeiTransferBridge.UTILITY_GIVE_EX_BYTES) {
-                req = VanillaJeiTransferBridge.UtilityRequest.decodeJut2(payload, off, len);
-            } else if (len == VanillaJeiTransferBridge.UTILITY_PACKET_BYTES) {
-                req = VanillaJeiTransferBridge.UtilityRequest.decodeJut1(payload, off, len);
-            } else {
-                diagRing.warn("JEI_UTILITY_BAD_PAYLOAD", "Invalid JEI utility payload length: " + len);
-                return new VanillaJeiTransferBridge.UtilityResult(
-                    VanillaJeiTransferBridge.UTILITY_STATUS_BAD_REQUEST,
-                    null,
-                    "Invalid utility payload length: " + len
-                );
-            }
-        } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
-            diagRing.warn("JEI_UTILITY_BAD_PAYLOAD", "Rejected JEI utility payload: " + e.getMessage());
-            return new VanillaJeiTransferBridge.UtilityResult(
-                VanillaJeiTransferBridge.UTILITY_STATUS_BAD_REQUEST, null, e.getMessage()
-            );
-        }
-        if (player == null) {
-            diagRing.warn("JEI_UTILITY_NO_PLAYER", "Rejected JEI utility action=" + req.action + ": player is null");
-            return new VanillaJeiTransferBridge.UtilityResult(
-                VanillaJeiTransferBridge.UTILITY_STATUS_UNAVAILABLE, req.action, "Player unavailable"
-            );
-        }
-        ClassLoader useCl = loader != null ? loader : player.getClass().getClassLoader();
-        VanillaJeiTransferBridge.ReflectiveHandles handles = jeiTransferHandles(useCl);
-        if (handles == null) {
-            return new VanillaJeiTransferBridge.UtilityResult(
-                VanillaJeiTransferBridge.UTILITY_STATUS_UNAVAILABLE, req.action, "Utility handles unavailable"
-            );
-        }
-        VanillaJeiTransferBridge.ReflectiveUtilityOps ops = new VanillaJeiTransferBridge.ReflectiveUtilityOps(
-            handles, player, menu, itemResolver, diagRing
-        );
-        VanillaJeiTransferBridge.UtilityResult res =
-            VanillaJeiTransferBridge.executeUtility(ops, req, this.jeiCheatEnabled);
-        if (res.statusCode == VanillaJeiTransferBridge.UTILITY_STATUS_FORBIDDEN) {
-            diagRing.warn("JEI_UTILITY_DENIED", "Denied JEI utility action=" + req.action + ": " + res.message);
-        }
-        return res;
-    }
 
     /** Extracts raw bytes from a custom payload object ({@code byte[]}, {@code ByteBuffer}, or Netty {@code ByteBuf}). */
     static byte[] extractRawPayloadBytes(Object raw) {
@@ -10195,486 +7847,6 @@ public final class HostCoreRuntime {
         synchronized (chunkIngestConsumerLock) {
             OffHeapRegion ring = chunkIngestRing;
             return ring != null && ChunkIngestBridge.readSection(ring, out);
-        }
-    }
-
-    /**
-     * Isolated nested class referencing {@code com.marrow.bridge.MarrowBridge} so
-     * {@link HostCoreRuntime} can be loaded (for example during {@code --self-test})
-     * before the bridge JAR is linked onto the bootstrap classpath.
-     */
-    private static final class LazyGbufferGlCallbacks implements ShaderGbufferBridge.GlCallbacks {
-        private final int mcVersion;
-        private final HostDiagRing diag;
-        private volatile ShaderGbufferBridge.GlCallbacks delegate;
-        private volatile boolean bindAttempted;
-        private volatile boolean boundWithClient;
-
-        LazyGbufferGlCallbacks(int mcVersion, HostDiagRing diag) {
-            this.mcVersion = mcVersion;
-            this.diag = diag;
-        }
-
-        boolean isBoundFor(Object clientInstance) {
-            boolean hasClient = clientInstance != null;
-            if (delegate != null && boundWithClient) {
-                return true;
-            }
-            return bindAttempted && (!hasClient || boundWithClient);
-        }
-
-        synchronized void setDelegateForTest(ShaderGbufferBridge.GlCallbacks cb) {
-            this.delegate = cb;
-            this.bindAttempted = (cb != null);
-            this.boundWithClient = (cb != null);
-        }
-
-        synchronized void ensureBound(Object clientInstance) {
-            boolean hasClient = clientInstance != null;
-            if (delegate != null && boundWithClient) {
-                return;
-            }
-            if (bindAttempted && (!hasClient || boundWithClient)) {
-                return;
-            }
-            bindAttempted = true;
-            if (hasClient) {
-                boundWithClient = true;
-            }
-            ClassLoader cl = hasClient
-                ? clientInstance.getClass().getClassLoader()
-                : Thread.currentThread().getContextClassLoader();
-            ShaderGbufferBridge.GlCallbacks bound = mcVersion == HostAbi.MC_1_7_10
-                ? ShaderGbufferBridge.Lwjgl2GlCallbacks.bind(cl, diag)
-                : ShaderGbufferBridge.Lwjgl3GlCallbacks.bind(cl, diag);
-            if (bound != null) {
-                delegate = bound;
-            }
-        }
-
-        synchronized void reset() {
-            delegate = null;
-            bindAttempted = false;
-            boundWithClient = false;
-        }
-
-        @Override
-        public void bindFramebuffer(int target, int framebuffer) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.bindFramebuffer(target, framebuffer);
-            }
-        }
-
-        @Override
-        public void drawBuffers(int[] buffers) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.drawBuffers(buffers);
-            }
-        }
-
-        @Override
-        public void useProgram(int program) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.useProgram(program);
-            }
-        }
-
-        @Override
-        public void viewport(int x, int y, int width, int height) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.viewport(x, y, width, height);
-            }
-        }
-
-        @Override
-        public void activeTexture(int textureUnit) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.activeTexture(textureUnit);
-            }
-        }
-
-        @Override
-        public void bindTexture2D(int texture) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.bindTexture2D(texture);
-            }
-        }
-
-        @Override
-        public void blitDepth(int srcFbo, int dstFbo, int srcWidth, int srcHeight, int dstWidth, int dstHeight) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.blitDepth(srcFbo, dstFbo, srcWidth, srcHeight, dstWidth, dstHeight);
-            }
-        }
-
-        @Override
-        public int getBoundFramebuffer() {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null ? d.getBoundFramebuffer() : 0;
-        }
-
-        @Override
-        public int getBoundReadFramebuffer() {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null ? d.getBoundReadFramebuffer() : 0;
-        }
-
-        @Override
-        public int genFramebuffer() {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null ? d.genFramebuffer() : 0;
-        }
-
-        @Override
-        public void deleteFramebuffer(int framebuffer) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.deleteFramebuffer(framebuffer);
-            }
-        }
-
-        @Override
-        public void framebufferTexture2D(int target, int attachment, int textarget, int texture, int level) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.framebufferTexture2D(target, attachment, textarget, texture, level);
-            }
-        }
-
-        @Override
-        public int getBoundProgram() {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null ? d.getBoundProgram() : 0;
-        }
-
-        @Override
-        public boolean getViewport(int[] out4) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null && d.getViewport(out4);
-        }
-
-        @Override
-        public int getUniformLocation(int program, String name) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null ? d.getUniformLocation(program, name) : -1;
-        }
-
-        @Override
-        public void uniformMatrix4fv(int location, int count, boolean transpose, float[] matrices) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.uniformMatrix4fv(location, count, transpose, matrices);
-            }
-        }
-
-        @Override
-        public void uniform1i(int location, int value) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.uniform1i(location, value);
-            }
-        }
-
-        @Override
-        public void uniform2i(int location, int v0, int v1) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.uniform2i(location, v0, v1);
-            }
-        }
-
-        @Override
-        public void uniform1f(int location, float value) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.uniform1f(location, value);
-            }
-        }
-
-        @Override
-        public void uniform3f(int location, float x, float y, float z) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.uniform3f(location, x, y, z);
-            }
-        }
-
-        @Override
-        public void uniform4f(int location, float x, float y, float z, float w) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.uniform4f(location, x, y, z, w);
-            }
-        }
-
-        @Override
-        public void uniformMatrix3fv(int location, boolean transpose, float[] mat9) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.uniformMatrix3fv(location, transpose, mat9);
-            }
-        }
-
-        @Override
-        public boolean hasExtendedGlOps() {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null && d.hasExtendedGlOps();
-        }
-
-        @Override
-        public void clearColor(float r, float g, float b, float a) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.clearColor(r, g, b, a);
-            }
-        }
-
-        @Override
-        public void clearDepth(double depth) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.clearDepth(depth);
-            }
-        }
-
-        @Override
-        public void clear(int mask) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.clear(mask);
-            }
-        }
-
-        @Override
-        public void colorMask(boolean r, boolean g, boolean b, boolean a) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.colorMask(r, g, b, a);
-            }
-        }
-
-        @Override
-        public void depthMask(boolean flag) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.depthMask(flag);
-            }
-        }
-
-        @Override
-        public void setGlCapEnabled(int cap, boolean enabled) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.setGlCapEnabled(cap, enabled);
-            }
-        }
-
-        @Override
-        public boolean isGlCapEnabled(int cap) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null && d.isGlCapEnabled(cap);
-        }
-
-        @Override
-        public boolean supportsIndexedGlCaps() {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null && d.supportsIndexedGlCaps();
-        }
-
-        @Override
-        public boolean isGlCapEnabledIndexed(int cap, int index) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d == null) {
-                throw new UnsupportedOperationException("Indexed GL capability queries are unsupported");
-            }
-            return d.isGlCapEnabledIndexed(cap, index);
-        }
-
-        @Override
-        public void setGlCapEnabledIndexed(int cap, int index, boolean enabled) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d == null) {
-                throw new UnsupportedOperationException("Indexed GL capability toggles are unsupported");
-            }
-            d.setGlCapEnabledIndexed(cap, index, enabled);
-        }
-
-        @Override
-        public void getColorWriteMask(boolean[] out4) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.getColorWriteMask(out4);
-            }
-        }
-
-        @Override
-        public boolean getDepthWriteMask() {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d == null || d.getDepthWriteMask();
-        }
-
-        @Override
-        public void getClearColor(float[] out4) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.getClearColor(out4);
-            }
-        }
-
-        @Override
-        public double getClearDepth() {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null ? d.getClearDepth() : 1.0d;
-        }
-
-        @Override
-        public int getGlInteger(int pname) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null ? d.getGlInteger(pname) : 0;
-        }
-
-        @Override
-        public int getFramebufferAttachmentObjectType(int target, int attachment) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null ? d.getFramebufferAttachmentObjectType(target, attachment) : -1;
-        }
-
-        @Override
-        public int genTexture() {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null ? d.genTexture() : 0;
-        }
-
-        @Override
-        public void deleteTexture(int texture) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.deleteTexture(texture);
-            }
-        }
-
-        @Override
-        public void texImage2D(
-                int target, int level, int internalFormat, int width, int height,
-                int format, int type, ByteBuffer pixels) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.texImage2D(target, level, internalFormat, width, height, format, type, pixels);
-            }
-        }
-
-        @Override
-        public void texParameteri(int target, int pname, int param) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.texParameteri(target, pname, param);
-            }
-        }
-
-        @Override
-        public void pixelStorei(int pname, int param) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.pixelStorei(pname, param);
-            }
-        }
-
-        @Override
-        public int getTexLevelParameteri(int target, int level, int pname) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null ? d.getTexLevelParameteri(target, level, pname) : 0;
-        }
-
-        @Override
-        public int genVertexArray() {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null ? d.genVertexArray() : 0;
-        }
-
-        @Override
-        public void deleteVertexArray(int vao) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.deleteVertexArray(vao);
-            }
-        }
-
-        @Override
-        public void bindVertexArray(int vao) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.bindVertexArray(vao);
-            }
-        }
-
-        @Override
-        public int genBuffer() {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            return d != null ? d.genBuffer() : 0;
-        }
-
-        @Override
-        public void deleteBuffer(int buffer) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.deleteBuffer(buffer);
-            }
-        }
-
-        @Override
-        public void bindBuffer(int target, int buffer) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.bindBuffer(target, buffer);
-            }
-        }
-
-        @Override
-        public void bufferData(int target, ByteBuffer data, int usage) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.bufferData(target, data, usage);
-            }
-        }
-
-        @Override
-        public void enableVertexAttribArray(int index) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.enableVertexAttribArray(index);
-            }
-        }
-
-        @Override
-        public void vertexAttribPointer(
-                int index, int size, int type, boolean normalized, int stride, long pointerOffset) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.vertexAttribPointer(index, size, type, normalized, stride, pointerOffset);
-            }
-        }
-
-        @Override
-        public void vertexAttrib4f(int index, float x, float y, float z, float w) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.vertexAttrib4f(index, x, y, z, w);
-            }
-        }
-
-        @Override
-        public void drawArrays(int mode, int first, int count) {
-            ShaderGbufferBridge.GlCallbacks d = delegate;
-            if (d != null) {
-                d.drawArrays(mode, first, count);
-            }
         }
     }
 
@@ -11033,17 +8205,6 @@ public final class HostCoreRuntime {
         }
     }
 
-    private static int classifyGbufferRenderType(Object renderTypeOrName, boolean shadowPass) {
-        String name = (renderTypeOrName instanceof String) ? (String) renderTypeOrName : String.valueOf(renderTypeOrName);
-        int stage = ShaderGbufferBridge.classifyRenderTypeName(name, shadowPass);
-        if (stage == ShaderGbufferBridge.STAGE_NONE && "OPAQUE".equalsIgnoreCase(name.trim())) {
-            return shadowPass
-                ? ShaderGbufferBridge.STAGE_SHADOW_SOLID
-                : ShaderGbufferBridge.STAGE_GBUFFERS_TERRAIN;
-        }
-        return stage;
-    }
-
     private static final class BridgeAdapter
         implements MarrowBridge.Dispatcher, MarrowBridge.Hooks17, MarrowBridge.GbufferListener, MarrowBridge.ErrorSink {
         private final HostCoreRuntime rt;
@@ -11056,12 +8217,7 @@ public final class HostCoreRuntime {
             MarrowBridge.errorSink = this;
             MarrowBridge.dispatcher = this;
             MarrowBridge.hooks17 = this;
-            if (rt.gbufferBridge.isEnabled()) {
-                MarrowBridge.setGbufferListener(this);
-            }
-            setGbufferInterceptActive(
-                !rt.shutdownDone && !rt.pendingShaderDisable
-                    && rt.gbufferBridge.isEnabled() && rt.gbufferBridge.isInterceptActive());
+            setGbufferInterceptActive(false);
         }
 
         void setGbufferEnabled(boolean enabled) {
@@ -11117,68 +8273,11 @@ public final class HostCoreRuntime {
             }
         }
 
-        @Override
-        public void onGbufferPhase(int stage, boolean enter) {
-            rt.onShaderGbufferStage(enter ? stage : ShaderGbufferBridge.STAGE_NONE);
-        }
-
-        @Override
-        public void onGbufferRenderType(Object renderTypeOrName, boolean enter) {
-            if (renderTypeOrName == null) {
-                return;
-            }
-            String renderTypeName = String.valueOf(renderTypeOrName);
-            int stage = classifyGbufferRenderType(renderTypeName, rt.gbufferBridge.isInShadowPass());
-            if (stage == ShaderGbufferBridge.STAGE_NONE) {
-                return;
-            }
-            if (enter) {
-                if (rt.gbufferBridge.isEnabled()) {
-                    rt.gbufferBridge.setAlphaTestRef(ShaderGbufferBridge.defaultAlphaTestRef(renderTypeName));
-                }
-                rt.onShaderGbufferStage(stage, ShaderGbufferBridge.renderStageForRenderType(renderTypeName, stage));
-            } else {
-                rt.onShaderGbufferStage(ShaderGbufferBridge.STAGE_NONE);
-            }
-        }
-
-        @Override
-        public void onShadowPass121(
-            Object levelRenderer,
-            Object renderType,
-            double camX,
-            double camY,
-            double camZ,
-            Object modelView,
-            Object projection
-        ) {
-            ShadowPass121Hook hook = rt.shadowPass121Hook;
-            if (hook != null) {
-                boolean enableForShadow = rt.bridgeInstalled
-                    && !rt.shutdownDone
-                    && !rt.pendingShaderDisable
-                    && rt.gbufferBridge.isEnabled()
-                    && ShaderShadowPassDriver.hasShadowProgram(rt.gbufferBridge);
-                if (enableForShadow) {
-                    setGbufferInterceptActive(true);
-                }
-                try {
-                    hook.onBeforeTerrainDraw(levelRenderer, renderType, camX, camY, camZ, modelView, projection);
-                } finally {
-                    rt.syncGbufferInterceptActive();
-                }
-            }
-        }
-
-        @Override
-        public int onGlUseProgram(int program) {
-            return rt.onGlUseProgram(program);
-        }
-
-        @Override
-        public int onGlBindFramebuffer(int target, int fbo) {
-            return rt.onGlBindFramebuffer(target, fbo);
-        }
+        @Override public void onGbufferPhase(int stage, boolean enter) {}
+        @Override public void onGbufferRenderType(Object renderTypeOrName, boolean enter) {}
+        @Override public void onShadowPass121(Object lr, Object rt, double cx, double cy, double cz, Object mv, Object proj) {}
+        @Override public int onGlUseProgram(int program) { return program; }
+        @Override public int onGlBindFramebuffer(int target, int fbo) { return fbo; }
 
         @Override
         public void onModelReloadBegin() {
@@ -11213,14 +8312,6 @@ public final class HostCoreRuntime {
             MarrowBridge.setRightExclusionX(x);
         }
 
-        static void beginVesselReload() {
-            VesselRuntime.beginReload();
-        }
-
-        static void endVesselReload() {
-            VesselRuntime.endReload();
-        }
-
         @Override
         public void onHookError(String hook, Throwable error) {
             rt.diagRing.error("BRIDGE_" + (hook == null ? "UNKNOWN" : hook), String.valueOf(error));
@@ -11235,9 +8326,6 @@ public final class HostCoreRuntime {
         public void onInit(Object mc, int versionTag) {
             if (mc != null) {
                 rt.lastClientInstance = mc;
-                if (rt.gbufferBridge.isEnabled()) {
-                    rt.gbufferGl.ensureBound(mc);
-                }
             }
             if (rt.backend.isBound() && !rt.initialized) {
                 rt.init(0L);

@@ -2916,12 +2916,7 @@ public final class MarrowBridge {
                 }
             }
         }
-        if ((activeHooksMask & VesselRuntime.HOOK_TERRAIN_DRAW) == 0L) {
-            return false;
-        }
-        return VesselRuntime.onTerrainDraw(
-            levelRenderer, renderType, camX, camY, camZ, modelView, projection, versionTag
-        );
+        return false;
     }
 
     /**
@@ -2934,10 +2929,7 @@ public final class MarrowBridge {
         Object sampler,
         int versionTag
     ) {
-        if ((activeHooksMask & VesselRuntime.HOOK_TERRAIN_DRAW) == 0L) {
-            return false;
-        }
-        return VesselRuntime.onTerrainDraw(sectionsToRender, layerGroup, sampler, versionTag);
+        return false;
     }
 
     public static void onScreenOverlay(Object screen, Object gfx, int mx, int my, float pt, int tag) {

@@ -1171,7 +1171,7 @@ public final class HostCoreRingTest {
 
             // shader.msfu_hex 1,984 B hot path -> reuses scratch, zero error.
             String msfuHex = repeatHex(1984);
-            checkEq(0, ffm.setConfig(0L, NativeShaderBridge.CFG_SHADER_MSFU_HEX, msfuHex), "FFM shader.msfu_hex 1984 B");
+            checkEq(0, ffm.setConfig(0L, "shader.msfu_hex", msfuHex), "FFM shader.msfu_hex 1984 B");
             checkEq(scratchBase, lastP1.get(), "FFM shader.msfu_hex reuses scratch");
             checkEq(15L, lastLen1.get(), "FFM shader.msfu_hex key len");
             checkEq(1984L, lastLen2.get(), "FFM shader.msfu_hex val len");
@@ -2165,10 +2165,9 @@ public final class HostCoreRingTest {
 
         // 1. Default constants and null-bridge / null-map fail-closed behavior.
         checkEq("marrow:raw", HostNetPayloadBridge.CHANNEL_MARROW_RAW, "CHANNEL_MARROW_RAW value");
-        checkEq(3L, HostNetPayloadBridge.DEFAULT_CHANNELS.size(), "DEFAULT_CHANNELS has 3 entries");
+        checkEq(2L, HostNetPayloadBridge.DEFAULT_CHANNELS.size(), "DEFAULT_CHANNELS has 2 entries");
         check(HostNetPayloadBridge.DEFAULT_CHANNELS.contains("marrow:raw"), "default raw channel");
-        check(HostNetPayloadBridge.DEFAULT_CHANNELS.contains("marrow:recipe_transfer"), "default recipe_transfer");
-        check(HostNetPayloadBridge.DEFAULT_CHANNELS.contains("marrow:jei_utility"), "default jei_utility");
+        check(HostNetPayloadBridge.DEFAULT_CHANNELS.contains(ContainerTransfer.CHANNEL), "default container_transfer");
 
         final CpLoc21 brandId21 = CpLoc21.ofPair("minecraft", "brand");
         final CpCodec21 brandCodec21 = new CpCodec21() {
@@ -2233,21 +2232,19 @@ public final class HostCoreRingTest {
                 });
         HostNetPayloadBridge.CustomPayloadCodecMap cm21 = (HostNetPayloadBridge.CustomPayloadCodecMap) wrapped21;
         checkEq(1L, cm21.vanillaChannelCount(), "1.21.1 skipped null entries leaving 1 vanilla");
-        checkEq(4L, cm21.customChannelCount(), "1.21.1 has 3 defaults + 1 staged");
-        checkEq(5L, cm21.size(), "1.21.1 total size 5");
+        checkEq(3L, cm21.customChannelCount(), "1.21.1 has 2 defaults + 1 staged");
+        checkEq(4L, cm21.size(), "1.21.1 total size 4");
         checkEq(256L, cm21.maxCustomChannels(), "maxCustomChannels is 256");
         check(hasDiagCode(diag21, HostNetPayloadBridge.DIAG_CODEC_MAP_FAIL), "null vanilla entry logged");
         check(hasDiagCode(diag21, HostNetPayloadBridge.DIAG_INVALID_CHANNEL), "invalid staged channel logged");
         checkEq(0L, predicateCalls.get(), "eager channels do not call predicate");
 
         CpLoc21 rawId21 = CpLoc21.ofPair("marrow", "raw");
-        CpLoc21 jeiTxId21 = CpLoc21.ofPair("marrow", "recipe_transfer");
-        CpLoc21 jeiUtilId21 = CpLoc21.ofPair("marrow", "jei_utility");
+        CpLoc21 ctId21 = CpLoc21.ofPair("marrow", "container_transfer");
         CpLoc21 stagedId21 = CpLoc21.ofPair("mymod", "staged");
         check(wrapped21.get(brandId21) == brandCodec21, "vanilla brand preserved");
         check(wrapped21.get(rawId21) instanceof CpCodec21, "marrow:raw eagerly registered");
-        check(wrapped21.get(jeiTxId21) instanceof CpCodec21, "marrow:recipe_transfer eagerly registered");
-        check(wrapped21.get(jeiUtilId21) instanceof CpCodec21, "marrow:jei_utility eagerly registered");
+        check(wrapped21.get(ctId21) instanceof CpCodec21, "marrow:container_transfer eagerly registered");
         check(wrapped21.get(stagedId21) instanceof CpCodec21, "mymod:staged eagerly registered");
         checkEq(0L, predicateCalls.get(), "O(1) hits never call predicate");
 
@@ -2267,8 +2264,8 @@ public final class HostCoreRingTest {
         check(cmPreserve.get(rawId21) == vanillaRawSentinel, "vanilla marrow:raw key never overwritten");
         check(cmPreserve.get(stagedId21) == vanillaRawSentinel, "vanilla staged key never overwritten");
         checkEq(2L, cmPreserve.vanillaChannelCount(), "2 vanilla entries counted");
-        checkEq(2L, cmPreserve.customChannelCount(), "only 2 non-colliding JEI channels added");
-        checkEq(2L, bPreserve.cachedChannelCount(), "colliding vanilla keys consume zero bridge slots");
+        checkEq(1L, cmPreserve.customChannelCount(), "only 1 non-colliding default channel added");
+        checkEq(1L, bPreserve.cachedChannelCount(), "colliding vanilla keys consume zero bridge slots");
 
         // Double-wrapping preserves all existing entries without overwriting.
         Object rawCodecBefore = wrapped21.get(rawId21);
@@ -2359,15 +2356,15 @@ public final class HostCoreRingTest {
         for (int i = 0; i < 500; i++) {
             check(wrapped21.get(CpLoc21.ofPair("flood", "k_" + i)) == null, "unknown flood returns null");
         }
-        checkEq(4L, cm21.customChannelCount(), "unknown flood does not grow customChannelCount");
-        checkEq(4L, b21.cachedChannelCount(), "unknown flood does not grow bridge cache");
+        checkEq(3L, cm21.customChannelCount(), "unknown flood does not grow customChannelCount");
+        checkEq(3L, b21.cachedChannelCount(), "unknown flood does not grow bridge cache");
         checkEq(diagBeforeFlood, diag21.size(), "unknown flood emits zero diagnostics");
 
         // Throwing predicate fails closed without crashing.
         throwInPredicate.set(true);
         check(wrapped21.get(CpLoc21.ofPair("mymod", "boom")) == null, "throwing predicate returns null");
         throwInPredicate.set(false);
-        checkEq(4L, cm21.customChannelCount(), "throwing predicate consumes no slot");
+        checkEq(3L, cm21.customChannelCount(), "throwing predicate consumes no slot");
 
         // Wrong key types (String / spoofed Object) never trigger lazy insertion or match ResourceLocation.
         dynamicAllowed.add("mymod:lazy_after_clinit");
@@ -2391,7 +2388,7 @@ public final class HostCoreRingTest {
         check(wrapped21.get(lazyId21) == lazyCodecA, "lazy channel returns identical cached codec");
         check(wrapped21.getOrDefault(lazyId21, "def") == lazyCodecA, "getOrDefault returns cached codec");
         checkEq("def", wrapped21.getOrDefault(CpLoc21.ofPair("nope", "x"), "def"), "getOrDefault returns default");
-        checkEq(5L, cm21.customChannelCount(), "customChannelCount incremented to 5");
+        checkEq(4L, cm21.customChannelCount(), "customChannelCount incremented to 4");
 
         // Round-trip over lazy channel via dispatcher.
         byte[] lazyData = "hello-lazy-channel".getBytes(StandardCharsets.UTF_8);
@@ -2500,9 +2497,9 @@ public final class HostCoreRingTest {
         Map<Object, Object> capMap1 = HostNetPayloadBridge.wrapVanillaCodecMap(twentyVanilla, capBridge, allowAll);
         HostNetPayloadBridge.CustomPayloadCodecMap cmCap1 = (HostNetPayloadBridge.CustomPayloadCodecMap) capMap1;
         checkEq(20L, cmCap1.vanillaChannelCount(), "20 vanilla entries preserved");
-        checkEq(3L, cmCap1.customChannelCount(), "3 eager custom channels");
+        checkEq(2L, cmCap1.customChannelCount(), "2 eager custom channels");
 
-        int remaining = HostNetPayloadBridge.MAX_CHANNELS - 3;
+        int remaining = HostNetPayloadBridge.MAX_CHANNELS - 2;
         Object firstLazy = null;
         Object lastLazy = null;
         for (int i = 0; i < remaining; i++) {
@@ -2613,7 +2610,7 @@ public final class HostCoreRingTest {
         for (int t = 1; t < threads; t++) {
             check(observed[t] == observed[0], "same-channel race returned identical codec to thread " + t);
         }
-        checkEq(4L, cmRace.customChannelCount(), "same-channel race incremented count once");
+        checkEq(3L, cmRace.customChannelCount(), "same-channel race incremented count once");
 
         // 600-channel cap race across 8 threads.
         final int total = 600;
@@ -2656,7 +2653,7 @@ public final class HostCoreRingTest {
                 nonNull++;
             }
         }
-        checkEq(256 - 4, nonNull, "cap race accepted exactly 252 additional channels");
+        checkEq(256 - 3, nonNull, "cap race accepted exactly 253 additional channels");
     }
 
     private static void assertThrowsUoe(String label, Runnable r) {

@@ -93,8 +93,7 @@ public final class HostNetPayloadBridge {
      */
     public static final List<String> DEFAULT_CHANNELS = Collections.unmodifiableList(Arrays.asList(
             CHANNEL_MARROW_RAW,
-            VanillaJeiTransferBridge.RECIPE_TRANSFER_CHANNEL,
-            VanillaJeiTransferBridge.UTILITY_CHANNEL));
+            ContainerTransfer.CHANNEL));
 
     /** Canonical Mojang internal name for {@code ResourceLocation} ({@code 1.21.1}). */
     public static final String MOJANG_RESOURCE_LOCATION = "net/minecraft/resources/ResourceLocation";

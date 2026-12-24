@@ -176,7 +176,6 @@ public final class CrossLangWireTest {
             verifyContract6DualRingAndSchema(ioDir, fx);
             verifyHostAbiSourceIsGenerated(repoRoot, ioDir);
             verifyContract7SynthMouseAndShaderState(ioDir, fx);
-            verifyContract8Mmdl2Constants(ioDir);
         } finally {
             try {
                 backend.shutdown();
@@ -1432,10 +1431,6 @@ public final class CrossLangWireTest {
         p = checkHostAbiConstants(c, p, 8, "CMD_CHUNK_FORCE_BYTES", "CMD_CHUNK_FORCE_OFF_DIM", "CMD_CHUNK_FORCE_OFF_CX",
             "CMD_CHUNK_FORCE_OFF_CZ", "CMD_CHUNK_FORCE_OFF_FORCE", "CMD_CHUNK_FORCE_OFF_PAD", "ABI_SCHEMA_HASH");
         checkEq(c.length, p, "C7 c7_consts.bin exact size");
-        checkEq(ShaderGbufferBridge.STAGE_TABLE_SIZE, HostAbi.SHADER_STATE_STAGE_COUNT,
-            "C7 SHADER_STATE_STAGE_COUNT == ShaderGbufferBridge.STAGE_TABLE_SIZE");
-        checkEq(ShaderGbufferBridge.STAGE_TABLE_SIZE, HostAbi.SHADER_STAGE_FBOS_COUNT,
-            "C7 SHADER_STAGE_FBOS_COUNT == ShaderGbufferBridge.STAGE_TABLE_SIZE");
         check(HostAbi.QUERY_SHADER_STATE != HostCoreRuntime.QUERY_ABI_SCHEMA_HASH
             && HostAbi.QUERY_SHADER_STAGE_FBOS != HostCoreRuntime.QUERY_ABI_SCHEMA_HASH,
             "C7 shader queries do not reuse the QUERY_ABI_SCHEMA_HASH code");
@@ -1509,33 +1504,6 @@ public final class CrossLangWireTest {
         for (int i = 0; i < rej.length; i++) {
             checkEq(1L, rej[i] & 0xFF, "C7 Blood invalid-length rejection #" + i);
         }
-    }
-
-    private static void verifyContract8Mmdl2Constants(Path ioDir) throws IOException {
-        System.out.println("[C8] MMD2 v1 baked-model wire constants");
-        byte[] c = Files.readAllBytes(ioDir.resolve("c8_mmdl2_consts.bin"));
-        int p = 0;
-        checkEqHex32(le32(c, p), VesselMmdl2Exporter.MAGIC, "C8 MMDL2_MAGIC"); p += 4;
-        checkEqHex32(0x32444D4D, VesselMmdl2Exporter.MAGIC, "C8 MMDL2_MAGIC == 0x32444D4D");
-        checkEq(le32(c, p) & 0xFFFFFFFFL, VesselMmdl2Exporter.VERSION, "C8 MMDL2_VERSION"); p += 4;
-        checkEq(1L, VesselMmdl2Exporter.VERSION, "C8 MMDL2_VERSION == 1");
-        checkEq(le64(c, p), VesselMmdl2Exporter.HEADER_BYTES, "C8 MMDL2_HEADER_BYTES"); p += 8;
-        checkEq(32L, VesselMmdl2Exporter.HEADER_BYTES, "C8 MMDL2_HEADER_BYTES == 32");
-        checkEq(le64(c, p), VesselMmdl2Exporter.STATE_ENTRY_BYTES, "C8 MMDL2_STATE_BYTES"); p += 8;
-        checkEq(16L, VesselMmdl2Exporter.STATE_ENTRY_BYTES, "C8 MMDL2_STATE_BYTES == 16");
-        checkEq(le64(c, p), VesselMmdl2Exporter.VARIANT_ENTRY_BYTES, "C8 MMDL2_VARIANT_BYTES"); p += 8;
-        checkEq(10L, VesselMmdl2Exporter.VARIANT_ENTRY_BYTES, "C8 MMDL2_VARIANT_BYTES == 10");
-        checkEq(le64(c, p), VesselMmdl2Exporter.QUAD_ENTRY_BYTES, "C8 MMDL2_QUAD_BYTES"); p += 8;
-        checkEq(56L, VesselMmdl2Exporter.QUAD_ENTRY_BYTES, "C8 MMDL2_QUAD_BYTES == 56");
-        checkEq(le16u(c, p), VesselMmdl2Exporter.POS_BIAS, "C8 MMDL2_POS_BIAS"); p += 2;
-        checkEq(16384L, VesselMmdl2Exporter.POS_BIAS, "C8 MMDL2_POS_BIAS == 16384");
-        checkEq(le16u(c, p), VesselMmdl2Exporter.POS_SCALE, "C8 MMDL2_POS_SCALE"); p += 2;
-        checkEq(4096L, VesselMmdl2Exporter.POS_SCALE, "C8 MMDL2_POS_SCALE == 4096");
-        checkEq(c[p++] & 0xFF, VesselMmdl2Exporter.STATE_FLAGS_VALID_MASK, "C8 MMDL2_STATE_FLAGS_MASK");
-        checkEq(0x7FL, VesselMmdl2Exporter.STATE_FLAGS_VALID_MASK, "C8 MMDL2_STATE_FLAGS_MASK == 0x7F");
-        checkEqHex32(le32(c, p), VesselMmdl2Exporter.PACK_FLAG_NETHER_SHADE, "C8 MMDL2_PACK_FLAG_NETHER_SHADE"); p += 4;
-        checkEq(1L, VesselMmdl2Exporter.PACK_FLAG_NETHER_SHADE, "C8 MMDL2_PACK_FLAG_NETHER_SHADE == 1");
-        checkEq(c.length, p, "C8 c8_mmdl2_consts.bin exact size");
     }
 
     // -------------------------------------------------------------------------
