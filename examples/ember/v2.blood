@@ -6032,7 +6032,7 @@ pub fn on_shutdown() needs { marrow.Core, marrow.Gpu, marrow.WorldRead, marrow.W
             }
             ehk_release_scene_mesh(mut box_val)
             if box_val.palette_tex_id != 0u32 {
-                let _: bool = marrow.Gpu.texture_delete(box_val.palette_tex_id)
+                let _: bool = marrow.Gpu.tex_destroy(box_val.palette_tex_id)
                 box_val.palette_tex_id = 0u32
             }
             box_val.palette_retry_cooldown = 0u32

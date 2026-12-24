@@ -657,9 +657,6 @@ pub shareable service Gpu {
     /// (`0..=GPU_TERRAIN_MAX_PASS_ID`). Returns `1` when accepted/active or `0` when inactive,
     /// out of range, or denied.
     fn terrain_host_pass(_pass_id: u8) -> u32 { 0u32 }
-    /// Deletes a live custom texture created by `texture_upload_rgba8` and detaches any meshes
-    /// referencing it; returns `true` if removed.
-    fn texture_delete(_tex_id: u32) -> bool { false }
 }
 
 /// Service `7` (`abi_vtable.SVC_WORLD_READ`): read-only dimension-aware world queries,

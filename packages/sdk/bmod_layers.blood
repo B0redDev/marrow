@@ -2207,16 +2207,6 @@ pub layer BmodGpuLayer(ctx: VtableCallCtx): Gpu needs { VtableInvoker } {
         }
         bmod_call_u32(ctx, abi_vtable.SVC_GPU, OP_GPU_TERRAIN_HOST_PASS, req)
     }
-    fn texture_delete(tex_id: u32) -> bool {
-        if !bmod_can_call(ctx, abi_vtable.SVC_GPU) {
-            return false
-        }
-        let req: [u8; 4] = [0u8; 4]
-        if !encode_u32_resp(mut req, tex_id) {
-            return false
-        }
-        bmod_call_bool(ctx, abi_vtable.SVC_GPU, OP_GPU_TEX_DELETE, req)
-    }
 }
 
 // ---------------------------------------------------------------------------

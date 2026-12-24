@@ -751,7 +751,7 @@ test "vtable_dispatch_all_97_ops_and_capability_matrix" {
             assert mrt_svc_dispatch(svc, 0u64, slot, cross_op, 0u64, 0u32, 0u64, 0u32) == abi_vtable.SVC_ERR_UNKNOWN_OP
             svc += 1u32
         }
-        assert total_ops == 137u32
+        assert total_ops == 136u32
 
         // Contiguous OP_WR_PLAYER_SELECTED_SLOT (0x070F) and bounds check at 0x0710.
         let wr_bit: u64 = abi_vtable.svc_cap_bit(abi_vtable.SVC_WORLD_READ)
@@ -5741,8 +5741,8 @@ test "gpu_v2_custom_tex_and_terrain_dispatch_roundtrip_caps_and_zero_alloc" {
         provide { LiveMrtInvoker(seen) } {
             provide { marrow.Gpu = marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Gpu.mesh_set_texture(mid, tid)
-                assert marrow.Gpu.texture_delete(tid)
-                assert !marrow.Gpu.texture_delete(tid)
+                assert marrow.Gpu.tex_destroy(tid)
+                assert !marrow.Gpu.tex_destroy(tid)
                 assert !marrow.Gpu.mesh_set_texture(mid, tid)
             }
         }
@@ -5768,7 +5768,7 @@ test "gpu_v2_custom_tex_and_terrain_dispatch_roundtrip_caps_and_zero_alloc" {
                     k += 1u32
                 }
                 assert marrow.Gpu.texture_upload_rgba8(1u32, 1u32, px1, 0u32) == 0u32
-                assert marrow.Gpu.texture_delete(ids[0u64])
+                assert marrow.Gpu.tex_destroy(ids[0u64])
                 let replacement: u32 = marrow.Gpu.texture_upload_rgba8(1u32, 1u32, px1, 0u32)
                 assert replacement != 0u32
                 // Legacy tex_destroy on custom texture also cleans up custom tracking.
@@ -5844,7 +5844,7 @@ test "gpu_v2_custom_tex_and_terrain_dispatch_roundtrip_caps_and_zero_alloc" {
         assert marrow.encode_mesh_set_tex_req(mut bind_req, 1u32, 0u32)
         let out1: [u8; 1] = [0u8; 1]
         assert lt_raw_mrt_call(abi_vtable.SVC_GPU, slot, marrow.OP_GPU_MESH_BIND_TEX, bind_req, mut out1) == abi_vtable.SVC_ERR_DENIED
-        assert lt_raw_mrt_call(abi_vtable.SVC_GPU, slot, marrow.OP_GPU_TEX_DELETE, bind_req[0u64..4u64], mut out1) == abi_vtable.SVC_ERR_DENIED
+        assert lt_raw_mrt_call(abi_vtable.SVC_GPU, slot, marrow.OP_GPU_TEX_DESTROY, bind_req[0u64..4u64], mut out1) == abi_vtable.SVC_ERR_DENIED
         let hp_req: [u8; 4] = [0u8; 4]
         assert lt_raw_mrt_call(abi_vtable.SVC_GPU, slot, marrow.OP_GPU_TERRAIN_HOST_PASS, hp_req, mut out4) == abi_vtable.SVC_ERR_DENIED
         assert lt_raw_mrt_call(abi_vtable.SVC_GPU, slot, marrow.OP_GPU_TERRAIN_REGION_SUBMIT, bad_tr_pass.view_of(), mut out4) == abi_vtable.SVC_ERR_DENIED

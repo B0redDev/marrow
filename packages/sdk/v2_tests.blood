@@ -1398,7 +1398,7 @@ test "sdk_v2_gpu_tex_upload_bind_delete_terrain_and_default_compat" {
         assert !Gpu.mesh_set_texture(1u32, 1u32)
         assert Gpu.terrain_region_submit(0u8, pal) == 0u32
         assert Gpu.terrain_host_pass(0u8) == 0u32
-        assert !Gpu.texture_delete(1u32)
+        assert !Gpu.tex_destroy(1u32)
     }
 
     let s = sim_new()
@@ -1450,9 +1450,9 @@ test "sdk_v2_gpu_tex_upload_bind_delete_terrain_and_default_compat" {
     assert sim_mesh_texture(s, mid) == 0u32
     provide { SimHost(s) } {
         assert Gpu.mesh_set_texture(mid, tid)
-        assert Gpu.texture_delete(tid)
-        assert !Gpu.texture_delete(tid)
-        assert !Gpu.texture_delete(0u32)
+        assert Gpu.tex_destroy(tid)
+        assert !Gpu.tex_destroy(tid)
+        assert !Gpu.tex_destroy(0u32)
         assert !Gpu.mesh_set_texture(mid, tid)
     }
     assert sim_mesh_texture(s, mid) == 0u32
@@ -1463,7 +1463,7 @@ test "sdk_v2_gpu_tex_upload_bind_delete_terrain_and_default_compat" {
         let t2: u32 = Gpu.texture_upload_rgba8(8u32, 1u32, pal, TEX_FLAG_NEAREST)
         assert Gpu.mesh_set_texture(mid, t2)
         assert Gpu.mesh_unregister(mid)
-        assert Gpu.texture_delete(t2)
+        assert Gpu.tex_destroy(t2)
     }
     assert sim_mesh_texture(s, mid) == 0u32
     assert sim_live_custom_tex_count(s) == 0u32
@@ -1480,14 +1480,14 @@ test "sdk_v2_gpu_tex_upload_bind_delete_terrain_and_default_compat" {
             k += 1u32
         }
         assert Gpu.texture_upload_rgba8(1u32, 1u32, px1, 0u32) == 0u32
-        assert Gpu.texture_delete(ids[10u64])
+        assert Gpu.tex_destroy(ids[10u64])
         let extra_id: u32 = Gpu.texture_upload_rgba8(1u32, 1u32, px1, 0u32)
         assert extra_id != 0u32
-        assert Gpu.texture_delete(extra_id)
+        assert Gpu.tex_destroy(extra_id)
         let di: u64 = 0u64
         while di < ids.len() {
             if di != 10u64 {
-                assert Gpu.texture_delete(ids[di])
+                assert Gpu.tex_destroy(ids[di])
             }
             di += 1u64
         }

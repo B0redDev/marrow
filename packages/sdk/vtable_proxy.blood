@@ -283,12 +283,10 @@ pub const OP_GPU_MESH_UNREGISTER: u32 = 0x060Bu32
 pub const OP_GPU_TERRAIN_REGION_SUBMIT: u32 = 0x060Cu32
 /// Opcode for `Gpu.terrain_host_pass`.
 pub const OP_GPU_TERRAIN_HOST_PASS: u32 = 0x060Du32
-/// Opcode for `Gpu.texture_delete`.
-pub const OP_GPU_TEX_DELETE: u32 = 0x060Eu32
-/// Opcode for `Gpu.texture_upload_rgba8` (assigned `0x060F` because `0x060A` is `OP_GPU_MESH_UPLOAD_V32`).
-pub const OP_GPU_TEX_UPLOAD_RGBA8: u32 = 0x060Fu32
-/// Opcode for `Gpu.mesh_set_texture` (assigned `0x0610` because `0x060B` is `OP_GPU_MESH_UNREGISTER`).
-pub const OP_GPU_MESH_BIND_TEX: u32 = 0x0610u32
+/// Opcode for `Gpu.texture_upload_rgba8`.
+pub const OP_GPU_TEX_UPLOAD_RGBA8: u32 = 0x060Eu32
+/// Opcode for `Gpu.mesh_set_texture`.
+pub const OP_GPU_MESH_BIND_TEX: u32 = 0x060Fu32
 
 // --- Service 7: WorldRead (abi_vtable.SVC_WORLD_READ) ---
 
@@ -415,7 +413,7 @@ pub fn op_count_for_service(svc_id: u32) -> u32 {
         3u32 => 4u32,
         4u32 => 4u32,
         5u32 => 33u32,
-        6u32 => 16u32,
+        6u32 => 15u32,
         7u32 => 15u32,
         8u32 => 22u32,
         9u32 => 5u32,
@@ -3552,32 +3550,6 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
             st.last_terrain_host_pass = pass_id
             st.terrain_host_pass_calls = std.u32.saturating_add(st.terrain_host_pass_calls, 1u32)
             1u32
-        })
-    }
-    fn texture_delete(tex_id: u32) -> bool {
-        if tex_id == 0u32 {
-            return false
-        }
-        std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool {
-            if !st.custom_tex_ids.contains(tex_id) {
-                return false
-            }
-            let .Some(idx) = find_tex_idx(st, tex_id) else {
-                let _ = st.custom_tex_ids.remove(tex_id)
-                sim_detach_all_for_texture(mut st, tex_id)
-                return false
-            }
-            let ok: bool = try {
-                let _removed: SimTexture = st.textures.swap_remove(idx)?
-                true
-            } catch {
-                std.NotFound { .. } => false,
-            }
-            if ok {
-                let _ = st.custom_tex_ids.remove(tex_id)
-                sim_detach_all_for_texture(mut st, tex_id)
-            }
-            ok
         })
     }
 

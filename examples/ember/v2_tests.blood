@@ -4816,6 +4816,9 @@ priv layer V2tCountingGpu(
         provide { marrow.SimHost(s) } { marrow.Gpu.set_fov(scale) }
     }
     fn tex_destroy(tex_id: u32) -> bool {
+        std.sync.Shared.with_mutex<V2tTexGate, ()>(gate, |mut g: V2tTexGate| {
+            g.delete_calls += 1u32
+        })
         provide { marrow.SimHost(s) } { marrow.Gpu.tex_destroy(tex_id) }
     }
     fn line_draw(segments: [marrow.BeamSegment], additive: bool) {
@@ -4854,12 +4857,6 @@ priv layer V2tCountingGpu(
             g.bind_calls += 1u32
         })
         provide { marrow.SimHost(s) } { marrow.Gpu.mesh_set_texture(mesh_id, tex_id) }
-    }
-    fn texture_delete(tex_id: u32) -> bool {
-        std.sync.Shared.with_mutex<V2tTexGate, ()>(gate, |mut g: V2tTexGate| {
-            g.delete_calls += 1u32
-        })
-        provide { marrow.SimHost(s) } { marrow.Gpu.texture_delete(tex_id) }
     }
 }
 

@@ -4300,34 +4300,6 @@ priv fn svc_dispatch_gpu(
         }
         std.hot.box_put<HostBridge>(bh, move b)
         svc_reply_bool(out_ptr, out_cap, ok)
-    } else if op == marrow.OP_GPU_TEX_DELETE {
-        if in_bytes.len() != 4u64 { return abi_vtable.SVC_ERR_BAD_ARG }
-        if out_cap < 1u32 { return abi_vtable.SVC_ERR_TOO_SMALL }
-        let .Some(tex_id) = marrow.decode_u32_resp(in_bytes) else {
-            return abi_vtable.SVC_ERR_BAD_ARG
-        }
-        let b: HostBridge = std.hot.box_take<HostBridge>(bh)
-        let removed: bool = if tex_id != 0u32 && b.sim.custom_tex_ids.contains(tex_id) {
-            if rt_find_tex_idx(b.sim, tex_id) is .Some(idx) {
-                let ok: bool = try {
-                    let _old: marrow.SimTexture = b.sim.textures.swap_remove(idx)?
-                    true
-                } catch {
-                    std.NotFound { .. } => false,
-                }
-                if ok {
-                    svc_gpu_cleanup_custom_tex(mut b, tex_id)
-                }
-                ok
-            } else {
-                svc_gpu_cleanup_custom_tex(mut b, tex_id)
-                false
-            }
-        } else {
-            false
-        }
-        std.hot.box_put<HostBridge>(bh, move b)
-        svc_reply_bool(out_ptr, out_cap, removed)
     } else if op == marrow.OP_GPU_TERRAIN_HOST_PASS {
         if in_bytes.len() != marrow.TERRAIN_HOST_PASS_REQ_WIRE_BYTES { return abi_vtable.SVC_ERR_BAD_ARG }
         if out_cap < 4u32 { return abi_vtable.SVC_ERR_TOO_SMALL }
