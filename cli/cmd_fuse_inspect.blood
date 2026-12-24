@@ -997,7 +997,7 @@ priv fn fuse_mods_from_dir_with_outputs(
     }
     let mc_code: u32 = match fuse_mc_code(mc_ver) {
         .Some(c) => c,
-        .None => return empty_fuse_run_err("unsupported --mc version '${mc_ver}' (expected 1.7.10, 1.21.1, or 26.1.2)"),
+        .None => return empty_fuse_run_err("unsupported --mc version '${mc_ver}' (expected 26.4.1)"),
     }
     let t_start: u64 = std.sys.Clock.now()
     let mods: Vec<manifest.ModManifest> = Vec.new<manifest.ModManifest>()
@@ -4670,7 +4670,7 @@ priv fn assemble_compiled_clot_with_outputs(
     excluded_keys: Vec<str>,
 ) -> Result<FuseRunResult, str> needs { std.sys.Fs, std.sys.Clock } {
     let .Some(mc_code) = fuse_mc_code(mc_ver) else {
-        return .Err("unsupported --mc version '${mc_ver}' (expected 1.7.10, 1.21.1, or 26.1.2)")
+        return .Err("unsupported --mc version '${mc_ver}' (expected 26.4.1)")
     }
     if !fs_is_dir(mods_dir) {
         return .Err("mods directory not found: ${mods_dir}")
@@ -5012,7 +5012,7 @@ priv fn fuse_compile_mods_dir_with_outputs_and_db(
 ) -> FuseRunResult needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process } {
     let t_fuse0: u64 = std.sys.Clock.now()
     if fuse_mc_code(mc_ver) is .None {
-        return empty_fuse_run_err("unsupported --mc version '${mc_ver}' (expected 1.7.10, 1.21.1, or 26.1.2)")
+        return empty_fuse_run_err("unsupported --mc version '${mc_ver}' (expected 26.4.1)")
     }
     if !fs_is_dir(mods_dir) {
         return empty_fuse_run_err("mods directory not found: ${mods_dir}")
@@ -5288,7 +5288,7 @@ priv fn fuse_take_flag_val(args: Vec<str>, mut i: u64, flag: str) -> Result<str,
     .Ok(move v)
 }
 
-priv const FUSE_HELP_USAGE: str = "usage: marrow fuse [--compile] <mod-or-mods-dir> -o <out.clot> [--mc 1.7.10|1.21.1|26.1.2] [--sdk <dir>] [--db <dir>] [--merge-clot <path>]... [--assets-dir <dir>]... [--assets-from <dir>|--include-upstream <dir>]... [--no-export-content] [--no-vessel-patches] [--lock <marrow.lock>] [--dispatch <generated_dispatch.blood>] [--release|--dev] [--opt=0|2] [--allow-host-caps] [--include-c-tags] [--json]"
+priv const FUSE_HELP_USAGE: str = "usage: marrow fuse [--compile] <mod-or-mods-dir> -o <out.clot> [--mc 26.4.1] [--sdk <dir>] [--db <dir>] [--merge-clot <path>]... [--assets-dir <dir>]... [--assets-from <dir>|--include-upstream <dir>]... [--no-export-content] [--no-vessel-patches] [--lock <marrow.lock>] [--dispatch <generated_dispatch.blood>] [--release|--dev] [--opt=0|2] [--allow-host-caps] [--include-c-tags] [--json]"
 
 priv fn cmd_fuse(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process } {
     let as_json: bool = has_flag(args, "--json")

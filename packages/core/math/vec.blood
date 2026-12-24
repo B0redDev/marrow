@@ -10,7 +10,7 @@ pub struct V2 {
 }
 
 /// Three-component single-precision vector.
-@derive(Copy)
+@derive(Copy, Eq)
 pub struct V3 {
     /// X component.
     pub x: f32
