@@ -272,18 +272,18 @@ test "hook bits match wire and round-trip through parse_manifest" {
     let hi_mask: u64 = HOOK_REGISTER_CONTENT | HOOK_PORTAL_IGNITE | HOOK_COMMAND_EXEC
     let hi_mods: Vec<ModManifest> = [make_mod("hi", CAP_WORLD_WRITE | CAP_GEN | CAP_WORLD_READ, hi_mask, [])]
     let hi_order: [u32; 1] = [0u32]
-    let code: str = emit_fused_dispatch(hi_mods, hi_order)
+    let code: str = emit_fused_dispatch_v2_ordered(hi_mods, hi_order)
     assert code.contains("pub const UNION_HOOKS_MASK: u64 = 0x0000008100080000u64")
-    assert code.contains("hi.on_register_content(frame_addr)")
-    assert code.contains("hi.on_portal_ignite(frame_addr)")
-    assert code.contains("hi.on_command_exec(frame_addr)")
+    assert code.contains("hi.on_register_content()")
+    assert code.contains("hi.on_portal_ignite()")
+    assert code.contains("hi.on_command_exec()")
 
     let v_mask: u64 = HOOK_VESSEL_TERRAIN_REBUILD | HOOK_VESSEL_STATE_DEDUP
     let v_mods: Vec<ModManifest> = [make_mod("vessel", CAP_RENDER, v_mask, [])]
-    let v_code: str = emit_fused_dispatch(v_mods, hi_order)
+    let v_code: str = emit_fused_dispatch_v2_ordered(v_mods, hi_order)
     assert v_code.contains("pub const UNION_HOOKS_MASK: u64 = 0x0000110000000000u64")
-    assert v_code.contains("vessel.on_vessel_terrain_rebuild(frame_addr)")
-    assert v_code.contains("vessel.on_vessel_state_dedup(frame_addr)")
+    assert v_code.contains("vessel.on_vessel_terrain_rebuild()")
+    assert v_code.contains("vessel.on_vessel_state_dedup()")
 }
 
 test "parse valid manifest with comments crlf and optional commas" {
@@ -441,9 +441,9 @@ test "lockfile and fused dispatch codegen for empty and small packs" {
     assert parse_lockfile_count(empty_lock) == 0u32
     assert empty_lock.contains("union_hooks_mask: 0x0000000000000000u64")
     assert empty_lock.contains("union_caps_mask: 0x0000000000000000u64")
-    let empty_gen: str = emit_fused_dispatch(empty_mods, empty_order.view_of())
+    let empty_gen: str = emit_fused_dispatch_v2_ordered(empty_mods, empty_order.view_of())
     assert empty_gen.contains("pub const MOD_COUNT: u32 = 0u32")
-    assert empty_gen.contains("pub fn dispatch_hook(hook_bit: u64, frame_addr: u64, hot_slots: [u64]) -> u32")
+    assert empty_gen.contains("pub fn dispatch_hook_v2(hook_bit: u64, frame_addr: u64, bh: u64, uh: u64, hot_slots: [u64]) -> u32")
 
     let mods: Vec<ModManifest> = [
         make_mod("beta-ui", CAP_HUD, HOOK_HUD_2D | HOOK_CLIENT_TICK, ["alpha"]),
@@ -458,7 +458,7 @@ test "lockfile and fused dispatch codegen for empty and small packs" {
     assert parse_lockfile_count("Lock { mod_count: 1_024u32 }") == 1024u32
     assert parse_lockfile_count("Lock {}") == 0u32
 
-    let code: str = emit_fused_dispatch(mods, order.view_of())
+    let code: str = emit_fused_dispatch_v2_ordered(mods, order.view_of())
     assert code.contains("pub const MOD_COUNT: u32 = 2u32")
     assert code.contains("pub const UNION_HOOKS_MASK: u64 = 0x0000000000000045u64")
     assert code.contains("pub const UNION_CAPS_MASK: u64 = 0x0000000000000011u64")
@@ -470,9 +470,9 @@ test "lockfile and fused dispatch codegen for empty and small packs" {
     assert code.contains("0u32 => \"alpha\"")
     assert code.contains("1u32 => \"beta-ui\"")
     assert code.contains("dispatch_hot_slot(0u32, frame_addr, hook_bit)")
-    assert code.contains("alpha.on_client_tick(frame_addr)")
-    assert code.contains("beta_ui.on_client_tick(frame_addr)")
-    assert code.contains("beta_ui.on_hud_2d(frame_addr)")
+    assert code.contains("alpha.on_client_tick()")
+    assert code.contains("beta_ui.on_client_tick()")
+    assert code.contains("beta_ui.on_hud_2d()")
     assert !code.contains("let mut")
     assert !code.contains("/*")
     assert code.find("alpha.on_client_tick")? < code.find("beta_ui.on_client_tick")?
@@ -491,9 +491,9 @@ test "codegen sanitizes digit-prefixed ids and matches side helpers" {
     assert m2.id == "2fast-mod"
     let mods: Vec<ModManifest> = [move m2]
     let order: [u32; 1] = [0u32]
-    let code: str = emit_fused_dispatch(mods, order)
+    let code: str = emit_fused_dispatch_v2_ordered(mods, order)
     assert code.contains("0u32 => \"2fast-mod\"")
-    assert code.contains("m_2fast_mod.on_input(frame_addr)")
+    assert code.contains("m_2fast_mod.on_input()")
 }
 
 test "200-mod topo sort lockfile and codegen" {
@@ -524,12 +524,12 @@ test "200-mod topo sort lockfile and codegen" {
 
     let lock: str = encode_lockfile(mods, order.view_of())
     assert parse_lockfile_count(lock) == 200u32
-    let code: str = emit_fused_dispatch(mods, order.view_of())
+    let code: str = emit_fused_dispatch_v2_ordered(mods, order.view_of())
     assert code.contains("pub const MOD_COUNT: u32 = 200u32")
     assert code.contains("pub const STATE_ARENA_BYTES: u64 = 12800u64")
     assert code.contains("199u32 => \"mod_199\"")
-    assert code.contains("mod_000.on_client_tick(frame_addr)")
-    assert code.contains("mod_199.on_hud_2d(frame_addr)")
+    assert code.contains("mod_000.on_client_tick()")
+    assert code.contains("mod_199.on_hud_2d()")
 }
 
 test "package DAG checker enforces strict tier ordering" {
@@ -1421,7 +1421,7 @@ test "capability firewall blocks Pack bypass self-approval and unknown bits" {
     let dollar_mod: ModManifest = make_mod("bad$$id", CAP_HUD | (1u64 << 60u32), 1u64 << 45u32, [])
     let dup_order: [u32; 2] = [0u32, 0u32]
     let cg_mods: Vec<ModManifest> = [clone_manifest(dollar_mod)]
-    let gen: str = emit_fused_dispatch(cg_mods, dup_order)
+    let gen: str = emit_fused_dispatch_v2_ordered(cg_mods, dup_order)
     assert gen.contains("pub const MOD_COUNT: u32 = 1u32")
     assert gen.contains("pub const UNION_CAPS_MASK: u64 = 0x0000000000000010u64")
     assert gen.contains("pub const UNION_HOOKS_MASK: u64 = 0x0000000000000000u64")

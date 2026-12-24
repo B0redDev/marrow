@@ -695,7 +695,7 @@ test "cli_base64_prism_and_skill" {
     assert sk.contains("SimHost")
     assert !sk.contains("marrow.Host")
     assert sk.contains("mc_screenshot")
-    assert sk.contains("1.7.10") && !sk.contains("pending standalone host")
+    assert sk.contains("26.4.1") && !sk.contains("pending standalone host")
     let sk_bytes: [u8] = sk
     assert !contains_ci(sk_bytes, "forge")
     assert !contains_ci(sk_bytes, "fabric")

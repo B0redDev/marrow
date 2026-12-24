@@ -2109,7 +2109,14 @@ priv fn dispatch_hook_with_dyn(
             && !ldr.slots[i].quarantined
             && (ldr.slots[i].hooks_mask & hook_bit) != 0u64
         {
-            let (dslot, dispatch_a1): (u32, u64) = loader_dispatch_target(ldr, i.to_u32(), hook_bit)
+            let slot_u32: u32 = i.to_u32()
+            let (dslot, dispatch_a1): (u32, u64) = loader_dispatch_target(ldr, slot_u32, hook_bit)
+            let prev_caps: u64 = RtC.mrt_slot_caps_get(slot_u32)
+            let prev_flags: u32 = RtC.mrt_slot_flags_get(slot_u32)
+            let side_caps: u64 = prev_caps & manifest.hook_allowed_svc_mask(hook_bit)
+            if side_caps != prev_caps {
+                RtC.mrt_slot_caps_set(slot_u32, side_caps, prev_flags)
+            }
             trap_buf[0u64] = 0u8
             let t0: u64 = std.sys.Clock.now()
             let rc: i64 = LoaderDyn.call(
@@ -2120,6 +2127,9 @@ priv fn dispatch_hook_with_dyn(
                 mut trap_buf,
             )
             let t1: u64 = std.sys.Clock.now()
+            if side_caps != prev_caps {
+                RtC.mrt_slot_caps_set(slot_u32, prev_caps, RtC.mrt_slot_flags_get(slot_u32))
+            }
             ldr.slots[i].last_us = loader_clamp_us(t0, t1)
             if trap_buf[0u64] != 0u8 {
                 let msg: str = cbuf_to_str(trap_buf)

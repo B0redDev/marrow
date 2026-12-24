@@ -144,7 +144,7 @@ priv fn bench_build_synth_pack(mod_count: u32) -> FusedPackSummary needs { std.s
     let t_build: u64 = std.sys.Clock.now()
 
     let lock_text: str = manifest.encode_lockfile(mods, order.view_of())
-    let dispatch_text: str = manifest.emit_fused_dispatch(mods, order.view_of())
+    let dispatch_text: str = manifest.emit_fused_dispatch_v2_ordered(mods, order.view_of())
     let t_cg: u64 = std.sys.Clock.now()
 
     let b3_hex: str = if image.len() >= 64u64 { fmt_hex_bytes(image.view_of()[32u64..64u64]) } else { "" }

@@ -858,8 +858,8 @@ priv fn prop_manifest_dag_and_policy(mut rng: u64, c: u64) -> Option<str> {
     if manifest.parse_lockfile_count(lock1).to_u64() != n {
         return .Some("parse_lockfile_count mismatch on encoded DAG lockfile")
     }
-    let disp1: str = manifest.emit_fused_dispatch(mods, ord_slice)
-    let disp2: str = manifest.emit_fused_dispatch(mods, ord_slice)
+    let disp1: str = manifest.emit_fused_dispatch_v2_ordered(mods, ord_slice)
+    let disp2: str = manifest.emit_fused_dispatch_v2_ordered(mods, ord_slice)
     if disp1 != disp2 {
         return .Some("emit_fused_dispatch is non-deterministic")
     }
