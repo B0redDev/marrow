@@ -144,18 +144,6 @@ public final class HostCoreLifecycleStressTest {
         Path tmpRoot = Files.createTempDirectory("marrow-hc-stress-");
         boolean failed = false;
         try {
-            runPhase("1:cacheKey", new PhaseAction() {
-                @Override
-                public void run() {
-                    phase1CacheKeyUniqueness();
-                }
-            });
-            runPhase("1b:chunkUnpackVis", new PhaseAction() {
-                @Override
-                public void run() {
-                    phase1bChunkIngestUnpackVisibilityAndUnload(realBackend);
-                }
-            });
             runPhase("2:ensureServerInit", new PhaseAction() {
                 @Override
                 public void run() throws Exception {
@@ -238,103 +226,6 @@ public final class HostCoreLifecycleStressTest {
         } else if (feature < NativeBackend.FFM_MIN_JAVA_FEATURE) {
             checkEq("jni-8", backend.backendName(), "java8 backendName");
         }
-    }
-
-    // -------------------------------------------------------------------------
-    // Phase 1: HostCoreRuntime.cacheKey uniqueness across all combinations
-    // -------------------------------------------------------------------------
-
-    private static void phase1CacheKeyUniqueness() {
-        String[] stages = new String[] {
-            "",
-            HostCoreRuntime.CACHE_STAGE_DEFAULT,
-            HostCoreRuntime.CACHE_STAGE_MC17,
-            HostCoreRuntime.CACHE_STAGE_MC21,
-            HostCoreRuntime.CACHE_STAGE_MC26,
-            HostCoreRuntime.CACHE_STAGE_MCPT,
-            "a",
-            "a|h=1",
-            "a|h=1|s=0",
-            "a|h=1|s=1",
-            "a|h=0|s=1|",
-            "mc17:extra|h=0|s=0|",
-            "1:a",
-            "2:a|"
-        };
-        String[] names = new String[] {
-            "",
-            "net/minecraft/client/Minecraft",
-            "net/minecraft/server/MinecraftServer",
-            "X",
-            "|X",
-            "h=1|s=0|X",
-            "|h=1|s=0|X",
-            "0:|h=0|s=0|X",
-            "com/example/Foo$Bar"
-        };
-
-        Set<String> seen = new HashSet<String>(stages.length * 4 * names.length * 2);
-        for (int si = 0; si < stages.length; si++) {
-            String stage = stages[si];
-            for (int mode = 0; mode < 4; mode++) {
-                boolean headless = (mode & 1) != 0;
-                boolean dedicated = (mode & 2) != 0;
-                for (int ni = 0; ni < names.length; ni++) {
-                    String name = names[ni];
-                    String key = HostCoreRuntime.cacheKey(stage, headless, dedicated, name);
-                    check(key != null && !key.isEmpty(), "cacheKey non-empty");
-                    check(
-                        seen.add(key),
-                        "cacheKey collision for stage='" + stage + "' h=" + headless
-                            + " s=" + dedicated + " name='" + name + "' -> '" + key + "'"
-                    );
-                    checkEq(
-                        key,
-                        HostCoreRuntime.cacheKey(stage, headless, dedicated, name),
-                        "cacheKey deterministic"
-                    );
-                }
-            }
-        }
-        checkEq(stages.length * 4 * names.length, seen.size(), "all cacheKey tuples unique");
-
-        // Null stage and null internalName normalize cleanly to empty strings.
-        for (int mode = 0; mode < 4; mode++) {
-            boolean headless = (mode & 1) != 0;
-            boolean dedicated = (mode & 2) != 0;
-            checkEq(
-                HostCoreRuntime.cacheKey("", headless, dedicated, "X"),
-                HostCoreRuntime.cacheKey(null, headless, dedicated, "X"),
-                "null stage normalizes to empty"
-            );
-            checkEq(
-                HostCoreRuntime.cacheKey("mc26", headless, dedicated, ""),
-                HostCoreRuntime.cacheKey("mc26", headless, dedicated, null),
-                "null internalName normalizes to empty"
-            );
-            checkEq(
-                HostCoreRuntime.cacheKey("", headless, dedicated, ""),
-                HostCoreRuntime.cacheKey(null, headless, dedicated, null),
-                "both null normalize to empty"
-            );
-        }
-
-        // Targeted delimiter-injection resistance checks.
-        check(
-            !HostCoreRuntime.cacheKey("a|h=1|s=0", false, false, "X")
-                .equals(HostCoreRuntime.cacheKey("a", true, false, "X")),
-            "stage cannot spoof headless flag"
-        );
-        check(
-            !HostCoreRuntime.cacheKey("a|h=0|s=1", false, false, "X")
-                .equals(HostCoreRuntime.cacheKey("a", false, true, "X")),
-            "stage cannot spoof dedicatedServer flag"
-        );
-        check(
-            !HostCoreRuntime.cacheKey("a:b", false, false, "c")
-                .equals(HostCoreRuntime.cacheKey("a", false, false, "b:c")),
-            "colon in stage cannot shift into internalName"
-        );
     }
 
     // -------------------------------------------------------------------------
@@ -2080,16 +1971,6 @@ public final class HostCoreLifecycleStressTest {
         @Override public void fillZero(long o, long len) { delegate.fillZero(o, len); }
     }
 
-    private static SymbolTable emptyMvmapForMc(int mcCode) {
-        byte[] raw = new byte[SymbolTable.MIN_BYTES];
-        byte[] magic = new byte[] { 'M', 'V', 'M', 'A', 'P', 0, 0, 1 };
-        System.arraycopy(magic, 0, raw, 0, magic.length);
-        Xxh64.putLe32(raw, 8, mcCode);
-        byte[] digest = Blake3.hash(raw, 0, SymbolTable.HEADER_BYTES);
-        System.arraycopy(digest, 0, raw, SymbolTable.HEADER_BYTES, SymbolTable.CHECKSUM_BYTES);
-        return SymbolTable.parse(raw);
-    }
-
     private static void phase8AuditOrderingAndAgent(NativeBackend backend, Path tmpRoot) throws Exception {
         // 1. HostCoreAgent must allow GlStateManager on 1.21.1 and 26.1.2 while excluding JDK/Marrow internals.
         check(!HostCoreAgent.isExcludedClass("com/mojang/blaze3d/platform/GlStateManager"),
@@ -2102,8 +1983,7 @@ public final class HostCoreLifecycleStressTest {
         check(HostCoreAgent.isExcludedClass(null) && HostCoreAgent.isExcludedClass(""), "null/empty excluded");
 
         HostDiagRing diag = new HostDiagRing(64, 0L);
-        HostCoreAgent.CoreClassTransformer tx = new HostCoreAgent.CoreClassTransformer(
-                HostAbi.MC_26_4_1, true, false, emptyMvmapForMc(HostAbi.MC_26_4_1), diag);
+        HostCoreAgent.CoreClassTransformer tx = new HostCoreAgent.CoreClassTransformer(true, false, diag);
         check(!tx.mayTransformClass("java/lang/Object"), "mayTransformClass honors java/ exclusion");
         check(!tx.mayTransformClass("com/marrow/hostcore/HostCoreAgent"), "mayTransformClass honors com/marrow/ exclusion");
         check(tx.mayTransformClass("org/lwjgl/glfw/GLFW"), "mayTransformClass targets GLFW in headless mode");

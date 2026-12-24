@@ -151,53 +151,6 @@ public final class HostCoreAgent {
         }
     }
 
-    private static String resolveKeyMappingInternalName(int mcVersion, SymbolTable symbols) {
-        if (symbols == null) {
-            return null;
-        }
-        String canonical;
-        if (mcVersion == HostAbi.MC_1_7_10) {
-            canonical = MCP_KEY_BINDING_17;
-        } else if (mcVersion == HostAbi.MC_1_21_1 || mcVersion >= HostAbi.MC_26_1_2) {
-            canonical = MOJANG_KEY_MAPPING;
-        } else {
-            return null;
-        }
-        String mapped = symbols.findClass(canonical);
-        return (mapped != null && !mapped.isEmpty()) ? mapped : null;
-    }
-
-    private static List<ClassFileHooker.Hook> buildKeyMappingHooks(
-        int mcVersion, SymbolTable symbols, String mappedClass
-    ) {
-        if (symbols == null || mappedClass == null || mappedClass.isEmpty()) {
-            return List.of();
-        }
-        List<ClassFileHooker.Hook> hooks = new ArrayList<>(2);
-        if (mcVersion >= HostAbi.MC_1_21_1) {
-            SymbolTable.Entry reset = symbols.findMethod(MOJANG_KEY_MAPPING, "resetMapping", "()V");
-            if (reset != null && !reset.name().isEmpty()) {
-                hooks.add(ClassFileHooker.Hook.tail(
-                    reset.name(), "()V", BRIDGE_INTERNAL_NAME, "onKeybindResetMapping", "()V"
-                ).asOptional());
-            }
-            SymbolTable.Entry same = symbols.findMethod(
-                MOJANG_KEY_MAPPING, "same", "(L" + MOJANG_KEY_MAPPING + ";)Z"
-            );
-            if (same != null && !same.name().isEmpty()) {
-                String runtimeDesc = (same.desc() != null && !same.desc().isEmpty())
-                    ? same.desc()
-                    : ("(L" + mappedClass + ";)Z");
-                hooks.add(ClassFileHooker.Hook.headVeto(
-                    same.name(), runtimeDesc, BRIDGE_INTERNAL_NAME, "shouldSuppressKeybindConflict",
-                    "(Ljava/lang/Object;Ljava/lang/Object;)Z",
-                    ClassFileHooker.Arg.THIS, ClassFileHooker.Arg.aload(1)
-                ).asOptional());
-            }
-        }
-        return List.copyOf(hooks);
-    }
-
     /**
      * Patches Minecraft's {@code KeyMapping} ({@code 1.21.1} / {@code 26.1.2}) or
      * {@code KeyBinding} ({@code 1.7.10}) classfile bytes so {@code resetMapping()} /
@@ -206,21 +159,6 @@ public final class HostCoreAgent {
      *
      * @return patched classfile bytes, or {@code null} when no target method matched or input is {@code null}
      */
-    public static byte[] patchKeyMapping(byte[] classfileBuffer, int mcVersion, SymbolTable symbols) {
-        if (classfileBuffer == null || symbols == null) {
-            return null;
-        }
-        String mapped = resolveKeyMappingInternalName(mcVersion, symbols);
-        if (mapped == null) {
-            return null;
-        }
-        List<ClassFileHooker.Hook> hooks = buildKeyMappingHooks(mcVersion, symbols, mapped);
-        if (hooks.isEmpty()) {
-            return null;
-        }
-        return ClassFileHooker.apply(classfileBuffer, hooks, List.of(), ClassFileHooker.offlineResolver(null));
-    }
-
     private HostCoreAgent() {}
 
     /** Standard JVM {@code -javaagent} startup entrypoint. */
@@ -562,80 +500,21 @@ public final class HostCoreAgent {
         return false;
     }
 
-    /**
-     * Remaps all {@code Lowner/Name;} class references inside a JVM field or method descriptor
-     * using {@code symbols}. Returns {@code desc} unchanged when no class reference changes.
-     */
-    public static String remapDescriptor(String mojangDesc, SymbolTable symbols) {
-        if (mojangDesc == null || mojangDesc.isEmpty() || symbols == null) {
-            return mojangDesc;
-        }
-        int firstL = mojangDesc.indexOf('L');
-        if (firstL < 0) {
-            return mojangDesc;
-        }
-        StringBuilder sb = null;
-        int i = 0;
-        int len = mojangDesc.length();
-        while (i < len) {
-            char c = mojangDesc.charAt(i);
-            if (c == 'L') {
-                int semi = mojangDesc.indexOf(';', i + 1);
-                if (semi < 0) {
-                    return mojangDesc;
-                }
-                String orig = mojangDesc.substring(i + 1, semi);
-                String mapped = symbols.findClass(orig);
-                if (mapped != null && !mapped.equals(orig)) {
-                    if (sb == null) {
-                        sb = new StringBuilder(len + 16);
-                        sb.append(mojangDesc, 0, i);
-                    }
-                    sb.append('L').append(mapped).append(';');
-                } else if (sb != null) {
-                    sb.append(mojangDesc, i, semi + 1);
-                }
-                i = semi + 1;
-            } else {
-                if (sb != null) {
-                    sb.append(c);
-                }
-                i++;
-            }
-        }
-        return sb == null ? mojangDesc : sb.toString();
-    }
-
-    /**
+/**
      * Lightweight {@link ClassFileTransformer} applying headless GLFW and {@code KeyMapping} hooks
      * via JDK 25 {@link ClassFileHooker}.
      */
     public static final class CoreClassTransformer implements ClassFileTransformer {
         private final boolean headless;
         private final boolean dedicatedServer;
-        private final String keyMappingInternalName;
-        private final List<ClassFileHooker.Hook> keyMappingHooks;
         private final HostDiagRing diag;
         private final AtomicLong transformedCount = new AtomicLong();
         private final AtomicLong skippedCount = new AtomicLong();
         private final AtomicLong errorCount = new AtomicLong();
 
-        public CoreClassTransformer(
-            int mcVersion,
-            boolean headless,
-            boolean dedicatedServer,
-            SymbolTable symbols,
-            HostDiagRing diag
-        ) {
-            Objects.requireNonNull(symbols, "symbols");
+        public CoreClassTransformer(boolean headless, boolean dedicatedServer, HostDiagRing diag) {
             this.headless = headless;
             this.dedicatedServer = dedicatedServer;
-            String kmInternal = dedicatedServer ? null : resolveKeyMappingInternalName(mcVersion, symbols);
-            List<ClassFileHooker.Hook> kmHooks = kmInternal != null
-                ? buildKeyMappingHooks(mcVersion, symbols, kmInternal)
-                : List.of();
-            this.keyMappingInternalName = kmHooks.isEmpty() ? null : kmInternal;
-            this.keyMappingHooks = kmHooks;
             this.diag = Objects.requireNonNull(diag, "diag");
         }
 
@@ -646,9 +525,7 @@ public final class HostCoreAgent {
         public long errorCount() { return errorCount.get(); }
 
         public boolean mayTransformClass(String internalName) {
-            return !isExcludedClass(internalName)
-                && ((headless && GLFW_INTERNAL_NAME.equals(internalName))
-                    || (keyMappingInternalName != null && keyMappingInternalName.equals(internalName)));
+            return !isExcludedClass(internalName) && headless && GLFW_INTERNAL_NAME.equals(internalName);
         }
 
         @Override
@@ -671,29 +548,6 @@ public final class HostCoreAgent {
                     }
                     transformedCount.incrementAndGet();
                     return patched;
-                } catch (Throwable t) {
-                    errorCount.incrementAndGet();
-                    diag.error("TRANSFORM_ERROR", "Failed transforming " + className + ": " + t);
-                    if (t instanceof VirtualMachineError vme) {
-                        throw vme;
-                    }
-                    return null;
-                }
-            }
-            if (keyMappingInternalName != null && keyMappingInternalName.equals(className)) {
-                try {
-                    byte[] kmPatched = ClassFileHooker.apply(
-                        classfileBuffer,
-                        keyMappingHooks,
-                        List.of(),
-                        ClassFileHooker.offlineResolver(ClassFileHooker.resolverFor(loader))
-                    );
-                    if (kmPatched == null) {
-                        skippedCount.incrementAndGet();
-                        return null;
-                    }
-                    transformedCount.incrementAndGet();
-                    return kmPatched;
                 } catch (Throwable t) {
                     errorCount.incrementAndGet();
                     diag.error("TRANSFORM_ERROR", "Failed transforming " + className + ": " + t);
@@ -811,29 +665,10 @@ public final class HostCoreAgent {
             String clotProp = validateClotPaths(option("marrow.clot", parsedArgs, "clot"));
             runtime.mountClots(clotProp);
 
-            String mvmapProp = option("marrow.mvmap", parsedArgs, "mvmap");
-            if (mvmapProp != null) {
-                runtime.loadMappingsFromFile(resolveSafePath(mvmapProp, "marrow.mvmap"));
-            } else {
-                runtime.loadMappingsFromMountedClots();
-            }
-
             runtime.ensureContentLoaded();
 
-            byte[] agentDigest = hashAgentJar(agentJar, runtime.diagnostics());
-            String cacheDirProp = option("marrow.cache_dir", parsedArgs, "cache_dir");
-            Path cacheDir = cacheDirProp != null ? resolveSafePath(cacheDirProp, "marrow.cache_dir") : null;
-            runtime.openTransformCache(cacheDir, agentDigest);
-
             final HostCoreRuntime rtRef = runtime;
-            CoreClassTransformer transformer = new CoreClassTransformer(
-                mcVersion, headless, server, runtime.symbolTable(), runtime.diagnostics()
-            );
-            if (!server) {
-                previousKeybindHook = com.marrow.bridge.MarrowBridge.keybindHook;
-                installedKeybindHook = HostKeybindBridge.bridgeHook();
-                com.marrow.bridge.MarrowBridge.setKeybindHook(installedKeybindHook);
-            }
+            CoreClassTransformer transformer = new CoreClassTransformer(headless, server, runtime.diagnostics());
 
             ClassFileTransformer adapterTransformer = null;
             Object adapter = null;
@@ -1184,17 +1019,6 @@ public final class HostCoreAgent {
             if (task != null) {
                 task.run();
             }
-        }
-
-        private static byte[] hashAgentJar(Path agentJar, HostDiagRing diag) {
-            if (agentJar != null && Files.isRegularFile(agentJar)) {
-                try {
-                    return TransformCache.hashFile(agentJar);
-                } catch (IOException e) {
-                    diag.warn("AGENT_JAR_HASH_FAIL", "Failed hashing " + agentJar + ": " + e.getMessage());
-                }
-            }
-            return Blake3.hash(EMPTY_BYTES);
         }
 
         /** Executes a fast standalone smoke check without requiring a live JVM agent or native library. */

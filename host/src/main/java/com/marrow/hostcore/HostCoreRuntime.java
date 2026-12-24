@@ -237,30 +237,12 @@ public final class HostCoreRuntime {
 
     /** Extended HUD silence threshold (5 s) before {@link #onClientTick} falls back to {@code pollControl} on a visible framebuffer. */
     public static final long HUD_POLL_ACTIVE_FALLBACK_NANOS = 5_000_000_000L;
-
-    /** Default {@link TransformCache} stage tag when callers do not specify a transformer stage. */
-    public static final String CACHE_STAGE_DEFAULT = "default";
-
-    /** {@link TransformCache} stage tag for Minecraft 1.7.10 adapter patches. */
-    public static final String CACHE_STAGE_MC17 = "mc17";
-
-    /** {@link TransformCache} stage tag for Minecraft 1.21.1 adapter patches. */
-    public static final String CACHE_STAGE_MC21 = "mc21";
-
-    /** {@link TransformCache} stage tag for Minecraft 26.1.2 adapter patches. */
-    public static final String CACHE_STAGE_MC26 = "mc26";
-
-    /** {@link TransformCache} stage tag for declarative {@code MCPT1} mod patches. */
-    public static final String CACHE_STAGE_MCPT = "mcpt";
-
-    private static final byte[] CACHE_DIGEST_DOMAIN = { 'M', 'R', 'W', 'M', 'D', 0, 0, 2 };
     private static final long MAX_QUERY_BYTES = 64L * 1024L * 1024L;
     private static final long MAX_BLOCK_ENTITY_LUT_BYTES = 16L * 1024L * 1024L;
     private static final int MAX_DRAIN_PER_CALL = 1024;
     private static final int SCRATCH_CMD_BYTES = 65536;
     private static final int NATIVE_DIAG_HEADER_BYTES = 8;
     private static final byte[] CLOT_MAGIC = { 'C', 'L', 'O', 'T', 'I', 'M', 'G', '1' };
-    private static final byte[] MVMAP_MAGIC = { 'M', 'V', 'M', 'A', 'P', 0, 0, 1 };
     private static final int CLOT_PATCH_STRIDE = 28;
     private static final int CLOT_FORMAT_VERSION = 1;
     private static final int CLOT_MAX_BIN_ENTRIES = 1024;
@@ -477,7 +459,6 @@ public final class HostCoreRuntime {
     private volatile boolean explicitShaderFogRange;
     private volatile Runnable shaderDisableListener;
     private volatile ShadowPass121Hook shadowPass121Hook;
-    private final SoundCommandQueue soundQueue;
     private final VirtualPackV2 virtualPack;
     private static final long CHUNK_INGEST_DRAIN_HOOKS =
         HostAbi.HOOK_FRAME_BEGIN
@@ -511,8 +492,6 @@ public final class HostCoreRuntime {
             return new DestroyDropGuard();
         }
     };
-    private final McComponentSerializers.Legacy1710Serializer legacyComponentSerializer;
-    private volatile McComponentSerializers.ModernComponentSerializer modernComponentSerializer;
     private volatile boolean modernPatchBridgeBound;
 
     // Reusable thread-confined scratch buffers (zero allocation on hot paths).
@@ -546,8 +525,6 @@ public final class HostCoreRuntime {
 
     private volatile int mountedClotCount;
     private volatile int discoveredClotCount;
-    private volatile SymbolTable symbolTable;
-    private volatile TransformCache transformCache;
     private volatile Msh2ShapeReader shapeReader;
     private volatile ItemDef88[] itemDefs = new ItemDef88[0];
     private volatile Map<Long, ItemDef88> itemDefsByHash = Collections.emptyMap();
@@ -576,11 +553,8 @@ public final class HostCoreRuntime {
     private volatile boolean oldLightingDisabledByStateFlag;
     private volatile boolean oldLightingDisabled;
     private final AtomicBoolean pendingOldLightingChunkRebuild = new AtomicBoolean();
-    private volatile ChunkRebuildHandles chunkRebuildHandles;
     private volatile Runnable chunkRebuildListener;
     private final AtomicBoolean lastBlockBreakSuppressVanillaDrops = new AtomicBoolean();
-    private final Object keybindDefsLock = new Object();
-    private volatile List<HostKeybindBridge.KeybindSpec> keybindDefs = Collections.emptyList();
 
     private volatile long lastHudPollNanos;
     private volatile boolean hudActive;
@@ -613,9 +587,6 @@ public final class HostCoreRuntime {
     private volatile PlayerInvSync.ItemMaxStackResolver itemMaxStackResolverOverride;
     private volatile ServerCommandListener serverCommandListener;
     private volatile ClientCommandListener clientCommandListener;
-    private final Object soundPlayerLock = new Object();
-    private volatile SoundCommandQueue.SoundPlayer soundPlayer;
-    private volatile SoundCommandQueue.MinecraftSoundDispatcher ownedDefaultSoundDispatcher;
     private volatile boolean defaultSoundBindAttempted;
     private volatile boolean defaultSoundBoundWithMc;
     private volatile Object lastClientInstance;
@@ -637,18 +608,9 @@ public final class HostCoreRuntime {
     private int lastVcatEntryCount;
     private long lastVcatHash;
     private final Object portBusLock = new Object();
-    private volatile VanillaPortBusBridge portBusBridge;
-    private volatile SymbolTable portBusBoundSymbols;
     private volatile ClassLoader portBusBoundLoader;
     private volatile ComponentInternBridge.StackSerializer<Object> portBusStackSerializer;
     private volatile ComponentInternBridge.StackSerializer<Object> portBusBoundSerializer;
-    private volatile SymbolTable jeiHandlesBoundSymbols;
-    private volatile ClassLoader jeiHandlesBoundLoader;
-    private final Object vanillaDataLock = new Object();
-    private volatile byte[] cachedVanillaMrcp;
-    private volatile byte[] cachedVanillaMrcpDigest;
-    private byte[] publishedVanillaMrcpDigest;
-    private byte[] publishedVanillaMtagDigest;
     private volatile NetS2cSender netS2cSender;
     private volatile NetS2cSender adapterDefaultNetS2cSender;
     private String cachedMrcpSourceKey;
@@ -858,20 +820,7 @@ public final class HostCoreRuntime {
         this.portStore = new PortMirrorContainer.Store();
         this.inputNormalizer = new InputDpiNormalizer();
         this.renderFrameSync = new RenderFrameSync();
-        this.soundQueue = new SoundCommandQueue(this.diagRing);
         this.virtualPack = new VirtualPackV2(mcVersion);
-        if (mcVersion == HostAbi.MC_1_7_10) {
-            this.legacyComponentSerializer = new McComponentSerializers.Legacy1710Serializer(diagRing);
-            this.modernComponentSerializer = null;
-        } else {
-            this.legacyComponentSerializer = null;
-            this.modernComponentSerializer = new McComponentSerializers.ModernComponentSerializer(
-                McComponentSerializers.NbtOpsCodec.DEFAULT, null, diagRing
-            );
-        }
-
-        this.symbolTable = defaultSymbolTable(mcVersion);
-
         initializeHostFrameHeader();
     }
 
@@ -913,18 +862,6 @@ public final class HostCoreRuntime {
 
     private long computeHostCaps() {
         return backend.hostCapBit() | HostAbi.HCAP_PLAYER_INV | HostAbi.HCAP_SOUND_OPENAL;
-    }
-
-    private static SymbolTable defaultSymbolTable(int mcCode) {
-        if (Integer.compareUnsigned(mcCode, SymbolTable.IDENTITY_MIN_MC_CODE) >= 0) {
-            return SymbolTable.identity(mcCode);
-        }
-        byte[] empty = new byte[SymbolTable.MIN_BYTES];
-        System.arraycopy(MVMAP_MAGIC, 0, empty, 0, MVMAP_MAGIC.length);
-        Xxh64.putLe32(empty, 8, mcCode);
-        byte[] digest = Blake3.hash(empty, 0, SymbolTable.HEADER_BYTES);
-        System.arraycopy(digest, 0, empty, SymbolTable.HEADER_BYTES, SymbolTable.CHECKSUM_BYTES);
-        return SymbolTable.parse(empty);
     }
 
     /** Enables or disables failing startup if the native backend does not implement {@link #QUERY_ABI_SCHEMA_HASH}. */
@@ -1034,53 +971,6 @@ public final class HostCoreRuntime {
     /** Returns the installed host-side S2C transport, or {@code null} when unset. */
     public NetS2cSender netS2cSender() {
         return netS2cSender;
-    }
-
-    /** Sets the sound player invoked when draining {@link SoundCommandQueue} on client ticks. */
-    public void setSoundPlayer(SoundCommandQueue.SoundPlayer player) {
-        SoundCommandQueue.MinecraftSoundDispatcher toShutdown = null;
-        synchronized (soundPlayerLock) {
-            SoundCommandQueue.SoundPlayer prev = this.soundPlayer;
-            this.soundPlayer = player;
-            if (ownedDefaultSoundDispatcher != null
-                && player != ownedDefaultSoundDispatcher
-                && prev == ownedDefaultSoundDispatcher) {
-                toShutdown = ownedDefaultSoundDispatcher;
-                ownedDefaultSoundDispatcher = null;
-                defaultSoundBindAttempted = false;
-                defaultSoundBoundWithMc = false;
-            }
-            if (player instanceof SoundCommandQueue.SoundDispatcher) {
-                soundQueue.setDispatcher((SoundCommandQueue.SoundDispatcher) player);
-            } else if (prev != null && soundQueue.getDispatcher() == prev) {
-                soundQueue.setDispatcher(null);
-            }
-        }
-        if (toShutdown != null) {
-            shutdownSoundDispatcherSafely(toShutdown);
-        }
-    }
-
-    /**
-     * Installs {@code player} as the active sound player only when none is currently set.
-     *
-     * @return {@code true} if {@code player} was installed, {@code false} if a player is already
-     *         installed or {@code player} is {@code null}.
-     */
-    public boolean setDefaultSoundPlayerIfUnset(SoundCommandQueue.SoundPlayer player) {
-        if (player == null) {
-            return false;
-        }
-        synchronized (soundPlayerLock) {
-            if (this.soundPlayer != null) {
-                return false;
-            }
-            this.soundPlayer = player;
-            if (player instanceof SoundCommandQueue.SoundDispatcher) {
-                soundQueue.setDispatcher((SoundCommandQueue.SoundDispatcher) player);
-            }
-            return true;
-        }
     }
 
     /**
@@ -1725,31 +1615,6 @@ public final class HostCoreRuntime {
         }
     }
 
-    private static final class ChunkRebuildHandles {
-        final Class<?> mcClass;
-        final SymbolTable symbols;
-        final Field levelField;
-        final Field rendererField;
-        final Class<?> rendererClass;
-        final Method rebuildMethod;
-
-        ChunkRebuildHandles(
-            Class<?> mcClass,
-            SymbolTable symbols,
-            Field levelField,
-            Field rendererField,
-            Class<?> rendererClass,
-            Method rebuildMethod
-        ) {
-            this.mcClass = mcClass;
-            this.symbols = symbols;
-            this.levelField = levelField;
-            this.rendererField = rendererField;
-            this.rendererClass = rendererClass;
-            this.rebuildMethod = rebuildMethod;
-        }
-    }
-
     void setChunkRebuildListener(Runnable listener) {
         this.chunkRebuildListener = listener;
     }
@@ -1794,61 +1659,6 @@ public final class HostCoreRuntime {
         Object mcRef = mc != null ? mc : this.lastClientInstance;
         if (mcRef == null) {
             return;
-        }
-        invokeClientChunkRebuild(mcRef);
-    }
-
-    private void invokeClientChunkRebuild(Object mc) {
-        SymbolTable sym = this.symbolTable;
-        Class<?> mcCls = mc.getClass();
-        boolean legacy = (mcVersion == HostAbi.MC_1_7_10);
-        ChunkRebuildHandles cached = this.chunkRebuildHandles;
-        Field levelField;
-        Field rendererField;
-        if (cached != null && cached.mcClass == mcCls && cached.symbols == sym) {
-            levelField = cached.levelField;
-            rendererField = cached.rendererField;
-        } else {
-            levelField = findMappedField(sym, mcCls, MOJANG_MINECRAFT, legacy ? "theWorld" : "level");
-            rendererField = findMappedField(sym, mcCls, MOJANG_MINECRAFT, legacy ? "renderGlobal" : "levelRenderer");
-        }
-        if (levelField == null || rendererField == null) {
-            if (cached == null || cached.mcClass != mcCls || cached.symbols != sym) {
-                this.chunkRebuildHandles = new ChunkRebuildHandles(mcCls, sym, levelField, rendererField, null, null);
-            }
-            return;
-        }
-        try {
-            Object level = levelField.get(mc);
-            Object renderer = rendererField.get(mc);
-            if (level == null || renderer == null) {
-                return;
-            }
-            Class<?> lrCls = renderer.getClass();
-            Method rebuildMethod;
-            if (cached != null && cached.mcClass == mcCls && cached.symbols == sym && cached.rendererClass == lrCls) {
-                rebuildMethod = cached.rebuildMethod;
-            } else {
-                String lrOwner = legacy ? MOJANG_RENDER_GLOBAL : MOJANG_LEVEL_RENDERER;
-                String lrMethod = legacy ? "loadRenderers" : "allChanged";
-                rebuildMethod = findMappedMethod0(sym, lrCls, lrOwner, lrMethod, "()V");
-                if (rebuildMethod != null
-                    && (!Modifier.isPublic(rebuildMethod.getModifiers()) || !Modifier.isPublic(lrCls.getModifiers()))) {
-                    rebuildMethod.setAccessible(true);
-                }
-                this.chunkRebuildHandles = new ChunkRebuildHandles(
-                    mcCls, sym, levelField, rendererField, lrCls, rebuildMethod
-                );
-            }
-            if (rebuildMethod != null) {
-                rebuildMethod.invoke(renderer);
-            }
-        } catch (InvocationTargetException e) {
-            rethrowIfVmError(e.getCause());
-            diagRing.warn("OLD_LIGHTING_CHUNK_REBUILD_FAIL", "Chunk rebuild invocation failed: " + e.getCause());
-        } catch (Throwable t) {
-            rethrowIfVmError(t);
-            diagRing.warn("OLD_LIGHTING_CHUNK_REBUILD_FAIL", "Chunk rebuild invocation failed: " + t);
         }
     }
 
@@ -1911,55 +1721,6 @@ public final class HostCoreRuntime {
     }
 
     /**
-     * Collects the live vanilla item and fluid registry catalog, encodes it as lowercase hex
-     * {@code VCAT} v1, and publishes it under {@link VanillaRegistryCatalog#CONFIG_KEY_VCAT_HEX}
-     * via {@code backend.setConfig}. Deduplicated by {@code entryCount} and {@link Xxh64} so
-     * unchanged repeat calls skip hex encoding and backend writes. Safe when {@code backend} is
-     * {@code null}, unbound, or already shut down.
-     *
-     * @return number of catalog entries published on this call, or {@code 0} when empty, skipped,
-     *         or deduplicated.
-     */
-    public int publishVanillaCatalog(int mcVersion, SymbolTable syms, ClassLoader loader) {
-        NativeBackend b = this.backend;
-        if (b == null || !b.isBound() || shutdownDone) {
-            return 0;
-        }
-        List<VanillaRegistryCatalog.CatalogEntry> entries =
-            VanillaRegistryCatalog.collectFromRegistries(mcVersion, syms, loader, diagRing);
-        if (entries == null || entries.isEmpty()) {
-            return 0;
-        }
-        byte[] encoded = VanillaRegistryCatalog.encode(entries);
-        int count = entries.size();
-        long hash = Xxh64.hash(encoded, 0, encoded.length, 0L);
-        synchronized (vcatPublishLock) {
-            if (shutdownDone || !b.isBound()) {
-                return 0;
-            }
-            if (hasPublishedVcat && lastVcatEntryCount == count && lastVcatHash == hash) {
-                return 0;
-            }
-            String hex = VanillaRegistryCatalog.encodeHex(encoded);
-            int rc = b.setConfig(0L, VanillaRegistryCatalog.CONFIG_KEY_VCAT_HEX, hex);
-            if (rc == 0) {
-                hasPublishedVcat = true;
-                lastVcatEntryCount = count;
-                lastVcatHash = hash;
-                return count;
-            }
-            if (rc < 0) {
-                diagRing.warn(
-                    "VCAT_CONFIG_REJECTED",
-                    "setConfig rejected key='" + VanillaRegistryCatalog.CONFIG_KEY_VCAT_HEX
-                        + "' entries=" + count + " bytes=" + encoded.length + " rc=" + rc
-                );
-            }
-            return 0;
-        }
-    }
-
-    /**
      * Locates the running {@code minecraft-*.jar} from {@code mcInstance}'s code source, the
      * mapped {@code net/minecraft/client/Minecraft} class on {@code loader}, or a {@code jar:} URL
      * for {@code assets/minecraft/textures/font/ascii.png}. Returns {@code null} if no regular
@@ -1972,11 +1733,10 @@ public final class HostCoreRuntime {
                 return p;
             }
         }
-        SymbolTable sym = this.symbolTable;
         ClassLoader cl = loader != null ? loader : resolveDefaultSoundClassLoader();
-        if (cl != null && sym != null) {
-            String rtMc = sym.findClass(MOJANG_MINECRAFT);
-            if (rtMc != null && !rtMc.isEmpty()) {
+        if (cl != null) {
+            String rtMc = MOJANG_MINECRAFT;
+            if (true) {
                 try {
                     Class<?> mcCls = Class.forName(rtMc.replace('/', '.'), false, cl);
                     Path p = jarPathFromClass(mcCls);
@@ -2015,7 +1775,7 @@ public final class HostCoreRuntime {
     private int streamMinecraftFontsFromContext(Object mc, boolean logMissingAscii) {
         Object mcRef = mc != null ? mc : this.lastClientInstance;
         ClassLoader cl = resolveClientClassLoader(mcRef);
-        Object rm = mcRef != null ? resolveClientResourceManager(mcRef, cl) : null;
+        Object rm = null;
         Path jar = discoverMcJarPath(cl, mcRef);
         return streamMinecraftFontsInternal(cl, rm, jar, logMissingAscii && !dedicatedServer);
     }
@@ -2221,58 +1981,9 @@ public final class HostCoreRuntime {
         return false;
     }
 
-    private Object resolveClientResourceManager(Object mc, ClassLoader cl) {
-        SymbolTable sym = this.symbolTable;
-        Class<?> mcCls = mc.getClass();
-        String[] descs = mcVersion == HostAbi.MC_1_7_10
-            ? new String[] { "()L" + MOJANG_IRESOURCE_MANAGER + ";", "()L" + MOJANG_RESOURCE_MANAGER + ";" }
-            : new String[] { "()L" + MOJANG_RESOURCE_MANAGER + ";", "()L" + MOJANG_IRESOURCE_MANAGER + ";" };
-        if (sym != null) {
-            for (int i = 0; i < descs.length; i++) {
-                SymbolTable.Entry entry = sym.findMethod(MOJANG_MINECRAFT, "getResourceManager", descs[i]);
-                if (entry != null && entry.name() != null && !entry.name().isEmpty()) {
-                    try {
-                        Method m = mcCls.getMethod(entry.name());
-                        m.setAccessible(true);
-                        return m.invoke(mc);
-                    } catch (NoSuchMethodException absent) {
-                        // Try next descriptor or direct method lookup below.
-                    } catch (InvocationTargetException e) {
-                        rethrowIfVmError(e.getCause());
-                        diagRing.warn("MC_FONT_RM_WARN", "getResourceManager() threw: " + e.getCause());
-                        return null;
-                    } catch (ReflectiveOperationException | RuntimeException e) {
-                        diagRing.warn("MC_FONT_RM_WARN", "Failed invoking getResourceManager(): " + e.getMessage());
-                    }
-                }
-            }
-        }
-        try {
-            Method m = mcCls.getMethod("getResourceManager");
-            m.setAccessible(true);
-            return m.invoke(mc);
-        } catch (NoSuchMethodException absent) {
-            return null;
-        } catch (InvocationTargetException e) {
-            rethrowIfVmError(e.getCause());
-            diagRing.warn("MC_FONT_RM_WARN", "getResourceManager() threw: " + e.getCause());
-            return null;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            diagRing.warn("MC_FONT_RM_WARN", "Failed invoking getResourceManager(): " + e.getMessage());
-            return null;
-        }
-    }
-
     private byte[] readMinecraftAsset(
         ClassLoader loader, Object resourceManager, Path mcJarPath, String relPath, int maxBytes
     ) {
-        if (resourceManager != null) {
-            ClassLoader rmLoader = loader != null ? loader : resourceManager.getClass().getClassLoader();
-            byte[] fromRm = readAssetFromResourceManager(rmLoader, resourceManager, relPath, maxBytes);
-            if (fromRm != null) {
-                return fromRm;
-            }
-        }
         String fullPath = "assets/minecraft/" + relPath;
         if (loader != null) {
             byte[] fromLoader = readAssetFromClassLoader(loader, fullPath, maxBytes);
@@ -2291,269 +2002,6 @@ public final class HostCoreRuntime {
             return readAssetFromJar(mcJarPath, fullPath, maxBytes);
         }
         return null;
-    }
-
-    private byte[] readAssetFromResourceManager(
-        ClassLoader loader, Object resourceManager, String relPath, int maxBytes
-    ) {
-        SymbolTable sym = this.symbolTable;
-        ClassLoader cl = loader != null ? loader : resolveDefaultSoundClassLoader();
-        if (mcVersion == HostAbi.MC_1_7_10) {
-            byte[] leg = readAssetFromLegacyResourceManager(sym, cl, resourceManager, relPath, maxBytes);
-            if (leg != null) {
-                return leg;
-            }
-            return readAssetFromModernResourceManager(sym, cl, resourceManager, relPath, maxBytes);
-        }
-        byte[] mod = readAssetFromModernResourceManager(sym, cl, resourceManager, relPath, maxBytes);
-        if (mod != null) {
-            return mod;
-        }
-        return readAssetFromLegacyResourceManager(sym, cl, resourceManager, relPath, maxBytes);
-    }
-
-    private byte[] readAssetFromModernResourceManager(
-        SymbolTable sym, ClassLoader cl, Object resourceManager, String relPath, int maxBytes
-    ) {
-        String[] idMojangs = mcVersion >= HostAbi.MC_26_1_2
-            ? new String[] { MOJANG_IDENTIFIER, MOJANG_RESOURCE_LOCATION }
-            : new String[] { MOJANG_RESOURCE_LOCATION, MOJANG_IDENTIFIER };
-        for (int i = 0; i < idMojangs.length; i++) {
-            String mojangId = idMojangs[i];
-            Class<?> idCls = resolveMappedClass(sym, cl, mojangId);
-            if (idCls == null) {
-                continue;
-            }
-            Object idObj = createModernResourceId(sym, mojangId, idCls, relPath);
-            if (idObj == null) {
-                continue;
-            }
-            Method getRes = findMappedMethod1(
-                sym, resourceManager.getClass(), MOJANG_RESOURCE_MANAGER, "getResource",
-                "(L" + mojangId + ";)Ljava/util/Optional;", idCls
-            );
-            if (getRes == null) {
-                getRes = findMappedMethod1(
-                    sym, resourceManager.getClass(), MOJANG_RESOURCE_PROVIDER, "getResource",
-                    "(L" + mojangId + ";)Ljava/util/Optional;", idCls
-                );
-            }
-            if (getRes == null) {
-                continue;
-            }
-            try {
-                getRes.setAccessible(true);
-                Object raw = getRes.invoke(resourceManager, idObj);
-                Object res = raw instanceof Optional<?> ? ((Optional<?>) raw).orElse(null) : raw;
-                if (res == null) {
-                    return null;
-                }
-                Method open = findMappedMethod0(sym, res.getClass(), MOJANG_RESOURCE, "open", "()Ljava/io/InputStream;");
-                if (open == null) {
-                    open = findUniqueMethod0Returning(res.getClass(), InputStream.class);
-                }
-                if (open == null) {
-                    return null;
-                }
-                open.setAccessible(true);
-                Object streamObj = open.invoke(res);
-                if (streamObj instanceof InputStream) {
-                    try (InputStream in = (InputStream) streamObj) {
-                        return readBoundedStream(in, maxBytes);
-                    }
-                }
-                return null;
-            } catch (InvocationTargetException e) {
-                Throwable cause = e.getCause();
-                rethrowIfVmError(cause);
-                if (!(cause instanceof FileNotFoundException)) {
-                    diagRing.warn("MC_FONT_RM_READ_WARN", "ResourceManager failed reading '" + relPath + "': " + cause);
-                }
-                return null;
-            } catch (IOException | ReflectiveOperationException | RuntimeException e) {
-                if (!(e instanceof FileNotFoundException)) {
-                    diagRing.warn("MC_FONT_RM_READ_WARN", "ResourceManager failed reading '" + relPath + "': " + e.getMessage());
-                }
-                return null;
-            }
-        }
-        return null;
-    }
-
-    private byte[] readAssetFromLegacyResourceManager(
-        SymbolTable sym, ClassLoader cl, Object resourceManager, String relPath, int maxBytes
-    ) {
-        Class<?> rlCls = resolveMappedClass(sym, cl, MOJANG_LEGACY_RESOURCE_LOCATION);
-        if (rlCls == null) {
-            return null;
-        }
-        Object rlObj;
-        try {
-            Constructor<?> ctor = rlCls.getConstructor(String.class, String.class);
-            ctor.setAccessible(true);
-            rlObj = ctor.newInstance("minecraft", relPath);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return null;
-        }
-        Method getRes = findMappedMethod1(
-            sym, resourceManager.getClass(), MOJANG_IRESOURCE_MANAGER, "getResource",
-            "(L" + MOJANG_LEGACY_RESOURCE_LOCATION + ";)L" + MOJANG_IRESOURCE + ";", rlCls
-        );
-        Class<?> iResCls = resolveMappedClass(sym, cl, MOJANG_IRESOURCE);
-        if (getRes == null && iResCls != null) {
-            getRes = findUniqueMethod1Returning(resourceManager.getClass(), rlCls, iResCls);
-        }
-        if (getRes == null) {
-            return null;
-        }
-        try {
-            getRes.setAccessible(true);
-            Object res = getRes.invoke(resourceManager, rlObj);
-            if (res == null) {
-                return null;
-            }
-            Method getStream = findMappedMethod0(
-                sym, res.getClass(), MOJANG_IRESOURCE, "getInputStream", "()Ljava/io/InputStream;"
-            );
-            if (getStream == null) {
-                getStream = findUniqueMethod0Returning(res.getClass(), InputStream.class);
-            }
-            if (getStream == null) {
-                return null;
-            }
-            getStream.setAccessible(true);
-            Object streamObj = getStream.invoke(res);
-            if (streamObj instanceof InputStream) {
-                try (InputStream in = (InputStream) streamObj) {
-                    return readBoundedStream(in, maxBytes);
-                }
-            }
-            return null;
-        } catch (InvocationTargetException e) {
-            Throwable cause = e.getCause();
-            rethrowIfVmError(cause);
-            if (!(cause instanceof FileNotFoundException)) {
-                diagRing.warn("MC_FONT_RM_READ_WARN", "IResourceManager failed reading '" + relPath + "': " + cause);
-            }
-            return null;
-        } catch (IOException | ReflectiveOperationException | RuntimeException e) {
-            if (!(e instanceof FileNotFoundException)) {
-                diagRing.warn("MC_FONT_RM_READ_WARN", "IResourceManager failed reading '" + relPath + "': " + e.getMessage());
-            }
-            return null;
-        }
-    }
-
-    private Object createModernResourceId(SymbolTable sym, String mojangId, Class<?> idCls, String relPath) {
-        String twoArgDesc = "(Ljava/lang/String;Ljava/lang/String;)L" + mojangId + ";";
-        Method fromNs = findMappedStaticMethod(sym, idCls, mojangId, "fromNamespaceAndPath", twoArgDesc, String.class, String.class);
-        if (fromNs != null) {
-            try {
-                fromNs.setAccessible(true);
-                Object v = fromNs.invoke(null, "minecraft", relPath);
-                if (v != null) {
-                    return v;
-                }
-            } catch (InvocationTargetException e) {
-                rethrowIfVmError(e.getCause());
-                diagRing.warn("MC_FONT_ID_WARN", "fromNamespaceAndPath failed for '" + relPath + "': " + e.getCause());
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                diagRing.warn("MC_FONT_ID_WARN", "fromNamespaceAndPath failed for '" + relPath + "': " + e.getMessage());
-            }
-        }
-        String oneArgDesc = "(Ljava/lang/String;)L" + mojangId + ";";
-        Method tryParse = findMappedStaticMethod(sym, idCls, mojangId, "tryParse", oneArgDesc, String.class);
-        if (tryParse == null) {
-            tryParse = findMappedStaticMethod(sym, idCls, mojangId, "parse", oneArgDesc, String.class);
-        }
-        if (tryParse != null) {
-            try {
-                tryParse.setAccessible(true);
-                return tryParse.invoke(null, "minecraft:" + relPath);
-            } catch (InvocationTargetException e) {
-                rethrowIfVmError(e.getCause());
-                diagRing.warn("MC_FONT_ID_WARN", "tryParse failed for '" + relPath + "': " + e.getCause());
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                diagRing.warn("MC_FONT_ID_WARN", "tryParse failed for '" + relPath + "': " + e.getMessage());
-            }
-        }
-        return null;
-    }
-
-    private static Class<?> resolveMappedClass(SymbolTable sym, ClassLoader cl, String mojangInternal) {
-        if (cl == null) {
-            return null;
-        }
-        String rt = sym != null ? sym.findClass(mojangInternal) : mojangInternal;
-        if (rt == null || rt.isEmpty()) {
-            return null;
-        }
-        try {
-            return Class.forName(rt.replace('/', '.'), false, cl);
-        } catch (ClassNotFoundException | LinkageError | SecurityException absent) {
-            return null;
-        }
-    }
-
-    private static Method findMappedStaticMethod(
-        SymbolTable sym, Class<?> cls, String mojangOwner, String mojangName, String mojangDesc, Class<?>... params
-    ) {
-        if (sym != null) {
-            SymbolTable.Entry e = sym.findMethod(mojangOwner, mojangName, mojangDesc);
-            if (e != null && e.name() != null && !e.name().isEmpty()) {
-                Method m = tryGetMethod(cls, e.name(), params);
-                if (m != null && Modifier.isStatic(m.getModifiers())) {
-                    return m;
-                }
-            }
-        }
-        Method m = tryGetMethod(cls, mojangName, params);
-        return (m != null && Modifier.isStatic(m.getModifiers())) ? m : null;
-    }
-
-    private static Method findMappedMethod0(
-        SymbolTable sym, Class<?> cls, String mojangOwner, String mojangName, String mojangDesc
-    ) {
-        if (sym != null) {
-            SymbolTable.Entry e = sym.findMethod(mojangOwner, mojangName, mojangDesc);
-            if (e != null && e.name() != null && !e.name().isEmpty()) {
-                Method m = tryGetMethod(cls, e.name());
-                if (m != null && !Modifier.isStatic(m.getModifiers())) {
-                    return m;
-                }
-            }
-        }
-        Method m = tryGetMethod(cls, mojangName);
-        return (m != null && !Modifier.isStatic(m.getModifiers())) ? m : null;
-    }
-
-    private static Method findMappedMethod1(
-        SymbolTable sym, Class<?> cls, String mojangOwner, String mojangName, String mojangDesc, Class<?> param
-    ) {
-        if (sym != null) {
-            SymbolTable.Entry e = sym.findMethod(mojangOwner, mojangName, mojangDesc);
-            if (e != null && e.name() != null && !e.name().isEmpty()) {
-                Method m = tryGetMethod(cls, e.name(), param);
-                if (m != null && !Modifier.isStatic(m.getModifiers())) {
-                    return m;
-                }
-            }
-        }
-        Method m = tryGetMethod(cls, mojangName, param);
-        return (m != null && !Modifier.isStatic(m.getModifiers())) ? m : null;
-    }
-
-    private static Field findMappedField(SymbolTable sym, Class<?> cls, String mojangOwner, String mojangName) {
-        if (sym != null) {
-            SymbolTable.Entry e = sym.findField(mojangOwner, mojangName);
-            if (e != null && e.name() != null && !e.name().isEmpty()) {
-                Field f = tryGetInstanceField(cls, e.name());
-                if (f != null) {
-                    return f;
-                }
-            }
-        }
-        return tryGetInstanceField(cls, mojangName);
     }
 
     private static Field tryGetInstanceField(Class<?> cls, String name) {
@@ -2865,51 +2313,6 @@ public final class HostCoreRuntime {
         return Collections.unmodifiableList(out);
     }
 
-    /**
-     * Parses and installs an {@code MVMAP} v1 binary symbol table (or resets to default empty/identity if empty).
-     *
-     * @throws IllegalStateException if the table was built for another Minecraft version
-     */
-    public SymbolTable loadMappings(byte[] mvmapRaw) {
-        return loadMappings(mvmapRaw, "The symbol table", "<file>");
-    }
-
-    /** Loads an {@code MVMAP} v1 symbol table from disk. */
-    public SymbolTable loadMappingsFromFile(Path filePath) throws IOException {
-        Objects.requireNonNull(filePath, "filePath");
-        return loadMappings(Files.readAllBytes(filePath), "Symbol table " + filePath, filePath.toString());
-    }
-
-    private SymbolTable loadMappings(byte[] mvmapRaw, String source, String outPath) {
-        if (mvmapRaw == null || mvmapRaw.length == 0) {
-            return installMappings(null);
-        }
-        return installMappings(parseMappings(mvmapRaw, source, "marrow mvmap dump", outPath));
-    }
-
-    /**
-     * Installs the {@code MVMAP} v1 subtable ({@link #FOURCC_MMAP}) of the first mounted {@code .clot}
-     * that carries one.
-     *
-     * @throws IllegalStateException if any mounted pack was fused for another Minecraft version. This
-     *     holds on versions with readable names too: the pack's recipes and assets are just as foreign.
-     */
-    public SymbolTable loadMappingsFromMountedClots() {
-        List<Path> clots = activeClotPaths();
-        SymbolTable table = null;
-        for (int i = 0; i < clots.size(); i++) {
-            Path clot = clots.get(i);
-            byte[] raw = readMountedMvmap(clot, clots.size() == 1);
-            if (raw != null && raw.length > 0) {
-                SymbolTable parsed = parseMappings(raw, "Pack " + clot, "marrow fuse --compile <mod-dir>", clot.toString());
-                if (table == null) {
-                    table = parsed;
-                }
-            }
-        }
-        return installMappings(table);
-    }
-
     private byte[] readMountedMvmap(Path clot, boolean onlyClot) {
         if (onlyClot) {
             // The backend verified this image when it mounted it, so asking it skips a second full hash.
@@ -2924,43 +2327,6 @@ public final class HostCoreRuntime {
             diagRing.warn("CLOT_MVMAP_READ_FAIL", "Failed reading MVMAP from " + clot + ": " + e.getMessage());
             return null;
         }
-    }
-
-    private SymbolTable parseMappings(byte[] raw, String source, String rebuildCommand, String outPath) {
-        SymbolTable parsed;
-        try {
-            parsed = SymbolTable.parse(raw);
-        } catch (IllegalArgumentException e) {
-            diagRing.error("MVMAP_INVALID", "Failed to parse MVMAP symbol table: " + e.getMessage());
-            throw e;
-        }
-        if (parsed.mcCode() != mcVersion) {
-            String running = HostCoreAgent.formatMcVersion(mcVersion);
-            String msg = source + " is for Minecraft " + HostCoreAgent.formatMcVersion(parsed.mcCode())
-                + ", but this game is Minecraft " + running + ". Rebuild it with: "
-                + rebuildCommand + " --mc " + running + " -o " + outPath;
-            diagRing.error("MVMAP_MC_MISMATCH", msg);
-            throw new IllegalStateException(msg);
-        }
-        return parsed;
-    }
-
-    private SymbolTable installMappings(SymbolTable table) {
-        if (table == null) {
-            this.symbolTable = defaultSymbolTable(mcVersion);
-            if (!symbolTable.isIdentityMode()) {
-                String running = HostCoreAgent.formatMcVersion(mcVersion);
-                diagRing.error(
-                    "MVMAP_EMPTY",
-                    "No symbol table for Minecraft " + running + ", whose names are obfuscated, so Marrow cannot hook"
-                        + " the game. Load a pack built with: marrow fuse --compile <mod-dir> --mc " + running
-                );
-            }
-        } else {
-            this.symbolTable = table;
-        }
-        resetOwnedDefaultSoundDispatcher();
-        return symbolTable;
     }
 
     /** Loads {@link ItemDef88} records and optional {@link Msh2ShapeReader} shapes from an {@code MCNT} section at base index {@code 0}. */
@@ -3003,40 +2369,9 @@ public final class HostCoreRuntime {
         } catch (IllegalArgumentException e) {
             diagRing.warn("MCNT_SHAPE_PARSE_FAIL", "Failed parsing MCNT shapes: " + e.getMessage());
         }
-        if (baseDefIndex == 0 || mcntTableNonEmpty(mcntRaw, HostKeybindBridge.TBL_KEYBIND)) {
-            List<HostKeybindBridge.KeybindSpec> decodedKb = mergeMcntKeybinds(
-                Collections.singletonList(mcntRaw), diagRing, "MCNT_KEYBIND_PARSE_FAIL"
-            );
-            synchronized (keybindDefsLock) {
-                if (baseDefIndex == 0) {
-                    this.keybindDefs = decodedKb;
-                } else if (!decodedKb.isEmpty()) {
-                    Map<String, HostKeybindBridge.KeybindSpec> combined =
-                        new LinkedHashMap<String, HostKeybindBridge.KeybindSpec>();
-                    List<HostKeybindBridge.KeybindSpec> prev = this.keybindDefs;
-                    for (int i = 0; i < prev.size(); i++) {
-                        HostKeybindBridge.KeybindSpec s = prev.get(i);
-                        combined.put(s.translationKey, s);
-                    }
-                    for (int i = 0; i < decodedKb.size(); i++) {
-                        HostKeybindBridge.KeybindSpec s = decodedKb.get(i);
-                        if (!combined.containsKey(s.translationKey)) {
-                            combined.put(s.translationKey, s);
-                        }
-                    }
-                    this.keybindDefs = Collections.unmodifiableList(
-                        new ArrayList<HostKeybindBridge.KeybindSpec>(combined.values())
-                    );
-                }
-            }
-        }
         this.hasContentDefs = true;
         this.contentLoaded = true;
         return nextBase;
-    }
-
-    List<HostKeybindBridge.KeybindSpec> keybindDefs() {
-        return keybindDefs;
     }
 
     /**
@@ -3206,8 +2541,6 @@ public final class HostCoreRuntime {
 
     /** Publishes this runtime's shape reader, port store, and item definitions into {@link ProxyBlockFactory} and {@link ProxyItemFactory}. */
     public synchronized void syncProxyFactories() {
-        if (symbolTable != null) {
-        }
         ItemDef88[] defs = itemDefs;
         McntDefs.clearItemDefs();
         for (int i = 0; i < defs.length; i++) {
@@ -3216,58 +2549,6 @@ public final class HostCoreRuntime {
                 McntDefs.registerItemDef(d);
             }
         }
-    }
-
-    /**
-     * Opens the persistent {@link TransformCache} for the default stage using the active
-     * {@link SymbolTable}, {@code MCPT1} digest, {@code mcVersion}, {@code headless}, and
-     * {@code dedicatedServer} flags, and stores it on {@link #transformCache()}.
-     */
-    public TransformCache openTransformCache(Path cacheDir, byte[] agentJarBlake3) {
-        TransformCache cache = openTransformCache(cacheDir, agentJarBlake3, CACHE_STAGE_DEFAULT);
-        this.transformCache = cache;
-        return cache;
-    }
-
-    /**
-     * Opens a stage-scoped {@link TransformCache} (for example {@code "mc17"}, {@code "mc21"},
-     * {@code "mc26"}, or {@code "mcpt"}) whose key folds in {@code headless},
-     * {@code dedicatedServer}, {@code mcVersion}, {@link SymbolTable}, and {@code MCPT1}.
-     */
-    public TransformCache openTransformCache(Path cacheDir, byte[] agentJarBlake3, String stage) {
-        Path dir = cacheDir != null ? cacheDir : TransformCache.defaultCacheDir(gameDir);
-        return new TransformCache(dir, agentJarBlake3, computeMappingsDigest(stage), diagRing);
-    }
-
-    /**
-     * Returns the 32-byte digest used to key {@link TransformCache} for the default stage.
-     *
-     * @see #computeMappingsDigest(String)
-     */
-    public byte[] computeMappingsDigest() {
-        return computeMappingsDigest(CACHE_STAGE_DEFAULT);
-    }
-
-    /**
-     * Returns the 32-byte digest used to key {@link TransformCache} for {@code stage}.
-     * Always folds in {@code symbolTable.imageHash()}, the optional {@code MCPT1} digest,
-     * {@code mcVersion}, {@code headless}, {@code dedicatedServer}, and a length-prefixed
-     * transformer stage tag so reusing a game directory across modes or stages never returns
-     * wrong-side cached bytecode.
-     */
-    public byte[] computeMappingsDigest(String stage) {
-        String effectiveStage = stage != null ? stage : "";
-        byte[] stageBytes = effectiveStage.getBytes(StandardCharsets.UTF_8);
-        byte[] symHash = symbolTable.imageHash();
-        Blake3.Hasher h = new Blake3.Hasher();
-        h.update(CACHE_DIGEST_DOMAIN);
-        h.update(symHash);
-        h.updateIntLe(0);
-        h.updateIntLe(mcVersion);
-        h.updateIntLe((headless ? 1 : 0) | (dedicatedServer ? 2 : 0));
-        h.updateIntLe(stageBytes.length);
-        h.update(stageBytes);
-        return h.digest();
     }
 
     /**
@@ -3386,7 +2667,6 @@ public final class HostCoreRuntime {
             dispatchClientHookWithDimension(HostAbi.HOOK_NET_S2C);
         }
         drainClientCommands();
-        drainSoundQueueIfPlayerAttached(mc);
         drainNativeDiag();
         publishDiagnostics();
         return out;
@@ -3453,7 +2733,6 @@ public final class HostCoreRuntime {
             dispatchClientHookWithDimension(HostAbi.HOOK_NET_S2C);
         }
         drainClientCommands();
-        drainSoundQueueIfPlayerAttached(mc);
         return out;
     }
 
@@ -3754,18 +3033,9 @@ public final class HostCoreRuntime {
     /** Closes the resource-reload deduplication window in {@link VesselRuntime}. */
     public void endResourceReload() {
         vesselReloadActive = false;
-        SoundCommandQueue.MinecraftSoundDispatcher dispatcher = ownedDefaultSoundDispatcher;
-        if (dispatcher != null) {
-            dispatcher.indexVirtualPack(virtualPack);
-            dispatcher.refreshMinecraftSoundIndex();
-        }
         if (!dedicatedServer && initialized && backend.isBound() && !shutdownDone) {
             Object mc = this.lastClientInstance;
             streamMinecraftFontsFromContext(mc, shouldLogMissingAsciiFont(mc));
-            SymbolTable syms = this.symbolTable;
-            if (mc != null && mcVersion != 0 && syms != null) {
-                publishVanillaCatalog(mcVersion, syms, resolveClientClassLoader(mc));
-            }
         }
     }
 
@@ -3823,13 +3093,6 @@ public final class HostCoreRuntime {
     }
 
     private void clearComponentInterns() {
-        VanillaPortBusBridge pb;
-        synchronized (portBusLock) {
-            pb = this.portBusBridge;
-        }
-        if (pb != null) {
-            pb.clearTracked();
-        }
         if (componentBridge != null) {
             componentBridge.clear();
         }
@@ -3849,9 +3112,6 @@ public final class HostCoreRuntime {
     public void onWorldUnload() {
         lastBlockBreakSuppressVanillaDrops.set(false);
         resetPlayerDestroyScopesOnTick();
-        if (!dedicatedServer) {
-            soundQueue.clear();
-        }
     }
 
     /** Shuts down the runtime cleanly (idempotent). */
@@ -3864,7 +3124,6 @@ public final class HostCoreRuntime {
         this.blockEntityLutBytesScratch = null;
         this.blockEntityLutScratch = null;
         clearOldLightingOwnership();
-        this.chunkRebuildHandles = null;
         this.chunkRebuildListener = null;
         lastBlockBreakSuppressVanillaDrops.set(false);
         resetPlayerDestroyScopesOnTick();
@@ -3947,18 +3206,6 @@ public final class HostCoreRuntime {
             lastVcatEntryCount = 0;
             lastVcatHash = 0L;
         }
-        VanillaPortBusBridge pb;
-        synchronized (portBusLock) {
-            pb = portBusBridge;
-            portBusBridge = null;
-            portBusBoundSymbols = null;
-            portBusBoundLoader = null;
-            portBusBoundSerializer = null;
-            portBusStackSerializer = null;
-        }
-        if (pb != null) {
-            pb.clearTracked();
-        }
         if (componentBridge != null) {
             componentBridge.clear();
         }
@@ -3966,27 +3213,6 @@ public final class HostCoreRuntime {
             this.pendingClearBatchMetaPoison = true;
         }
         componentBridgeEpoch.incrementAndGet();
-        synchronized (vanillaDataLock) {
-            cachedVanillaMrcp = null;
-            cachedVanillaMrcpDigest = null;
-            publishedVanillaMrcpDigest = null;
-            publishedVanillaMtagDigest = null;
-        }
-        SoundCommandQueue.MinecraftSoundDispatcher extraOwned;
-        synchronized (soundPlayerLock) {
-            extraOwned = ownedDefaultSoundDispatcher;
-            ownedDefaultSoundDispatcher = null;
-            defaultSoundBindAttempted = false;
-            defaultSoundBoundWithMc = false;
-            if (extraOwned != null && soundPlayer == extraOwned) {
-                soundPlayer = null;
-            }
-        }
-        SoundCommandQueue.SoundDispatcher queueDispatcher = soundQueue.getDispatcher();
-        soundQueue.shutdown();
-        if (extraOwned != null && extraOwned != queueDispatcher) {
-            shutdownSoundDispatcherSafely(extraOwned);
-        }
         drainNativeDiag();
         if (bridgeInstalled) {
             uninstallFromBridge();
@@ -4528,14 +3754,11 @@ public final class HostCoreRuntime {
                     handlePortMirrorSyncCommand(flags, buf, payloadOff, payloadLen);
                     break;
                 case HostAbi.CMD_DROP_ITEMS:
-                    if (hasBatchMetaPoison() && hasPoisonedDropItemsMeta(buf, payloadOff, payloadLen)) {
-                        break;
-                    }
                     forwardToServerCommandListener(opcode, flags, buf, payloadOff, payloadLen);
                     break;
                 case HostAbi.CMD_STORAGE_TRANSFER:
                     if (hasBatchMetaPoison()
-                        && payloadLen >= VanillaPortBusBridge.CMD_STORAGE_TRANSFER_HEADER_BYTES) {
+                        && payloadLen >= 24) {
                         int metaId = Xxh64.le32(buf, payloadOff + 20);
                         if (isMetaIdPoisonedInBatch(metaId)) {
                             diagRing.warn(
@@ -4609,31 +3832,6 @@ public final class HostCoreRuntime {
                 diagRing.warn("CMD_SERVER_UNHANDLED", "Unhandled server command opcode=" + opcode);
             }
         }
-    }
-
-    private boolean hasPoisonedDropItemsMeta(byte[] buf, int off, int len) {
-        if (len < HostWorldActions.CMD_DROP_ITEMS_HEADER_BYTES) {
-            return false;
-        }
-        int count = readU16Le(buf, off + 2);
-        long required = (long) HostWorldActions.CMD_DROP_ITEMS_HEADER_BYTES
-            + (long) count * (long) HostWorldActions.CMD_DROP_ITEMS_ENTRY_BYTES;
-        if (len != required) {
-            return false;
-        }
-        for (int i = 0; i < count; i++) {
-            int base = off + HostWorldActions.CMD_DROP_ITEMS_HEADER_BYTES
-                + i * HostWorldActions.CMD_DROP_ITEMS_ENTRY_BYTES;
-            int metaId = HostWorldActions.unpackMetaId(Xxh64.le64(buf, base));
-            if (isMetaIdPoisonedInBatch(metaId)) {
-                diagRing.warn(
-                    "CMD_DROP_POISONED_META",
-                    "Rejected CMD_DROP_ITEMS index=" + i + " metaId=0x" + Integer.toHexString(metaId)
-                );
-                return true;
-            }
-        }
-        return false;
     }
 
     private void handlePlayerInventoryCommand(int opcode, byte[] buf, int off, int len) {
@@ -4824,17 +4022,6 @@ public final class HostCoreRuntime {
 
         try {
             switch (opcode) {
-                case HostAbi.CMD_SOUND:
-                case HostAbi.CMD_PLAY_SOUND_OGG:
-                    if (!soundQueue.enqueue(opcode, flags, buf, payloadOff, payloadLen)) {
-                        diagRing.warn(
-                            "CMD_SOUND_DROPPED",
-                            "Sound command rejected/dropped opcode=" + opcode
-                                + " dropped=" + soundQueue.getDroppedCount()
-                                + " rejected=" + soundQueue.getRejectedCount()
-                        );
-                    }
-                    break;
                 case HostAbi.CMD_OPEN_SCREEN:
                     handleOpenScreenCommand(flags, buf, payloadOff, payloadLen);
                     break;
@@ -4910,117 +4097,9 @@ public final class HostCoreRuntime {
         }
     }
 
-    private void drainSoundQueueIfPlayerAttached(Object mc) {
-        if (soundQueue.isEmpty()) {
-            return;
-        }
-        SoundCommandQueue.SoundPlayer player = soundPlayer;
-        if (player == null
-            || (mc != null && player == ownedDefaultSoundDispatcher && !defaultSoundBoundWithMc)) {
-            player = resolveOrBindDefaultSoundPlayer(mc);
-        }
-        if (player != null) {
-            soundQueue.drain(player);
-        }
-    }
-
-    private SoundCommandQueue.SoundPlayer resolveOrBindDefaultSoundPlayer(Object mc) {
-        SoundCommandQueue.MinecraftSoundDispatcher toShutdown = null;
-        SoundCommandQueue.SoundPlayer resolved;
-        synchronized (soundPlayerLock) {
-            if (dedicatedServer || shutdownDone) {
-                return soundPlayer;
-            }
-            SoundCommandQueue.SoundPlayer current = this.soundPlayer;
-            boolean upgradingPlaceholder = mc != null
-                && current != null
-                && current == ownedDefaultSoundDispatcher
-                && !defaultSoundBoundWithMc;
-            if (current != null && !upgradingPlaceholder) {
-                return current;
-            }
-            if (!upgradingPlaceholder) {
-                SoundCommandQueue.SoundDispatcher existing = soundQueue.getDispatcher();
-                if (existing != null) {
-                    this.soundPlayer = existing;
-                    return existing;
-                }
-                if (defaultSoundBindAttempted) {
-                    return null;
-                }
-            }
-            defaultSoundBindAttempted = true;
-            if (upgradingPlaceholder) {
-                toShutdown = ownedDefaultSoundDispatcher;
-                ownedDefaultSoundDispatcher = null;
-                if (soundQueue.getDispatcher() == toShutdown) {
-                    soundQueue.setDispatcher(null);
-                }
-                this.soundPlayer = null;
-            }
-            Object mcRef = mc != null ? mc : lastClientInstance;
-            ClassLoader cl = mcRef != null && mcRef.getClass().getClassLoader() != null
-                ? mcRef.getClass().getClassLoader()
-                : resolveDefaultSoundClassLoader();
-            Supplier<Object> mcSupplier = mcRef != null
-                ? new Supplier<Object>() {
-                    @Override
-                    public Object get() {
-                        return lastClientInstance;
-                    }
-                }
-                : null;
-            SoundCommandQueue.MinecraftSoundDispatcher bound =
-                SoundCommandQueue.MinecraftSoundDispatcher.bind(
-                    symbolTable, cl, MethodHandles.publicLookup(), mcSupplier, virtualPack, null, diagRing
-                );
-            ownedDefaultSoundDispatcher = bound;
-            defaultSoundBoundWithMc = (mcRef != null);
-            soundQueue.setDispatcher(bound);
-            this.soundPlayer = bound;
-            resolved = bound;
-        }
-        if (toShutdown != null) {
-            shutdownSoundDispatcherSafely(toShutdown);
-        }
-        return resolved;
-    }
-
-    private void resetOwnedDefaultSoundDispatcher() {
-        SoundCommandQueue.MinecraftSoundDispatcher toShutdown = null;
-        synchronized (soundPlayerLock) {
-            if (ownedDefaultSoundDispatcher != null) {
-                toShutdown = ownedDefaultSoundDispatcher;
-                ownedDefaultSoundDispatcher = null;
-                if (this.soundPlayer == toShutdown) {
-                    this.soundPlayer = null;
-                }
-                if (soundQueue.getDispatcher() == toShutdown) {
-                    soundQueue.setDispatcher(null);
-                }
-            }
-            defaultSoundBindAttempted = false;
-            defaultSoundBoundWithMc = false;
-        }
-        if (toShutdown != null) {
-            shutdownSoundDispatcherSafely(toShutdown);
-        }
-    }
-
     private static ClassLoader resolveDefaultSoundClassLoader() {
         ClassLoader ctx = Thread.currentThread().getContextClassLoader();
         return ctx != null ? ctx : HostCoreRuntime.class.getClassLoader();
-    }
-
-    private void shutdownSoundDispatcherSafely(SoundCommandQueue.SoundDispatcher dispatcher) {
-        try {
-            dispatcher.shutdown();
-        } catch (Throwable t) {
-            diagRing.error("SOUND_SHUTDOWN_FAIL", "Default sound dispatcher shutdown threw: " + t);
-            if (t instanceof VirtualMachineError) {
-                throw (VirtualMachineError) t;
-            }
-        }
     }
 
     private void publishDiagnostics() {
@@ -5504,8 +4583,8 @@ public final class HostCoreRuntime {
             .append(",\"frameBytes\":").append(hostFrame.byteSize())
             .append(",\"mountedClots\":").append(mountedClotCount)
             .append(",\"discoveredClots\":").append(discoveredClotCount)
-            .append(",\"mappingEntries\":").append(symbolTable.entryCount())
-            .append(",\"identityMappings\":").append(symbolTable.isIdentityMode())
+            .append(",\"mappingEntries\":0")
+            .append(",\"identityMappings\":true")
             .append(",\"mcptEntries\":0")
             .append(",\"itemDefs\":").append(itemDefs.length)
             .append(",\"shapeEntries\":").append(shapeReader.entryCount())
@@ -5806,8 +4885,6 @@ public final class HostCoreRuntime {
     public OffHeapRegion hostFrame() { return hostFrame; }
     public DualSpscRing.DualDomainRings rings() { return rings; }
     public HostDiagRing diagnostics() { return diagRing; }
-    public SymbolTable symbolTable() { return symbolTable; }
-    public TransformCache transformCache() { return transformCache; }
     public WorldEventGate worldEventGate() { return worldEventGate; }
     public ComponentInternBridge componentBridge() { return componentBridge; }
     public PlayerInvSync playerInvSync() { return playerInvSync; }
@@ -5817,86 +4894,9 @@ public final class HostCoreRuntime {
     public InputDpiNormalizer inputNormalizer() { return inputNormalizer; }
     public RenderFrameSync renderFrameSync() { return renderFrameSync; }
 
-    /**
-     * Installs or clears the raw-stack {@link ComponentInternBridge.StackSerializer} attached to
-     * the runtime's lazily constructed {@link #portBusBridge()}. Changing the serializer retires
-     * any cached bridge instance so subsequent calls re-bind with the new serializer instead of
-     * keeping a {@code null} serializer (which refuses non-empty {@code meta_id} writes
-     * fail-closed).
-     *
-     * <p>Version-specific Minecraft adapters currently construct their own
-     * {@link VanillaPortBusBridge} instances directly with adapter-supplied serializers; this
-     * setter supplies the runtime-level lazy bridge returned by {@link #portBusBridge()}.
-     */
-    public void setPortBusStackSerializer(ComponentInternBridge.StackSerializer<Object> serializer) {
-        VanillaPortBusBridge retired = null;
-        synchronized (portBusLock) {
-            if (this.portBusStackSerializer == serializer) {
-                return;
-            }
-            this.portBusStackSerializer = serializer;
-            if (this.portBusBridge != null && this.portBusBoundSerializer != serializer) {
-                retired = this.portBusBridge;
-                this.portBusBridge = null;
-                this.portBusBoundSymbols = null;
-                this.portBusBoundLoader = null;
-                this.portBusBoundSerializer = null;
-            }
-        }
-        if (retired != null) {
-            retired.clearTracked();
-        }
-    }
-
     /** Returns the raw-stack serializer installed for {@link #portBusBridge()}, or {@code null} when unset. */
     public ComponentInternBridge.StackSerializer<Object> portBusStackSerializer() {
         return this.portBusStackSerializer;
-    }
-
-    /**
-     * Returns the runtime's reflectively bound {@link VanillaPortBusBridge}, lazily constructed and
-     * re-bound whenever the active {@link SymbolTable}, client {@link ClassLoader}, or installed
-     * {@link #setPortBusStackSerializer(ComponentInternBridge.StackSerializer) stack serializer}
-     * changes. When no serializer has been installed, {@code VanillaPortBusBridge} runs with
-     * {@code null} and rejects non-empty {@code meta_id} inserts fail-closed.
-     */
-    public VanillaPortBusBridge portBusBridge() {
-        SymbolTable syms = this.symbolTable;
-        ClassLoader cl = resolveClientClassLoader(this.lastClientInstance);
-        ComponentInternBridge.StackSerializer<Object> ser = this.portBusStackSerializer;
-        VanillaPortBusBridge existing = this.portBusBridge;
-        if (existing != null
-            && this.portBusBoundSymbols == syms
-            && this.portBusBoundLoader == cl
-            && this.portBusBoundSerializer == ser) {
-            return existing;
-        }
-        VanillaPortBusBridge retired;
-        VanillaPortBusBridge created;
-        synchronized (portBusLock) {
-            syms = this.symbolTable;
-            cl = resolveClientClassLoader(this.lastClientInstance);
-            ser = this.portBusStackSerializer;
-            existing = this.portBusBridge;
-            if (existing != null
-                && this.portBusBoundSymbols == syms
-                && this.portBusBoundLoader == cl
-                && this.portBusBoundSerializer == ser) {
-                return existing;
-            }
-            retired = existing;
-            created = VanillaPortBusBridge.createReflective(
-                mcVersion, syms, cl, null, componentBridge, ser, diagRing
-            );
-            this.portBusBoundSymbols = syms;
-            this.portBusBoundLoader = cl;
-            this.portBusBoundSerializer = ser;
-            this.portBusBridge = created;
-        }
-        if (retired != null) {
-            retired.clearTracked();
-        }
-        return created;
     }
 
     /**
@@ -6140,32 +5140,6 @@ public final class HostCoreRuntime {
 
     DualSpscRing portMirrorSpscRing() {
         return this.portMirrorRing;
-    }
-
-    /**
-     * Enqueues one {@link VanillaPortBusBridge.InventoryDelta} into the off-heap
-     * {@value #CFG_PORT_MIRROR_RING} ring using raw
-     * {@link VanillaPortBusBridge.InventoryDelta#toPortMirrorSyncPayload()} framing
-     * ({@code 24 B PortMirrorSyncHeader + slot_count * 40 B PortSlotDesc}, with
-     * {@code slot_count == 0} for removals).
-     */
-    public boolean publishPortMirrorDelta(VanillaPortBusBridge.InventoryDelta delta) {
-        if (shutdownDone || delta == null || delta.endpoint == null) {
-            return false;
-        }
-        PortMirrorContainer.Slot[] slots = (delta.kind == VanillaPortBusBridge.InventoryDelta.Kind.REMOVED
-                || delta.summary == null)
-            ? new PortMirrorContainer.Slot[0]
-            : delta.summary.toPortSlots();
-        return publishPortMirrorSync(
-            delta.endpoint.dim,
-            delta.endpoint.face,
-            PortMirrorContainer.PORT_KIND_ITEM,
-            delta.endpoint.pos64(),
-            delta.generation,
-            0,
-            slots
-        );
     }
 
     /**
@@ -6469,79 +5443,6 @@ public final class HostCoreRuntime {
                 retireOffHeapRegion(prev, "SHADER_BLOCK_STATES_RETIRE_FAIL");
             }
         }
-    }
-
-    /**
-     * Publishes host-exported vanilla {@code MRC2} recipes and {@code MTAG} item tags under
-     * {@value #CFG_VANILLA_RECIPES_MRC2_HEX} and {@value #CFG_VANILLA_TAGS_MTAG_HEX} (deduplicated
-     * by BLAKE3 digest) and caches the {@code MRC2} blob for {@link #resolveMrcpJeiRecipe}.
-     */
-    public boolean publishVanillaRecipesAndTags(byte[] mrcp2, byte[] mtag) {
-        if (shutdownDone) {
-            return false;
-        }
-        boolean anyPublished = false;
-        synchronized (vanillaDataLock) {
-            if (shutdownDone) {
-                return false;
-            }
-            if (mrcp2 != null && mrcp2.length >= MRCP2_COMPACT_HDR
-                    && Xxh64.le32(mrcp2, 0) == MRCP2_MAGIC && Xxh64.le32(mrcp2, 4) == MRCP2_VERSION) {
-                byte[] dig = blake3Digest(mrcp2);
-                boolean cacheChanged = this.cachedVanillaMrcpDigest == null
-                    || !Blake3.constantTimeEquals(this.cachedVanillaMrcpDigest, 0, dig, 0, Blake3.DIGEST_LEN);
-                if (cacheChanged) {
-                    this.cachedVanillaMrcp = Arrays.copyOf(mrcp2, mrcp2.length);
-                    this.cachedVanillaMrcpDigest = dig;
-                }
-                boolean cfgChanged = this.publishedVanillaMrcpDigest == null
-                    || !Blake3.constantTimeEquals(this.publishedVanillaMrcpDigest, 0, dig, 0, Blake3.DIGEST_LEN);
-                if (cfgChanged && backend != null && backend.isBound()) {
-                    try {
-                        int rc = backend.setConfig(0L, CFG_VANILLA_RECIPES_MRC2_HEX, toLowerHex(mrcp2));
-                        if (rc == 0) {
-                            this.publishedVanillaMrcpDigest = dig;
-                            anyPublished = true;
-                        } else {
-                            diagRing.warn("VANILLA_MRC2_PUBLISH_REJECTED",
-                                "setConfig rejected " + CFG_VANILLA_RECIPES_MRC2_HEX + " bytes=" + mrcp2.length + " rc=" + rc);
-                        }
-                    } catch (Throwable t) {
-                        rethrowIfVmError(t);
-                        diagRing.warn("VANILLA_MRC2_PUBLISH_ERR",
-                            "Failed publishing " + CFG_VANILLA_RECIPES_MRC2_HEX + ": " + t);
-                    }
-                }
-            }
-            if (mtag != null && mtag.length >= MTAG_V1_HEADER_BYTES
-                    && Xxh64.le32(mtag, 0) == MTAG_V1_MAGIC && Xxh64.le32(mtag, 4) == MTAG_V1_VERSION) {
-                byte[] dig = blake3Digest(mtag);
-                boolean cfgChanged = this.publishedVanillaMtagDigest == null
-                    || !Blake3.constantTimeEquals(this.publishedVanillaMtagDigest, 0, dig, 0, Blake3.DIGEST_LEN);
-                if (cfgChanged && backend != null && backend.isBound()) {
-                    try {
-                        int rc = backend.setConfig(0L, CFG_VANILLA_TAGS_MTAG_HEX, toLowerHex(mtag));
-                        if (rc == 0) {
-                            this.publishedVanillaMtagDigest = dig;
-                            anyPublished = true;
-                        } else {
-                            diagRing.warn("VANILLA_MTAG_PUBLISH_REJECTED",
-                                "setConfig rejected " + CFG_VANILLA_TAGS_MTAG_HEX + " bytes=" + mtag.length + " rc=" + rc);
-                        }
-                    } catch (Throwable t) {
-                        rethrowIfVmError(t);
-                        diagRing.warn("VANILLA_MTAG_PUBLISH_ERR",
-                            "Failed publishing " + CFG_VANILLA_TAGS_MTAG_HEX + ": " + t);
-                    }
-                }
-            }
-        }
-        return anyPublished;
-    }
-
-    byte[] cachedVanillaMrcpForTest() {
-        byte[] b = this.cachedVanillaMrcp;
-        return b != null ? Arrays.copyOf(b, b.length) : null;
     }
 
     private static byte[] blake3Digest(byte[] data) {
@@ -7634,9 +6535,6 @@ public final class HostCoreRuntime {
         }
         return null;
     }
-
-    public SoundCommandQueue soundQueue() { return soundQueue; }
-    public SoundCommandQueue.SoundPlayer soundPlayer() { return soundPlayer; }
     public int activeScreenPlayer() { return activeScreenPlayer; }
     public int activeScreenId() { return activeScreenId; }
     public int activeScreenDim() { return activeScreenDim; }
@@ -7646,79 +6544,12 @@ public final class HostCoreRuntime {
 
     /** Returns the active version-matched {@link ComponentInternBridge.StackSerializer} ({@code Legacy1710Serializer} on 1.7.10, {@code ModernComponentSerializer} on 1.21.1/26.1.2). */
     public ComponentInternBridge.StackSerializer<?> componentSerializer() {
-        return legacyComponentSerializer != null ? legacyComponentSerializer : modernComponentSerializer;
-    }
-
-    /** Returns the 1.7.10 NBT stack serializer, or {@code null} on modern Minecraft versions. */
-    public McComponentSerializers.Legacy1710Serializer legacyComponentSerializer() {
-        return legacyComponentSerializer;
-    }
-
-    /** Returns the 1.21.1/26.1.2 {@code DataComponentPatch} serializer, or {@code null} on 1.7.10. */
-    public McComponentSerializers.ModernComponentSerializer modernComponentSerializer() {
-        return modernComponentSerializer;
-    }
-
-    /** Installs a host-bound {@link McComponentSerializers.ModernComponentSerializer} on modern Minecraft versions. */
-    public void bindModernComponentPatchBridge(
-        McComponentSerializers.NbtOpsCodec nbtOpsCodec,
-        McComponentSerializers.HostPatchBridge patchBridge
-    ) {
-        if (mcVersion == HostAbi.MC_1_7_10) {
-            throw new IllegalStateException("Modern component serializer is unavailable on Minecraft 1.7.10");
-        }
-        McComponentSerializers.NbtOpsCodec codec =
-            nbtOpsCodec != null ? nbtOpsCodec : McComponentSerializers.NbtOpsCodec.DEFAULT;
-        this.modernComponentSerializer = new McComponentSerializers.ModernComponentSerializer(codec, patchBridge, diagRing);
-        this.modernPatchBridgeBound = patchBridge != null;
+        return null;
     }
 
     /** Returns {@code true} when a live {@link McComponentSerializers.HostPatchBridge} has been bound. */
     public boolean hasModernComponentPatchBridge() {
         return modernPatchBridgeBound;
-    }
-
-    /** Encodes a host {@code DataComponentPatch} into canonical {@code MCP1} bytes when a host bridge is bound, or returns {@code null}. */
-    public byte[] encodeHostComponentPatch(Object hostPatch) {
-        McComponentSerializers.ModernComponentSerializer ser = modernComponentSerializer;
-        if (hostPatch == null || ser == null || !modernPatchBridgeBound) {
-            return null;
-        }
-        return ser.encodeComponents(McComponentSerializers.ModernStack.ofHostPatch(0L, 1, hostPatch));
-    }
-
-    /** Interns a 1.7.10 stack via {@link #legacyComponentSerializer()} into {@link #componentBridge()}. */
-    public int internLegacyStack(McComponentSerializers.LegacyStack stack) {
-        if (legacyComponentSerializer == null) {
-            throw new IllegalStateException("Legacy 1.7.10 component serializer is unavailable for mc=" + mcVersion);
-        }
-        return componentBridge.internStack(stack, legacyComponentSerializer);
-    }
-
-    /** Decodes a 1.7.10 stack via {@link #legacyComponentSerializer()} from {@link #componentBridge()}. */
-    public McComponentSerializers.LegacyStack decodeLegacyStack(long itemHash, int count, int metaId) {
-        if (legacyComponentSerializer == null) {
-            throw new IllegalStateException("Legacy 1.7.10 component serializer is unavailable for mc=" + mcVersion);
-        }
-        return componentBridge.decodeStack(itemHash, count, metaId, legacyComponentSerializer);
-    }
-
-    /** Interns a modern 1.21.1/26.1.2 stack via {@link #modernComponentSerializer()} into {@link #componentBridge()}. */
-    public int internModernStack(McComponentSerializers.ModernStack stack) {
-        McComponentSerializers.ModernComponentSerializer ser = modernComponentSerializer;
-        if (ser == null) {
-            throw new IllegalStateException("Modern component serializer is unavailable for mc=" + mcVersion);
-        }
-        return componentBridge.internStack(stack, ser);
-    }
-
-    /** Decodes a modern 1.21.1/26.1.2 stack via {@link #modernComponentSerializer()} from {@link #componentBridge()}. */
-    public McComponentSerializers.ModernStack decodeModernStack(long itemHash, int count, int metaId) {
-        McComponentSerializers.ModernComponentSerializer ser = modernComponentSerializer;
-        if (ser == null) {
-            throw new IllegalStateException("Modern component serializer is unavailable for mc=" + mcVersion);
-        }
-        return componentBridge.decodeStack(itemHash, count, metaId, ser);
     }
 
     /** Returns the off-heap {@code ChunkIngestRing}, lazily allocating the default 8 MiB ring via {@link ChunkIngestBridge}. */
@@ -8066,41 +6897,6 @@ public final class HostCoreRuntime {
             }
         }
         return deduped;
-    }
-
-    static List<HostKeybindBridge.KeybindSpec> mergeMcntKeybinds(
-        List<byte[]> validMcnts, HostDiagRing diag, String errCode
-    ) {
-        if (validMcnts == null || validMcnts.isEmpty()) {
-            return Collections.emptyList();
-        }
-        Map<String, HostKeybindBridge.KeybindSpec> merged =
-            new LinkedHashMap<String, HostKeybindBridge.KeybindSpec>();
-        for (int i = 0; i < validMcnts.size(); i++) {
-            byte[] sec = validMcnts.get(i);
-            if (!mcntTableNonEmpty(sec, HostKeybindBridge.TBL_KEYBIND)) {
-                continue;
-            }
-            try {
-                List<HostKeybindBridge.KeybindSpec> part = HostKeybindBridge.decodeTableFromMcnt(sec);
-                for (int j = 0; j < part.size(); j++) {
-                    HostKeybindBridge.KeybindSpec spec = part.get(j);
-                    if (spec == null || spec.translationKey == null || spec.translationKey.isEmpty()) {
-                        continue;
-                    }
-                    if (!merged.containsKey(spec.translationKey)) {
-                        merged.put(spec.translationKey, spec);
-                    }
-                }
-            } catch (IllegalArgumentException e) {
-                if (diag != null) {
-                    diag.warn(errCode, "Invalid MCNT keybind table: " + e.getMessage());
-                }
-            }
-        }
-        return merged.isEmpty()
-            ? Collections.<HostKeybindBridge.KeybindSpec>emptyList()
-            : Collections.unmodifiableList(new ArrayList<HostKeybindBridge.KeybindSpec>(merged.values()));
     }
 
     private static final ClassValue<Optional<Field>> PROXY_DEF_ID_FIELDS = new ClassValue<Optional<Field>>() {
