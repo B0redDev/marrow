@@ -38,7 +38,7 @@ Pack {
     name: "Ember Pack"
     version: "1.0.0"
     license: "MIT"
-    mc: ["26.1.2"]
+    mc: ["26.4.1"]
     deps: [
         Dep { id: "ember", req: "^0.2.0" },
         Dep { id: "ember-kit", req: ">=0.2.0, <0.4.0" },

@@ -85,7 +85,7 @@ export const HERO_SLIDES: readonly HeroSlide[] = [
 ];
 
 // Counts verified against cli/main.blood (registered_cli_subcommands), cli/cmd_new_check.blood (package_tier),
-// packages/core/wire/lib.blood (HOOK_ACTIVE_COUNT), packages/sdk (11-service SDK v2 opcodes),
+// packages/core/wire/lib.blood (HOOK_ACTIVE_COUNT), packages/sdk (11-service SDK v3 opcodes),
 // packages/core/mappings/builtin.blood (MVMAP entries), packages/core/patch/spec.blood (MCPT1 targets),
 // host/src/build-core.ps1 (host-core suites), CrossLangWireTest.java (wire checks),
 // packages/core/pack/lib.blood (MAX_SECTIONS), and packages/game/datapack/c_tags.blood (C_TAG_COUNT).
