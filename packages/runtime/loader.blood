@@ -5550,9 +5550,7 @@ priv fn svc_dispatch_world_write(
         let .Some((dim, cx, cz, force)) = marrow.decode_chunk_force_req(in_bytes) else {
             return abi_vtable.SVC_ERR_BAD_ARG
         }
-        let b: HostBridge = std.hot.box_take<HostBridge>(bh)
-        let ok: bool = svc_ww_chunk_force(mut b, dim, cx, cz, force)
-        std.hot.box_put<HostBridge>(bh, move b)
+        let ok: bool = provide { RuntimeWorldWrite(bh) } { marrow.WorldWrite.chunk_force(dim, cx, cz, force) }
         svc_reply_bool(out_ptr, out_cap, ok)
     } else if op == marrow.OP_WW_COMPONENT_INTERN {
         let .Some((meta_id, plen)) = marrow.decode_component_intern_hdr(in_bytes) else {
@@ -5564,9 +5562,7 @@ priv fn svc_dispatch_world_write(
         }
         let start: u64 = marrow.COMPONENT_INTERN_REQ_HDR_WIRE_BYTES
         let payload: [u8] = in_bytes[start..(start + plen)]
-        let b: HostBridge = std.hot.box_take<HostBridge>(bh)
-        let ok: bool = svc_ww_component_intern(mut b, meta_id, payload)
-        std.hot.box_put<HostBridge>(bh, move b)
+        let ok: bool = provide { RuntimeWorldWrite(bh) } { marrow.WorldWrite.component_intern(meta_id, payload) }
         svc_reply_bool(out_ptr, out_cap, ok)
     } else if op == marrow.OP_WW_SET_DAMAGE_OUT {
         if in_bytes.len() != 4u64 { return abi_vtable.SVC_ERR_BAD_ARG }

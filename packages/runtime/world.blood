@@ -3587,6 +3587,19 @@ pub layer RuntimeWorldWrite(h: u64): marrow.WorldWrite needs { sys.SysC } {
         defer std.hot.box_put<HostBridge>(h, move b)
         rtw_set_damage_out(mut b, amount)
     }
+    fn chunk_force(dim: i32, cx: i32, cz: i32, force: bool) -> bool {
+        let b: HostBridge = std.hot.box_take<HostBridge>(h)
+        defer std.hot.box_put<HostBridge>(h, move b)
+        svc_ww_chunk_force(mut b, dim, cx, cz, force)
+    }
+    fn component_intern(meta_id: u32, payload: [u8]) -> bool {
+        if !marrow.component_intern_args_valid(meta_id, payload.len()) {
+            return false
+        }
+        let b: HostBridge = std.hot.box_take<HostBridge>(h)
+        defer std.hot.box_put<HostBridge>(h, move b)
+        svc_ww_component_intern(mut b, meta_id, payload)
+    }
 }
 
 priv fn rtw_cfg_key_has_mod_prefix(mod_raw: [u8], key_raw: [u8]) -> bool {

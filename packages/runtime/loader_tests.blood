@@ -7047,9 +7047,10 @@ test "sdk_v2_suppress_drops_component_intern_and_flush_helpers" {
         assert b_rst.pending_component_intern_bytes == saved_bytes
         std.hot.box_put<HostBridge>(bh, move b_rst)
 
-        // Default WorldWrite.component_intern body on RuntimeWorldWrite returns false.
+        // Direct RuntimeWorldWrite.component_intern matches vtable dispatch and rejects invalid meta_id.
         provide { RuntimeWorldWrite(bh) } {
-            assert !marrow.WorldWrite.component_intern(0x8000_0001u32, mcp1)
+            assert marrow.WorldWrite.component_intern(0x8000_0001u32, mcp1)
+            assert !marrow.WorldWrite.component_intern(0u32, mcp1)
         }
     }
 }
