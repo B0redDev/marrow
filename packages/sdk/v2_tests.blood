@@ -1378,6 +1378,19 @@ priv layer MinimalGpuV2Compat: Gpu {
     fn beam_draw(_segments: [BeamSegment], _additive: bool) {}
     fn mesh_upload_v32(_asset_hash: u64, _verts_32b: [u8], _indices: [u32], _flags: u32) -> u32 { 0u32 }
     fn mesh_unregister(_mesh_id: u32) -> bool { false }
+    fn texture_upload_rgba8(_width: u32, _height: u32, _rgba: [u8], _flags: u32) -> u32 { 0u32 }
+    fn mesh_set_texture(_mesh_id: u32, _tex_id: u32) -> bool { false }
+    fn terrain_region_submit(_pass_id: u8, _batch_bytes: [u8]) -> u32 { 0u32 }
+    fn terrain_host_pass(_pass_id: u8) -> u32 { 0u32 }
+    fn camera_pose() -> CameraPose { camera_pose_empty() }
+    fn bone_palette_alloc(_count: u16) -> u64 { 0u64 }
+    fn bone_palette_free(_handle: u64) -> bool { false }
+    fn camera_impulse(_trauma: f32, _fov_kick: f32, _roll_kick_deg_s: f32, _hitstop_s: f32) -> bool { false }
+    fn material_create(_desc_16b: [u8], _vert_spv: [u8], _frag_spv: [u8]) -> u32 { 0u32 }
+    fn vfx_draw(_material_id: u32, _tex_id: u32, _verts_24b: [u8], _indices: [u32]) -> bool { false }
+    fn decal_draw(_material_id: u32, _decals_64b: [u8]) -> bool { false }
+    fn light_emit(_lights_32b: [u8]) -> bool { false }
+    fn post_pass(_priority: i32, _blend: u8, _reads_depth: bool, _frag_spv: [u8], _push_bytes: [u8]) -> u32 { 0u32 }
 }
 
 priv fn v2t_demo_palette_atlas_rgba8() -> [u8; 32] {

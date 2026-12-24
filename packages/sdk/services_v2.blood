@@ -397,7 +397,7 @@ pub shareable service Core {
     /// time inside a hook. Does not share an epoch with `wall_time_ns`. In
     /// `SimHost`, returns deterministic `SimState.monotonic_ns` (advancing by
     /// `SimState.monotonic_step_ns` after each read when non-zero).
-    fn monotonic_ns() -> u64 { 0u64 }
+    fn monotonic_ns() -> u64
     /// Returns the packed Minecraft version code (for example `10710`, `12101`, or `260102`).
     fn mc_code() -> u32
     /// Returns the bitmask of `abi_vtable.SVC_BIT_*` services supported by the active host.
@@ -417,15 +417,15 @@ pub shareable service Core {
     /// Returns the active event snapshot for the currently executing hook, or a zeroed `EventContext` if none.
     fn event_context() -> EventContext
     /// Returns the active command text for `HOOK_COMMAND_EXEC` (without a leading `/`), or `""` when none.
-    fn command_text() -> str { "" }
+    fn command_text() -> str
     /// Marks the currently executing vetoable hook event as cancelled (`wire.OUT_CANCEL_EVENT`).
-    fn cancel_event() {}
+    fn cancel_event()
     /// Returns the active `HOOK_COMBAT_DAMAGE` mailbox snapshot, or a zeroed `CombatEventInfo` outside combat damage dispatch.
-    fn combat_info() -> CombatEventInfo { combat_event_info_empty() }
+    fn combat_info() -> CombatEventInfo
     /// Marks the currently executing hook event so the host suppresses vanilla block or entity
     /// drops (`wire.OUT_SUPPRESS_VANILLA_DROPS`, `1 << 12`) without cancelling the event itself.
     /// Useful when a mod drops a stateful component-bearing stack instead of the bare block.
-    fn suppress_vanilla_drops() {}
+    fn suppress_vanilla_drops()
 }
 
 /// Service `1` (`abi_vtable.SVC_INPUT`): keyboard, pointer, scroll, typed characters,
@@ -445,9 +445,9 @@ pub shareable service Input {
     /// Returns the active modifier key bitmask (`MOD_SHIFT | MOD_CTRL | MOD_ALT | MOD_SUPER`).
     fn mods_mask() -> u8
     /// Returns `true` on the frame key `key` transitioned from released to pressed (or was tapped).
-    fn key_just_pressed(_key: u32) -> bool { false }
+    fn key_just_pressed(_key: u32) -> bool
     /// Returns `true` on the frame key `key` transitioned from pressed to released.
-    fn key_just_released(_key: u32) -> bool { false }
+    fn key_just_released(_key: u32) -> bool
 }
 
 /// Service `2` (`abi_vtable.SVC_ASSETS`): read-only pack asset reads, localization lookup,
@@ -578,18 +578,18 @@ pub shareable service Ui {
     fn capture_mouse()
     /// Requests focus for the widget whose qualified identifier hashes (`prim.id_hash_full`) to `id`
     /// during the active frame, or clears active focus when `id == 0`.
-    fn set_focus(_id: u64) {}
+    fn set_focus(_id: u64)
     /// Returns `true` when a Minecraft GUI screen or active Marrow mod screen is currently open.
-    fn gui_screen_open() -> bool { false }
+    fn gui_screen_open() -> bool
     /// Returns the active GUI screen identifier (`0` when closed or unspecified).
-    fn gui_screen_id() -> u32 { 0u32 }
+    fn gui_screen_id() -> u32
     /// Copies `text` (up to `CLIPBOARD_MAX_BYTES` valid UTF-8 bytes) to the system clipboard.
-    fn set_clipboard(_text: str) -> bool { false }
+    fn set_clipboard(_text: str) -> bool
     /// Queues a client chat message `text` (`1..=CHAT_MAX_BYTES` valid UTF-8 bytes, no ASCII control bytes).
-    fn send_chat(_text: str) -> bool { false }
+    fn send_chat(_text: str) -> bool
     /// Closes the local client's currently open Marrow or vanilla GUI screen and restores cursor grab.
     /// Use `WorldWrite.close_screen(player_id)` from `.Server` hooks to close a specific player's screen.
-    fn close_local_screen() -> bool { false }
+    fn close_local_screen() -> bool
 }
 
 /// Maximum raw vertex byte payload accepted by `Gpu.mesh_upload_v32` (`16 MiB`).
@@ -642,39 +642,38 @@ pub shareable service Gpu {
     /// `rgba.len() == width * height * 4`, up to `GPU_TEX_MAX_LIVE` live textures) and returns
     /// its 1-based handle (`0` on invalid dimensions, overflow, cap exhaustion, or denial).
     /// Sampling flags are masked to `GPU_TEX_FLAG_MASK`.
-    fn texture_upload_rgba8(_width: u32, _height: u32, _rgba: [u8], _flags: u32) -> u32 { 0u32 }
+    fn texture_upload_rgba8(_width: u32, _height: u32, _rgba: [u8], _flags: u32) -> u32
     /// Attaches a live 1-based custom `tex_id` to a live `mesh_id`, or detaches back to the
     /// default atlas when `tex_id == 0`. Returns `false` if `mesh_id` is not live or `tex_id`
     /// is non-zero and not live.
-    fn mesh_set_texture(_mesh_id: u32, _tex_id: u32) -> bool { false }
+    fn mesh_set_texture(_mesh_id: u32, _tex_id: u32) -> bool
     /// Submits a packed terrain region batch payload (`1..=GPU_TERRAIN_REGION_MAX_BYTES`) for
     /// `pass_id` (`0..=GPU_TERRAIN_MAX_PASS_ID`). Returns `1` when accepted or `0` on invalid
     /// arguments, queue cap exhaustion, or denial.
-    fn terrain_region_submit(_pass_id: u8, _batch_bytes: [u8]) -> u32 { 0u32 }
+    fn terrain_region_submit(_pass_id: u8, _batch_bytes: [u8]) -> u32
     /// Requests the host's canonical `VesselTerrainPipeline` render pass for `pass_id`
     /// (`0..=GPU_TERRAIN_MAX_PASS_ID`). Returns `1` when accepted/active or `0` when inactive,
     /// out of range, or denied.
-    fn terrain_host_pass(_pass_id: u8) -> u32 { 0u32 }
+    fn terrain_host_pass(_pass_id: u8) -> u32
     /// Returns the live camera pose snapshot for the active frame.
-    fn camera_pose() -> CameraPose { camera_pose_empty() }
+    fn camera_pose() -> CameraPose
     /// Allocates a disjoint, mod-owned slice of `count` bones in `1..=255` (bone `0` stays identity).
     /// Returns a packed generational handle (`0` on failure); unpack with `bone_palette_offset`/`count`/`gen`.
-    fn bone_palette_alloc(_count: u16) -> u64 { 0u64 }
+    fn bone_palette_alloc(_count: u16) -> u64
     /// Releases a live bone-palette handle owned by the calling mod; rejects stale, duplicate, or foreign handles.
-    fn bone_palette_free(_handle: u64) -> bool { false }
+    fn bone_palette_free(_handle: u64) -> bool
     /// Adds a composable camera impulse (trauma shake, FOV kick, roll kick deg/s, hitstop seconds).
-    fn camera_impulse(_trauma: f32, _fov_kick: f32, _roll_kick_deg_s: f32, _hitstop_s: f32) -> bool { false }
+    fn camera_impulse(_trauma: f32, _fov_kick: f32, _roll_kick_deg_s: f32, _hitstop_s: f32) -> bool
     /// Validates and registers a custom SPIR-V 24-byte VFX material (returns handle `>= 16`, or `0`).
-    fn material_create(_desc_16b: [u8], _vert_spv: [u8], _frag_spv: [u8]) -> u32 { 0u32 }
+    fn material_create(_desc_16b: [u8], _vert_spv: [u8], _frag_spv: [u8]) -> u32
     /// Queues a camera-relative 24-byte `RibbonVertex` indexed draw (ribbons, trails, slashes, shockwaves, custom VFX).
-    fn vfx_draw(_material_id: u32, _tex_id: u32, _verts_24b: [u8], _indices: [u32]) -> bool { false }
+    fn vfx_draw(_material_id: u32, _tex_id: u32, _verts_24b: [u8], _indices: [u32]) -> bool
     /// Queues packed 64-byte `std140` camera-relative `DecalDesc` records.
-    fn decal_draw(_material_id: u32, _decals_64b: [u8]) -> bool { false }
+    fn decal_draw(_material_id: u32, _decals_64b: [u8]) -> bool
     /// Queues packed 32-byte `std140` camera-relative `DynamicLight` records (up to 16 per frame).
-    fn light_emit(_lights_32b: [u8]) -> bool { false }
+    fn light_emit(_lights_32b: [u8]) -> bool
     /// Validates and queues a fullscreen SPIR-V post-processing pass (returns handle `>= 16`, or `0`).
-    fn post_pass(_priority: i32, _blend: u8, _reads_depth: bool, _frag_spv: [u8], _push_bytes: [u8]) -> u32 { 0u32 }
-}
+    fn post_pass(_priority: i32, _blend: u8, _reads_depth: bool, _frag_spv: [u8], _push_bytes: [u8]) -> u32}
 
 /// Service `7` (`abi_vtable.SVC_WORLD_READ`): read-only dimension-aware world queries,
 /// raycasts, lighting, entity bounds, player lists, and inventory slot reads.
@@ -720,21 +719,13 @@ pub shareable service WorldRead {
     fn port_query_neighbor(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> PortView
     /// Returns the clamped selected hotbar slot index (`0..=8`) for `player_id`,
     /// or `0` when the player is absent, invalid, denied, or unimplemented.
-    fn player_selected_slot(_player_id: u64) -> u32 {
-        0u32
-    }
+    fn player_selected_slot(_player_id: u64) -> u32
     /// Returns `(pos, yaw, pitch)` for `player_id`, or `.None` when absent.
-    fn player_pose(_player_id: u32) -> Option<(Vec3d, f32, f32)> {
-        .None
-    }
+    fn player_pose(_player_id: u32) -> Option<(Vec3d, f32, f32)>
     /// Returns `(uuid_hi, uuid_lo)` for `player_id`, or `.None` when absent.
-    fn player_uuid(_player_id: u32) -> Option<(u64, u64)> {
-        .None
-    }
+    fn player_uuid(_player_id: u32) -> Option<(u64, u64)>
     /// Returns `(xp_level, xp_progress, xp_total)` for `player_id` (zeros when absent).
-    fn player_xp(_player_id: u32) -> (i32, f32, i32) {
-        (0i32, 0.0f32, 0i32)
-    }
+    fn player_xp(_player_id: u32) -> (i32, f32, i32)
 }
 
 /// Maximum valid player hotbar slot index (`8`, for slots `0..=8`).
@@ -897,14 +888,12 @@ pub shareable service WorldWrite {
     fn close_screen(player_id: u32) -> bool
     /// Sets the outgoing damage override amount for the active `HOOK_COMBAT_DAMAGE` event (`HF_COMBAT_LOOT_OUT_AMT`).
     /// Negative or non-finite values are clamped to `0.0`.
-    fn set_damage_out(_amount: f32) {}
+    fn set_damage_out(_amount: f32)
     /// Requests force-loading (`force == true`) or releasing (`force == false`) chunk `(cx, cz)`
     /// in dimension `dim` (bounded by `WORLD_MAX_FORCED_CHUNKS` = `4096`).
     /// Returns `true` when accepted, or `false` when the capacity limit is reached, unimplemented,
     /// or denied by capability checks.
-    fn chunk_force(_dim: i32, _cx: i32, _cz: i32, _force: bool) -> bool {
-        false
-    }
+    fn chunk_force(_dim: i32, _cx: i32, _cz: i32, _force: bool) -> bool
     /// Interns opaque canonical `MCP1` item component bytes under `meta_id` for delivery via
     /// `wire.CMD_COMPONENT_INTERN` (`opcode = 34`, 16-byte LE header `meta_id: u32`,
     /// `codec_flags: u32 = 0`, `blob_hash: u64 = xxh64(payload, 0)` followed by `payload`).
@@ -912,17 +901,11 @@ pub shareable service WorldWrite {
     /// `payload` is empty or exceeds `CMD_COMPONENT_INTERN_MAX_BYTES`, the command ring or bounded
     /// staging queue (`COMPONENT_INTERN_MAX_PENDING` = `4096`, `COMPONENT_INTERN_MAX_PENDING_BYTES`
     /// = `16 MiB`) rejects the entry, or when unimplemented or denied by capability checks.
-    fn component_intern(_meta_id: u32, _payload: [u8]) -> bool {
-        false
-    }
+    fn component_intern(_meta_id: u32, _payload: [u8]) -> bool
     /// Adds signed `delta_points` to `player_id`'s total XP (clamped to `>= 0`) and returns the new total.
-    fn player_add_xp(_player_id: u32, _delta_points: i32) -> i32 {
-        0i32
-    }
+    fn player_add_xp(_player_id: u32, _delta_points: i32) -> i32
     /// Teleports `player_id` to `(dim, pos, yaw, pitch)`; returns `false` for non-finite coords or unknown player.
-    fn player_teleport(_player_id: u32, _dim: i32, _pos: Vec3d, _yaw: f32, _pitch: f32) -> bool {
-        false
-    }
+    fn player_teleport(_player_id: u32, _dim: i32, _pos: Vec3d, _yaw: f32, _pitch: f32) -> bool
     /// Applies locomotion override flags, speeds, step height, and velocity thrust to `player_id`.
     fn player_set_move(
         _player_id: u32,
@@ -933,15 +916,11 @@ pub shareable service WorldWrite {
         _vx: f32,
         _vy: f32,
         _vz: f32,
-    ) -> bool {
-        false
-    }
+    ) -> bool
     /// Despawns tracked entity `id`; returns `true` if it existed and was removed.
-    fn entity_despawn(_id: ai.EntityId) -> bool {
-        false
-    }
+    fn entity_despawn(_id: ai.EntityId) -> bool
     /// Sets the emitted redstone signal level (`0..=15`, clamped) at `(dim, x, y, z)`.
-    fn redstone_set(_dim: i32, _x: i32, _y: i32, _z: i32, _power: u8) {}
+    fn redstone_set(_dim: i32, _x: i32, _y: i32, _z: i32, _power: u8)
 }
 
 /// Service `9` (`abi_vtable.SVC_SAVE`): per-world opaque blob persistence, dirty marking,

@@ -1088,6 +1088,11 @@ priv layer V2tCountingCore(
         })
     }
     fn event_context() -> marrow.EventContext { marrow.event_context_empty() }
+    fn monotonic_ns() -> u64 { 0u64 }
+    fn command_text() -> str { "" }
+    fn cancel_event() {}
+    fn combat_info() -> marrow.CombatEventInfo { marrow.combat_event_info_empty() }
+    fn suppress_vanilla_drops() {}
 }
 
 priv fn v2t_region_rect(sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>>, id: str) -> Option<marrow.Rect> {

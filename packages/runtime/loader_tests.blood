@@ -2702,7 +2702,7 @@ priv layer MockFusedDyn(
         let _t: u8 = if trap_out.len() > 0u64 { trap_out[0u64] } else { 0u8 }
         let _ = _t
         if op == wire.BMOD_OP_ABI_VER {
-            return abi_vtable.ABI_VTABLE_VERSION.to_i64()
+            return if a0 == 1u64 { (marrow.SDK_SCHEMA_HASH & 0x7FFF_FFFF_FFFF_FFFFu64).to_i64() } else { abi_vtable.ABI_VTABLE_VERSION.to_i64() }
         }
         if op == wire.BMOD_OP_EXPORT_VTBL {
             if a1 < abi_vtable.BMOD_HEADER_BYTES {
@@ -3158,7 +3158,11 @@ priv layer MockReloadDyn(h: u64, slot: u32): LoaderDyn needs { sys.SysC, RtC } {
         }
         std.hot.box_put<MockReloadState>(h, move peek)
         if op == wire.BMOD_OP_ABI_VER {
-            return if path == "abi.so" { 99i64 } else { abi_vtable.ABI_VTABLE_VERSION.to_i64() }
+            if path == "abi.so" { return 99i64 }
+            if a0 == 1u64 {
+                return if path == "schema.so" { 12345i64 } else { (marrow.SDK_SCHEMA_HASH & 0x7FFF_FFFF_FFFF_FFFFu64).to_i64() }
+            }
+            return abi_vtable.ABI_VTABLE_VERSION.to_i64()
         }
         if op == wire.BMOD_OP_EXPORT_VTBL {
             let caps: u64 = abi_vtable.SVC_BIT_CORE
@@ -3278,10 +3282,10 @@ test "reload_swaps_module_with_its_services_or_leaves_the_running_one_alone" {
             assert mock_reload_events(h) == "init old.so vtable=ok handle=0 ${grants}"
 
             // Whatever is wrong with the new build, the running one keeps its library, services and state.
-            let bad: [str; 6] = ["missing.so", "abi.so", "greedy.so", "other.so", "trap.so", "badstate.so"]
-            let why: [str; 6] = ["file missing", "ABI version mismatch", "save", "coords + quiet, and this module was built from other mods. If they are the same mods, an older marrow fused the pack", "boom", "saved state"]
+            let bad: [str; 7] = ["missing.so", "abi.so", "schema.so", "greedy.so", "other.so", "trap.so", "badstate.so"]
+            let why: [str; 7] = ["file missing", "ABI version mismatch", "SDK schema hash mismatch", "save", "coords + quiet, and this module was built from other mods. If they are the same mods, an older marrow fused the pack", "boom", "saved state"]
             let i: u64 = 0u64
-            while i < 6u64 {
+            while i < 7u64 {
                 let other: HostBridge = std.hot.box_take<HostBridge>(bh)
                 other.denied_svcs[40u64] = 1u64 << abi_vtable.SVC_SAVE
                 other.has_unlogged_denials = true
@@ -3300,7 +3304,7 @@ test "reload_swaps_module_with_its_services_or_leaves_the_running_one_alone" {
             }
             // A service the refused build missed is in the log, and a line of another mod is there once.
             assert mock_count_logs(core, "every call to the ui service is denied") == 1u64
-            assert mock_count_logs(core, "every call to the save service is denied") == 6u64
+            assert mock_count_logs(core, "every call to the save service is denied") == 7u64
 
             // The new module rehearses on a clean handle, the old one stops on its own handle and
             // services, and the new one starts for real. Reloading any mod of the pack reloads the pack.
@@ -3390,7 +3394,7 @@ priv layer MockOwnerDyn(h: u64): LoaderDyn needs { sys.SysC, RtC } {
     fn call(dyn_slot: u32, op: u64, a0: u64, _a1: u64, mut trap_out: [u8]) -> i64 {
         mock_write_trap(mut trap_out, "")
         if op == wire.BMOD_OP_ABI_VER {
-            return abi_vtable.ABI_VTABLE_VERSION.to_i64()
+            return if a0 == 1u64 { (marrow.SDK_SCHEMA_HASH & 0x7FFF_FFFF_FFFF_FFFFu64).to_i64() } else { abi_vtable.ABI_VTABLE_VERSION.to_i64() }
         }
         if op == wire.BMOD_OP_EXPORT_VTBL {
             sys.SysC.msys_mem_write(a0, lt_make_valid_header(wire.HOOK_CLIENT_TICK, abi_vtable.SVC_ALL_MASK, 1u64))
@@ -8509,7 +8513,7 @@ priv layer MockPerSlotDyn(h: u64): LoaderDyn needs { sys.SysC } {
         defer std.hot.box_put<MockPerSlotState>(h, move st)
         let path: str = st.loaded[dyn_slot.to_u64()].clone()
         if op == wire.BMOD_OP_ABI_VER {
-            return abi_vtable.ABI_VTABLE_VERSION.to_i64()
+            return if a0 == 1u64 { (marrow.SDK_SCHEMA_HASH & 0x7FFF_FFFF_FFFF_FFFFu64).to_i64() } else { abi_vtable.ABI_VTABLE_VERSION.to_i64() }
         }
         if op == wire.BMOD_OP_EXPORT_VTBL {
             sys.SysC.msys_mem_write(a0, mock_per_slot_header(st.hdr_hooks, st.hdr_caps, 0x5460_0001u64))
@@ -8915,7 +8919,7 @@ priv layer MockSavedDyn(h: u64): LoaderDyn needs { sys.SysC } {
         defer std.hot.box_put<MockSavedState>(h, move st)
         let path: str = st.loaded[dyn_slot.to_u64()].clone()
         if op == wire.BMOD_OP_ABI_VER {
-            return abi_vtable.ABI_VTABLE_VERSION.to_i64()
+            return if a0 == 1u64 { (marrow.SDK_SCHEMA_HASH & 0x7FFF_FFFF_FFFF_FFFFu64).to_i64() } else { abi_vtable.ABI_VTABLE_VERSION.to_i64() }
         }
         if op == wire.BMOD_OP_EXPORT_VTBL {
             let id_hash: u64 = if path.starts_with("other") { 0x6203_0002u64 } else { 0x6203_0001u64 }
@@ -9148,7 +9152,7 @@ priv layer MockPerSlotSavedDyn(h: u64): LoaderDyn needs { sys.SysC } {
         let st: MockPerSlotSavedState = std.hot.box_take<MockPerSlotSavedState>(h)
         defer std.hot.box_put<MockPerSlotSavedState>(h, move st)
         if op == wire.BMOD_OP_ABI_VER {
-            return abi_vtable.ABI_VTABLE_VERSION.to_i64()
+            return if a0 == 1u64 { (marrow.SDK_SCHEMA_HASH & 0x7FFF_FFFF_FFFF_FFFFu64).to_i64() } else { abi_vtable.ABI_VTABLE_VERSION.to_i64() }
         }
         if op == wire.BMOD_OP_EXPORT_VTBL {
             sys.SysC.msys_mem_write(a0, mock_per_slot_header(wire.HOOK_CLIENT_TICK, abi_vtable.SVC_BIT_CORE, 0x6203_0003u64))

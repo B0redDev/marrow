@@ -1290,6 +1290,17 @@ priv fn check_staged_module(
         }
         return .Err(BmodLoadError { code: LOADER_ERR_ABI, msg: move msg })
     }
+    trap_buf[0u64] = 0u8
+    let want_hash: i64 = (marrow.SDK_SCHEMA_HASH & 0x7FFF_FFFF_FFFF_FFFFu64).to_i64()
+    let hash_rc: i64 = LoaderDyn.call(dyn_slot, wire.BMOD_OP_ABI_VER, 1u64, 0u64, mut trap_buf)
+    if trap_buf[0u64] != 0u8 || hash_rc != want_hash {
+        let msg: str = if trap_buf[0u64] != 0u8 {
+            cbuf_to_str(trap_buf)
+        } else {
+            "bmod SDK schema hash mismatch: got ${hash_rc}, expected ${want_hash}"
+        }
+        return .Err(BmodLoadError { code: LOADER_ERR_ABI, msg: move msg })
+    }
 
     let hdr_buf_addr: u64 = RtC.mrt_alloc_zero(abi_vtable.BMOD_HEADER_BYTES)
     if hdr_buf_addr == 0u64 {

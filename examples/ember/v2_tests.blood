@@ -65,6 +65,11 @@ priv layer EmberDropHandleCore: marrow.Core {
     fn state_handle_get() -> u64 { 0u64 }
     fn state_handle_set(_handle: u64) {}
     fn event_context() -> marrow.EventContext { marrow.event_context_empty() }
+    fn monotonic_ns() -> u64 { 0u64 }
+    fn command_text() -> str { "" }
+    fn cancel_event() {}
+    fn combat_info() -> marrow.CombatEventInfo { marrow.combat_event_info_empty() }
+    fn suppress_vanilla_drops() {}
 }
 
 test "ember_v2_color_command_parser_and_save_persistence" {
@@ -3276,6 +3281,16 @@ priv layer V2tGatedCloseWorldWrite(
         }
         provide { marrow.SimHost(s) } { marrow.WorldWrite.close_screen(0u32) }
     }
+    fn set_damage_out(amount: f32) { provide { marrow.SimHost(s) } { marrow.WorldWrite.set_damage_out(amount) } }
+    fn chunk_force(dim: i32, cx: i32, cz: i32, force: bool) -> bool { provide { marrow.SimHost(s) } { marrow.WorldWrite.chunk_force(dim, cx, cz, force) } }
+    fn component_intern(meta_id: u32, payload: [u8]) -> bool { provide { marrow.SimHost(s) } { marrow.WorldWrite.component_intern(meta_id, payload) } }
+    fn player_add_xp(player_id: u32, delta_points: i32) -> i32 { provide { marrow.SimHost(s) } { marrow.WorldWrite.player_add_xp(player_id, delta_points) } }
+    fn player_teleport(player_id: u32, dim: i32, pos: marrow.Vec3d, yaw: f32, pitch: f32) -> bool { provide { marrow.SimHost(s) } { marrow.WorldWrite.player_teleport(player_id, dim, pos, yaw, pitch) } }
+    fn player_set_move(player_id: u32, flags: u32, fly_speed: f32, walk_mult: f32, step_h: f32, vx: f32, vy: f32, vz: f32) -> bool {
+        provide { marrow.SimHost(s) } { marrow.WorldWrite.player_set_move(player_id, flags, fly_speed, walk_mult, step_h, vx, vy, vz) }
+    }
+    fn entity_despawn(id: ai.EntityId) -> bool { provide { marrow.SimHost(s) } { marrow.WorldWrite.entity_despawn(id) } }
+    fn redstone_set(dim: i32, x: i32, y: i32, z: i32, power: u8) { provide { marrow.SimHost(s) } { marrow.WorldWrite.redstone_set(dim, x, y, z, power) } }
 }
 
 priv fn v2t_forge_interact_event(player_id: u32, dim: i32, x: i32, y: i32, z: i32) -> marrow.EventContext {
@@ -4878,6 +4893,27 @@ priv layer V2tCountingGpu(
             g.bind_calls += 1u32
         })
         provide { marrow.SimHost(s) } { marrow.Gpu.mesh_set_texture(mesh_id, tex_id) }
+    }
+    fn terrain_region_submit(pass_id: u8, batch_bytes: [u8]) -> u32 { provide { marrow.SimHost(s) } { marrow.Gpu.terrain_region_submit(pass_id, batch_bytes) } }
+    fn terrain_host_pass(pass_id: u8) -> u32 { provide { marrow.SimHost(s) } { marrow.Gpu.terrain_host_pass(pass_id) } }
+    fn camera_pose() -> marrow.CameraPose { provide { marrow.SimHost(s) } { marrow.Gpu.camera_pose() } }
+    fn bone_palette_alloc(count: u16) -> u64 { provide { marrow.SimHost(s) } { marrow.Gpu.bone_palette_alloc(count) } }
+    fn bone_palette_free(handle: u64) -> bool { provide { marrow.SimHost(s) } { marrow.Gpu.bone_palette_free(handle) } }
+    fn camera_impulse(trauma: f32, fov_kick: f32, roll_kick_deg_s: f32, hitstop_s: f32) -> bool {
+        provide { marrow.SimHost(s) } { marrow.Gpu.camera_impulse(trauma, fov_kick, roll_kick_deg_s, hitstop_s) }
+    }
+    fn material_create(desc_16b: [u8], vert_spv: [u8], frag_spv: [u8]) -> u32 {
+        provide { marrow.SimHost(s) } { marrow.Gpu.material_create(desc_16b, vert_spv, frag_spv) }
+    }
+    fn vfx_draw(material_id: u32, tex_id: u32, verts_24b: [u8], indices: [u32]) -> bool {
+        provide { marrow.SimHost(s) } { marrow.Gpu.vfx_draw(material_id, tex_id, verts_24b, indices) }
+    }
+    fn decal_draw(material_id: u32, decals_64b: [u8]) -> bool {
+        provide { marrow.SimHost(s) } { marrow.Gpu.decal_draw(material_id, decals_64b) }
+    }
+    fn light_emit(lights_32b: [u8]) -> bool { provide { marrow.SimHost(s) } { marrow.Gpu.light_emit(lights_32b) } }
+    fn post_pass(priority: i32, blend: u8, reads_depth: bool, frag_spv: [u8], push_bytes: [u8]) -> u32 {
+        provide { marrow.SimHost(s) } { marrow.Gpu.post_pass(priority, blend, reads_depth, frag_spv, push_bytes) }
     }
 }
 

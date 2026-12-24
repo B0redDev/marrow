@@ -578,7 +578,7 @@ test "emit_bmod_entry_shim matches dynload.c and abi_vtable contract" {
     assert shim.contains("provide { marrow.Core = marrow.BmodCoreLayer(ctx), marrow.Ui = marrow.BmodUiLayer(ctx) }")
     assert shim.contains("my_hud.on_client_tick()")
     assert shim.contains("my_hud.on_hud_2d()")
-    assert shim.contains("0u64 => BMOD_ABI_VERSION.to_i64()")
+    assert shim.contains("0u64 => if a0 == 1u64 { (marrow.SDK_SCHEMA_HASH & 0x7FFF_FFFF_FFFF_FFFFu64).to_i64() } else { BMOD_ABI_VERSION.to_i64() }")
     assert shim.contains("6u64 => BMOD_HOOKS_MASK.to_i64()")
     assert shim.contains("7u64 => {")
     assert shim.contains("_ => BMOD_ERR_UNKNOWN_OP.to_i64()")

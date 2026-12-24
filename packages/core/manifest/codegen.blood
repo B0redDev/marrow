@@ -1013,7 +1013,7 @@ priv fn push_bmod_entry_fn(mut b: std.bytes.Bytes, clean_hooks: u64, keeps_state
     b.push_str("@export(\"bmod_entry\")\n")
     b.push_str("pub fn bmod_entry(op: u64, a0: u64, a1: u64) -> i64 {\n")
     b.push_str("    match op {\n")
-    b.push_str("        0u64 => BMOD_ABI_VERSION.to_i64(),\n")
+    b.push_str("        0u64 => if a0 == 1u64 { (marrow.SDK_SCHEMA_HASH & 0x7FFF_FFFF_FFFF_FFFFu64).to_i64() } else { BMOD_ABI_VERSION.to_i64() },\n")
     b.push_str("        1u64 => {\n")
     b.push_str("            provide { BmodC } {\n")
     b.push_str("                bmod_store_vtable(a1)\n")
