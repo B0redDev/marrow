@@ -51,7 +51,7 @@ pub struct SdkSchema {
     pub ops: Vec<SdkOpSpec>
 }
 
-/// Returns the canonical Marrow SDK v3 schema (15 services, 187 opcodes).
+/// Returns the canonical Marrow SDK v3 schema (15 services, 188 opcodes).
 pub fn canonical_sdk_schema() -> SdkSchema {
     let svcs: Vec<SdkServiceSpec> = Vec.with_capacity<SdkServiceSpec>(15u64)
     let ops: Vec<SdkOpSpec> = Vec.with_capacity<SdkOpSpec>(187u64)
@@ -100,7 +100,7 @@ pub fn canonical_sdk_schema() -> SdkSchema {
     ops.push(SdkOpSpec { svc_id: 4u32, local_idx: 2u32, name: "OP_ADMIN_SET_WEATHER", wire_rev: 1u32 })
     ops.push(SdkOpSpec { svc_id: 4u32, local_idx: 3u32, name: "OP_ADMIN_SET_TIME", wire_rev: 1u32 })
     ops.push(SdkOpSpec { svc_id: 4u32, local_idx: 4u32, name: "OP_ADMIN_BROADCAST", wire_rev: 1u32 })
-    svcs.push(SdkServiceSpec { id: 5u32, name: "Ui", side: .Client, cap_bit: 1u64 << 5u64, op_count: 43u32 })
+    svcs.push(SdkServiceSpec { id: 5u32, name: "Ui", side: .Client, cap_bit: 1u64 << 5u64, op_count: 44u32 })
     ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 1u32, name: "OP_UI_VIEWPORT", wire_rev: 1u32 })
     ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 2u32, name: "OP_UI_TOKENS", wire_rev: 1u32 })
     ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 3u32, name: "OP_UI_MEASURE_TEXT", wire_rev: 1u32 })
@@ -144,6 +144,7 @@ pub fn canonical_sdk_schema() -> SdkSchema {
     ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 41u32, name: "OP_UI_MENU_CARRIED", wire_rev: 1u32 })
     ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 42u32, name: "OP_UI_MENU_DATA", wire_rev: 1u32 })
     ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 43u32, name: "OP_UI_MENU_OFFERS", wire_rev: 1u32 })
+    ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 44u32, name: "OP_UI_OPEN_LOCAL_SCREEN", wire_rev: 1u32 })
     svcs.push(SdkServiceSpec { id: 6u32, name: "Gpu", side: .Client, cap_bit: 1u64 << 6u64, op_count: 24u32 })
     ops.push(SdkOpSpec { svc_id: 6u32, local_idx: 1u32, name: "OP_GPU_MESH_REGISTER", wire_rev: 1u32 })
     ops.push(SdkOpSpec { svc_id: 6u32, local_idx: 2u32, name: "OP_GPU_MESH_DRAW_INSTANCED", wire_rev: 1u32 })
@@ -576,7 +577,7 @@ pub fn emit_sdk_opcodes(schema: SdkSchema) -> str {
 test "canonical_sdk_schema_validates_and_emits_136_opcodes" {
     let schema: SdkSchema = canonical_sdk_schema()
     assert schema.services.len() == 15u64
-    assert validate_sdk_schema(schema) == .Ok(187u32)
+    assert validate_sdk_schema(schema) == .Ok(188u32)
     assert sdk_schema_hash(schema) != 0u64
     let emitted: str = emit_sdk_opcodes(schema)
     assert emitted.contains("pub const OP_CORE_TICK: u32 = 0x0001u32")
@@ -585,6 +586,7 @@ test "canonical_sdk_schema_validates_and_emits_136_opcodes" {
     assert emitted.contains("pub const OP_UI_MENU_INFO: u32 = 0x0527u32")
     assert emitted.contains("pub const OP_UI_MENU_DATA: u32 = 0x052Au32")
     assert emitted.contains("pub const OP_UI_MENU_OFFERS: u32 = 0x052Bu32")
+    assert emitted.contains("pub const OP_UI_OPEN_LOCAL_SCREEN: u32 = 0x052Cu32")
     assert emitted.contains("pub const OP_GPU_MESH_BIND_TEX: u32 = 0x060Fu32")
     assert emitted.contains("pub const OP_DATA_READ_CLOT_SECTION: u32 = 0x0A05u32")
     assert emitted.contains("pub const OP_INPUT_WRITE_ACTION_SET_HELD: u32 = 0x0B01u32")
@@ -605,7 +607,7 @@ test "canonical_sdk_schema_validates_and_emits_136_opcodes" {
     assert emitted.contains("pub const OP_AUDIO_STREAM_CLOSE: u32 = 0x0D05u32")
     assert emitted.contains("pub const OP_MIC_OPEN: u32 = 0x0E01u32")
     assert emitted.contains("pub const OP_MIC_DEVICE: u32 = 0x0E05u32")
-    assert emitted.contains("pub const SDK_OP_COUNT: u32 = 187u32")
+    assert emitted.contains("pub const SDK_OP_COUNT: u32 = 188u32")
     assert emitted.contains("0x0E35FF827C5260FDu64 => true,")
     assert emitted.contains("0xD4CB3CDF305D6FB0u64 => true,")
     assert emitted.contains("pub const OP_GPU_POST_PASS: u32 = 0x0618u32")
