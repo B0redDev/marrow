@@ -623,6 +623,7 @@ priv const BMOD_FN_DISPATCH_VIA_ENTRY: u64 = 1u64
 
 /// Matches `abi_vtable.BMOD_FN_DISPATCH_PER_SLOT` (`2`): non-callable opcode-dispatch
 /// sentinel for fused modules supporting per-slot filtering via `bmod_entry` opcode `3`.
+priv const BMOD_ABI_VERSION_CONST: u32 = 3u32
 priv const BMOD_FN_DISPATCH_PER_SLOT: u64 = 2u64
 
 priv fn encode_bmod_header_le_with_dispatch(
@@ -633,7 +634,7 @@ priv fn encode_bmod_header_le_with_dispatch(
 ) -> [u8; 88] {
     let hdr: [u8; 88] = [0u8; 88]
     wire.put_u32_le(mut hdr, 0u64, 0x4D56_5431u32)
-    wire.put_u32_le(mut hdr, 4u64, 1u32)
+    wire.put_u32_le(mut hdr, 4u64, BMOD_ABI_VERSION_CONST)
     wire.put_u32_le(mut hdr, 8u64, 88u32)
     wire.put_u32_le(mut hdr, 12u64, 0u32)
     wire.put_u64_le(mut hdr, 16u64, hooks_mask)
@@ -729,7 +730,9 @@ priv fn push_bmod_shim_prelude(
     push_hex_u32(mut b, 0x4D56_5431u32)
     b.push_str("u32\n")
     b.push_str("/// Binary vtable ABI version matching `abi_vtable.ABI_VTABLE_VERSION` and `wire.ABI_VERSION`.\n")
-    b.push_str("pub const BMOD_ABI_VERSION: u32 = 3u32\n")
+    b.push_str("pub const BMOD_ABI_VERSION: u32 = ")
+    push_dec_u64(mut b, BMOD_ABI_VERSION_CONST.to_u64())
+    b.push_str("u32\n")
     b.push_str("/// Exact byte size of `BmodHeader` (`88` bytes, zero implicit padding).\n")
     b.push_str("pub const BMOD_HEADER_SIZE: u32 = 88u32\n")
     b.push_str("/// Exact byte size of `BmodHeader` as `u64`.\n")
