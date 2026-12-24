@@ -754,7 +754,7 @@ pub struct SimStoragePort {
     pub y: i32
     /// Block Z coordinate.
     pub z: i32
-    /// Bitmask of accessible faces (`1 << mesh.FACE_*`, `0x3F` for all 6 faces).
+    /// Bitmask of accessible faces (`1 << prim.FACE_*`, `0x3F` for all 6 faces).
     pub face_mask: u8
     /// Bitmask of accepted `resource.ResourceKind` values (`0xFF` for all kinds).
     pub kind_mask: u8
@@ -799,7 +799,7 @@ priv struct SimPortBucket {
 
 priv fn spb_empty_bucket() -> SimPortBucket {
     SimPortBucket {
-        key: port_endpoint_key(0i32, 0i32, 0i32, 0i32, mesh.FACE_DOWN, PORT_DOMAIN_ITEM)
+        key: port_endpoint_key(0i32, 0i32, 0i32, 0i32, prim.FACE_DOWN, PORT_DOMAIN_ITEM)
         occupied: 0u8
         dense_idx: 0u32
     }
@@ -810,7 +810,7 @@ priv fn spb_norm_key(k: PortEndpointKey) -> PortEndpointKey {
 }
 
 priv fn spb_valid_face(face: u8) -> bool {
-    face < prim.FACE_COUNT || face == mesh.FACE_NONE
+    face < prim.FACE_COUNT || face == prim.FACE_NONE
 }
 
 priv fn spb_valid_domain(_domain: u64) -> bool {
@@ -851,9 +851,9 @@ priv fn spb_neighbor_pos(dim: i32, x: i32, y: i32, z: i32, face: u8) -> Option<(
     if face >= prim.FACE_COUNT {
         return .None
     }
-    let dx: i32 = if face == mesh.FACE_WEST { -1i32 } else if face == mesh.FACE_EAST { 1i32 } else { 0i32 }
-    let dy: i32 = if face == mesh.FACE_DOWN { -1i32 } else if face == mesh.FACE_UP { 1i32 } else { 0i32 }
-    let dz: i32 = if face == mesh.FACE_NORTH { -1i32 } else if face == mesh.FACE_SOUTH { 1i32 } else { 0i32 }
+    let dx: i32 = if face == prim.FACE_WEST { -1i32 } else if face == prim.FACE_EAST { 1i32 } else { 0i32 }
+    let dy: i32 = if face == prim.FACE_DOWN { -1i32 } else if face == prim.FACE_UP { 1i32 } else { 0i32 }
+    let dz: i32 = if face == prim.FACE_NORTH { -1i32 } else if face == prim.FACE_SOUTH { 1i32 } else { 0i32 }
     let .Some(nx) = spb_step_i32_checked(x, dx) else { return .None }
     let .Some(ny) = spb_step_i32_checked(y, dy) else { return .None }
     let .Some(nz) = spb_step_i32_checked(z, dz) else { return .None }
@@ -900,7 +900,7 @@ priv fn spb_can_extract(v: PortView, resource_hash: u64, meta_id: u32, max_amoun
 ///
 /// Mirrors canonical `world_mirror.PortBus` semantics (strict domain isolation, exact
 /// `(resource_hash, meta_id)` stacking, owner-slot collision rejection on re-register,
-/// neighbor lookup with `opposite_face` then `mesh.FACE_NONE` fallback, and atomic
+/// neighbor lookup with `opposite_face` then `prim.FACE_NONE` fallback, and atomic
 /// simulate-before-commit transfers with zero duplication or voiding).
 pub struct SimPortBus {
     priv keys: Vec<PortEndpointKey>
@@ -1194,7 +1194,7 @@ pub fn SimPortBus.get(bus: SimPortBus, raw_key: PortEndpointKey) -> Option<PortV
 }
 
 /// Queries the adjacent block reached from `(dim, x, y, z)` along `face` for `domain`.
-/// Checks `face ^ 1` first, then falls back to `mesh.FACE_NONE`.
+/// Checks `face ^ 1` first, then falls back to `prim.FACE_NONE`.
 pub fn SimPortBus.query_neighbor(
     bus: SimPortBus,
     dim: i32,
@@ -1214,7 +1214,7 @@ pub fn SimPortBus.query_neighbor(
     if spb_find_bucket(bus, sided) is .Some(bi) {
         return bus.views[bus.buckets[bi].dense_idx.to_u64()]
     }
-    let unsided: PortEndpointKey = port_endpoint_key(np.0, np.1, np.2, np.3, mesh.FACE_NONE, domain)
+    let unsided: PortEndpointKey = port_endpoint_key(np.0, np.1, np.2, np.3, prim.FACE_NONE, domain)
     if spb_find_bucket(bus, unsided) is .Some(ui) {
         return bus.views[bus.buckets[ui].dense_idx.to_u64()]
     }
@@ -2021,7 +2021,7 @@ priv fn raycast_locked(st: SimState, dim: i32, origin: Vec3d, dir: Vec3d, max_di
 
     let start_blk: u32 = get_block_locked(st, dim, bx, by, bz)
     if start_blk != 0u32 {
-        return .Some(BlockHit { dim, x: bx, y: by, z: bz, face: mesh.FACE_NONE, block_id: start_blk, hit_pos: origin, dist: 0.0f32 })
+        return .Some(BlockHit { dim, x: bx, y: by, z: bz, face: prim.FACE_NONE, block_id: start_blk, hit_pos: origin, dist: 0.0f32 })
     }
 
     let step_x: i32 = if dx > 0.0f64 { 1i32 } else if dx < 0.0f64 { -1i32 } else { 0i32 }
@@ -2057,22 +2057,22 @@ priv fn raycast_locked(st: SimState, dim: i32, origin: Vec3d, dir: Vec3d, max_di
     let steps: u32 = 0u32
     while steps < 2048u32 {
         let t: f64 = 0.0f64
-        let face: u8 = mesh.FACE_NONE
+        let face: u8 = prim.FACE_NONE
         if t_max_x <= t_max_y && t_max_x <= t_max_z {
             t = t_max_x
             t_max_x += t_delta_x
             bx += step_x
-            face = if step_x > 0i32 { mesh.FACE_WEST } else { mesh.FACE_EAST }
+            face = if step_x > 0i32 { prim.FACE_WEST } else { prim.FACE_EAST }
         } else if t_max_y <= t_max_z {
             t = t_max_y
             t_max_y += t_delta_y
             by += step_y
-            face = if step_y > 0i32 { mesh.FACE_DOWN } else { mesh.FACE_UP }
+            face = if step_y > 0i32 { prim.FACE_DOWN } else { prim.FACE_UP }
         } else {
             t = t_max_z
             t_max_z += t_delta_z
             bz += step_z
-            face = if step_z > 0i32 { mesh.FACE_NORTH } else { mesh.FACE_SOUTH }
+            face = if step_z > 0i32 { prim.FACE_NORTH } else { prim.FACE_SOUTH }
         }
         if t > limit {
             return .None
@@ -2095,7 +2095,7 @@ priv fn find_port_idx(st: SimState, dim: i32, x: i32, y: i32, z: i32, face: u8) 
         let p_y: i32 = st.storage_ports[i].y
         let p_z: i32 = st.storage_ports[i].z
         let mask: u8 = st.storage_ports[i].face_mask
-        let face_ok: bool = if face == mesh.FACE_NONE {
+        let face_ok: bool = if face == prim.FACE_NONE {
             mask != 0u8
         } else if face < 6u8 {
             (mask & (1u8 << face)) != 0u8

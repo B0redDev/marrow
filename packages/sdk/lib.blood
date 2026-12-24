@@ -177,7 +177,7 @@ pub struct BlockHit {
     pub y: i32
     /// Hit block integer Z coordinate.
     pub z: i32
-    /// Canonical `mesh.FACE_*` entry face (`mesh.FACE_NONE` if the ray started inside a solid block).
+    /// Canonical `prim.FACE_*` entry face (`prim.FACE_NONE` if the ray started inside a solid block).
     pub face: u8
     /// Numeric block state identifier of the struck voxel.
     pub block_id: u32

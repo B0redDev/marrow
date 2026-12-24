@@ -6,6 +6,27 @@ namespace prim
 /// Total number of cardinal block faces.
 pub const FACE_COUNT: u8 = 6u8
 
+/// Canonical Minecraft downward face index (`-Y`, normal `(0, -1, 0)`).
+pub const FACE_DOWN: u8 = 0u8
+
+/// Canonical Minecraft upward face index (`+Y`, normal `(0, 1, 0)`).
+pub const FACE_UP: u8 = 1u8
+
+/// Canonical Minecraft northward face index (`-Z`, normal `(0, 0, -1)`).
+pub const FACE_NORTH: u8 = 2u8
+
+/// Canonical Minecraft southward face index (`+Z`, normal `(0, 0, 1)`).
+pub const FACE_SOUTH: u8 = 3u8
+
+/// Canonical Minecraft westward face index (`-X`, normal `(-1, 0, 0)`).
+pub const FACE_WEST: u8 = 4u8
+
+/// Canonical Minecraft eastward face index (`+X`, normal `(1, 0, 0)`).
+pub const FACE_EAST: u8 = 5u8
+
+/// Sentinel indicating no canonical face (un-sided port, omitted cullface, or zero normal).
+pub const FACE_NONE: u8 = 255u8
+
 /// Bitmask bit for `Face6.Down` (`1 << 0`).
 pub const FACE_BIT_DOWN: u8 = 1u8 << 0u8
 

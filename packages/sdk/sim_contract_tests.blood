@@ -212,12 +212,12 @@ test "a raycast reports the near face and the distance from all six sides" {
     let s = sim_new()
     defer sim_close(move s)
     let rays: [(Vec3d, Vec3d, u8); 6] = [
-        (Vec3d { x: 0.5f64, y: 60.75f64, z: 0.5f64 }, Vec3d { x: 0.0f64, y: 1.0f64, z: 0.0f64 }, mesh.FACE_DOWN),
-        (Vec3d { x: 0.5f64, y: 68.25f64, z: 0.5f64 }, Vec3d { x: 0.0f64, y: -1.0f64, z: 0.0f64 }, mesh.FACE_UP),
-        (Vec3d { x: 0.5f64, y: 64.5f64, z: -3.25f64 }, Vec3d { x: 0.0f64, y: 0.0f64, z: 1.0f64 }, mesh.FACE_NORTH),
-        (Vec3d { x: 0.5f64, y: 64.5f64, z: 4.25f64 }, Vec3d { x: 0.0f64, y: 0.0f64, z: -1.0f64 }, mesh.FACE_SOUTH),
-        (Vec3d { x: -3.25f64, y: 64.5f64, z: 0.5f64 }, Vec3d { x: 1.0f64, y: 0.0f64, z: 0.0f64 }, mesh.FACE_WEST),
-        (Vec3d { x: 4.25f64, y: 64.5f64, z: 0.5f64 }, Vec3d { x: -1.0f64, y: 0.0f64, z: 0.0f64 }, mesh.FACE_EAST),
+        (Vec3d { x: 0.5f64, y: 60.75f64, z: 0.5f64 }, Vec3d { x: 0.0f64, y: 1.0f64, z: 0.0f64 }, prim.FACE_DOWN),
+        (Vec3d { x: 0.5f64, y: 68.25f64, z: 0.5f64 }, Vec3d { x: 0.0f64, y: -1.0f64, z: 0.0f64 }, prim.FACE_UP),
+        (Vec3d { x: 0.5f64, y: 64.5f64, z: -3.25f64 }, Vec3d { x: 0.0f64, y: 0.0f64, z: 1.0f64 }, prim.FACE_NORTH),
+        (Vec3d { x: 0.5f64, y: 64.5f64, z: 4.25f64 }, Vec3d { x: 0.0f64, y: 0.0f64, z: -1.0f64 }, prim.FACE_SOUTH),
+        (Vec3d { x: -3.25f64, y: 64.5f64, z: 0.5f64 }, Vec3d { x: 1.0f64, y: 0.0f64, z: 0.0f64 }, prim.FACE_WEST),
+        (Vec3d { x: 4.25f64, y: 64.5f64, z: 0.5f64 }, Vec3d { x: -1.0f64, y: 0.0f64, z: 0.0f64 }, prim.FACE_EAST),
     ]
     provide { SimHost(s) } {
         WorldWrite.set_block(0i32, 0i32, 64i32, 0i32, 12u32)
@@ -259,14 +259,14 @@ test "simulating a storage transfer moves nothing and foreign kinds are refused"
     let water: resource.ResourceKey = resource.key_new(resource.ResourceKind.Fluid, 5u32, 0u32)
     sim_add_storage_port(s, 0i32, 2i32, 64i32, 0i32, 0x3Fu8, resource.kind_mask_bit(resource.ResourceKind.Item), 1u64, 64i64)
     provide { SimHost(s) } {
-        assert WorldWrite.storage_transfer(0i32, 2i32, 64i32, 0i32, mesh.FACE_UP, water, 10i64, false).moved == 0i64
-        assert WorldWrite.storage_transfer(0i32, 2i32, 64i32, 0i32, mesh.FACE_UP, iron, 100i64, true)
+        assert WorldWrite.storage_transfer(0i32, 2i32, 64i32, 0i32, prim.FACE_UP, water, 10i64, false).moved == 0i64
+        assert WorldWrite.storage_transfer(0i32, 2i32, 64i32, 0i32, prim.FACE_UP, iron, 100i64, true)
             == TransferResult { moved: 64i64, remaining: 36i64, simulated: true }
-        assert stack_handle_is_empty(WorldRead.port_slot_get(0i32, 2i32, 64i32, 0i32, mesh.FACE_UP, 0u16))
-        assert WorldWrite.storage_transfer(0i32, 2i32, 64i32, 0i32, mesh.FACE_UP, iron, 10i64, false).moved == 10i64
-        assert WorldWrite.storage_transfer(0i32, 2i32, 64i32, 0i32, mesh.FACE_UP, iron, -30i64, true)
+        assert stack_handle_is_empty(WorldRead.port_slot_get(0i32, 2i32, 64i32, 0i32, prim.FACE_UP, 0u16))
+        assert WorldWrite.storage_transfer(0i32, 2i32, 64i32, 0i32, prim.FACE_UP, iron, 10i64, false).moved == 10i64
+        assert WorldWrite.storage_transfer(0i32, 2i32, 64i32, 0i32, prim.FACE_UP, iron, -30i64, true)
             == TransferResult { moved: -10i64, remaining: -20i64, simulated: true }
-        assert WorldRead.port_slot_get(0i32, 2i32, 64i32, 0i32, mesh.FACE_UP, 0u16).amount == 10i64
+        assert WorldRead.port_slot_get(0i32, 2i32, 64i32, 0i32, prim.FACE_UP, 0u16).amount == 10i64
     }
 }
 
@@ -275,13 +275,13 @@ test "a mod cannot unregister a port another mod owns" {
     defer sim_close(move s)
     sim_set_active_mod_slot(s, 1u16)
     provide { SimHost(s) } {
-        assert WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM, PORT_ACCESS_BOTH, 64i64)
+        assert WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM, PORT_ACCESS_BOTH, 64i64)
     }
     sim_set_active_mod_slot(s, 2u16)
     provide { SimHost(s) } {
-        assert !WorldWrite.port_unregister(0i32, 0i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM)
+        assert !WorldWrite.port_unregister(0i32, 0i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM)
     }
-    assert sim_port_get(s, port_endpoint_key(0i32, 0i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM)).is_some()
+    assert sim_port_get(s, port_endpoint_key(0i32, 0i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM)).is_some()
 }
 
 test "saving a blob marks the world dirty" {
@@ -324,14 +324,14 @@ test "a packet longer than the buffer still reports its full length" {
 
 test "a port is found from its neighbour on every face" {
     let steps: [(u8, i32, i32, i32); 6] = [
-        (mesh.FACE_DOWN, 0i32, -1i32, 0i32),
-        (mesh.FACE_UP, 0i32, 1i32, 0i32),
-        (mesh.FACE_NORTH, 0i32, 0i32, -1i32),
-        (mesh.FACE_SOUTH, 0i32, 0i32, 1i32),
-        (mesh.FACE_WEST, -1i32, 0i32, 0i32),
-        (mesh.FACE_EAST, 1i32, 0i32, 0i32),
+        (prim.FACE_DOWN, 0i32, -1i32, 0i32),
+        (prim.FACE_UP, 0i32, 1i32, 0i32),
+        (prim.FACE_NORTH, 0i32, 0i32, -1i32),
+        (prim.FACE_SOUTH, 0i32, 0i32, 1i32),
+        (prim.FACE_WEST, -1i32, 0i32, 0i32),
+        (prim.FACE_EAST, 1i32, 0i32, 0i32),
     ]
-    let opposite: [u8; 6] = [mesh.FACE_UP, mesh.FACE_DOWN, mesh.FACE_SOUTH, mesh.FACE_NORTH, mesh.FACE_EAST, mesh.FACE_WEST]
+    let opposite: [u8; 6] = [prim.FACE_UP, prim.FACE_DOWN, prim.FACE_SOUTH, prim.FACE_NORTH, prim.FACE_EAST, prim.FACE_WEST]
     let bus: SimPortBus = SimPortBus.new()
     let i: u64 = 0u64
     while i < 6u64 {
@@ -345,7 +345,7 @@ test "a port is found from its neighbour on every face" {
 
 test "a port generation moves on every change and on nothing else" {
     let bus: SimPortBus = SimPortBus.new()
-    let key: PortEndpointKey = port_endpoint_key(0i32, 0i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM)
+    let key: PortEndpointKey = port_endpoint_key(0i32, 0i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM)
     assert SimPortBus.register(mut bus, key, 1u16, PORT_ACCESS_BOTH, 64i64)
     let .Some(fresh) = SimPortBus.get(bus, key) else { assert false; return }
     assert fresh.generation != 0u64
@@ -383,8 +383,8 @@ test "ports keep their contents through random registration and transfers" (seed
         let b: i32 = std.rand.Rng.range_i32(mut r, 0i32, n)
         let au: u64 = a.to_u64()
         let bu: u64 = b.to_u64()
-        let ka: PortEndpointKey = port_endpoint_key(0i32, a, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ENERGY)
-        let kb: PortEndpointKey = port_endpoint_key(0i32, b, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ENERGY)
+        let ka: PortEndpointKey = port_endpoint_key(0i32, a, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ENERGY)
+        let kb: PortEndpointKey = port_endpoint_key(0i32, b, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ENERGY)
         let units: i64 = std.rand.Rng.range_i64(mut r, 1i64, 80i64)
         let action: u64 = std.rand.Rng.below(mut r, 5u64)
         if action == 0u64 {
@@ -410,7 +410,7 @@ test "ports keep their contents through random registration and transfers" (seed
         let k: i32 = if step % 8u32 == 7u32 { 0i32 } else { n }
         while k < n {
             let ku: u64 = k.to_u64()
-            let got: Option<PortView> = SimPortBus.get(bus, port_endpoint_key(0i32, k, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ENERGY))
+            let got: Option<PortView> = SimPortBus.get(bus, port_endpoint_key(0i32, k, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ENERGY))
             std.test.assert_eq("step ${step}: port ${k} present", got.is_some(), want[ku].present)
             if got is .Some(v) {
                 present += 1u64

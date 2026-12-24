@@ -744,7 +744,7 @@ priv fn narrow_world_pose() -> (Vec3d, i32) needs { marrow.WorldRead } {
 
 @budget(max_heap_allocs: 0)
 priv fn spb_steady_state_ops(mut bus: SimPortBus, src: PortEndpointKey, dst: PortEndpointKey) -> i64 {
-    let nv: PortView = SimPortBus.query_neighbor(bus, 0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM)
+    let nv: PortView = SimPortBus.query_neighbor(bus, 0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM)
     let acc: i64 = if nv.present { nv.amount } else { 0i64 }
     acc += SimPortBus.insert(mut bus, src, 0x101u64, 9u32, 4i64, true)
     acc += SimPortBus.extract(mut bus, src, 0x101u64, 9u32, 4i64, true)
@@ -807,10 +807,10 @@ test "sdk_v2_cfg_pos_dim_port_bus_effects" {
     }
 
     // Cross-mod PortBus: Mod 1 (generator) -> Mod 2 (conduit) -> Mod 3 (controller).
-    let k_gen: PortEndpointKey = port_endpoint_key(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY)
-    let k_cond_in: PortEndpointKey = port_endpoint_key(0i32, 1i32, 64i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ENERGY)
-    let k_cond_out: PortEndpointKey = port_endpoint_key(0i32, 1i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY)
-    let k_ctrl: PortEndpointKey = port_endpoint_key(0i32, 2i32, 64i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ENERGY)
+    let k_gen: PortEndpointKey = port_endpoint_key(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY)
+    let k_cond_in: PortEndpointKey = port_endpoint_key(0i32, 1i32, 64i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ENERGY)
+    let k_cond_out: PortEndpointKey = port_endpoint_key(0i32, 1i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY)
+    let k_ctrl: PortEndpointKey = port_endpoint_key(0i32, 2i32, 64i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ENERGY)
     let res_fe: u64 = 0x4645_0001u64
 
     sim_set_active_mod_slot(s, 1u16)
@@ -819,56 +819,56 @@ test "sdk_v2_cfg_pos_dim_port_bus_effects" {
         assert !WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, 6u8, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, 1000i64)
         // Open namespaced u64 domains (e.g. third-party mana) register cleanly and stay isolated from energy.
         let mana_dom: u64 = port_domain_id("mymod:mana")
-        assert WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, mana_dom, PORT_ACCESS_BOTH, 1000i64)
-        assert WorldWrite.port_insert(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, mana_dom, 0x777u64, 0u32, 250i64, false) == 250i64
-        assert WorldWrite.port_unregister(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, mana_dom)
-        assert !WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, 4u8, 1000i64)
-        assert !WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, -1i64)
-        assert WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, 10_000i64)
+        assert WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, mana_dom, PORT_ACCESS_BOTH, 1000i64)
+        assert WorldWrite.port_insert(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, mana_dom, 0x777u64, 0u32, 250i64, false) == 250i64
+        assert WorldWrite.port_unregister(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, mana_dom)
+        assert !WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY, 4u8, 1000i64)
+        assert !WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, -1i64)
+        assert WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, 10_000i64)
     }
 
     sim_set_active_mod_slot(s, 2u16)
     provide { SimHost(s) } {
         // Cross-mod ownership collision rejected.
-        assert !WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, PORT_ACCESS_NONE, 1i64)
-        assert WorldWrite.port_register(0i32, 1i32, 64i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, 8_000i64)
-        assert WorldWrite.port_register(0i32, 1i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, 8_000i64)
+        assert !WorldWrite.port_register(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY, PORT_ACCESS_NONE, 1i64)
+        assert WorldWrite.port_register(0i32, 1i32, 64i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, 8_000i64)
+        assert WorldWrite.port_register(0i32, 1i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, 8_000i64)
     }
 
     sim_set_active_mod_slot(s, 3u16)
     provide { SimHost(s) } {
-        assert WorldWrite.port_register(0i32, 2i32, 64i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ENERGY, PORT_ACCESS_INSERT, 5_000i64)
+        assert WorldWrite.port_register(0i32, 2i32, 64i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ENERGY, PORT_ACCESS_INSERT, 5_000i64)
     }
 
     // Seed energy into Mod 1, check simulate-before-commit, neighbor discovery, and 2-hop conservation.
     provide { SimHost(s) } {
-        assert WorldWrite.port_insert(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 12_000i64, true) == 10_000i64
+        assert WorldWrite.port_insert(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 12_000i64, true) == 10_000i64
         let .Some(v_before) = sim_port_get(s, k_gen) else { assert false; return }
         assert v_before.amount == 0i64
-        assert WorldWrite.port_insert(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 12_000i64, false) == 10_000i64
+        assert WorldWrite.port_insert(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 12_000i64, false) == 10_000i64
 
         // Conduit queries west neighbor -> sees Mod 1's EAST port.
-        let nb: PortView = WorldRead.port_query_neighbor(0i32, 1i32, 64i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ENERGY)
-        assert port_view_is_present(nb) && nb.owner_mod_slot == 1u16 && nb.face == mesh.FACE_EAST && nb.amount == 10_000i64
+        let nb: PortView = WorldRead.port_query_neighbor(0i32, 1i32, 64i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ENERGY)
+        assert port_view_is_present(nb) && nb.owner_mod_slot == 1u16 && nb.face == prim.FACE_EAST && nb.amount == 10_000i64
         // Different domain on same face returns absent.
-        assert !WorldRead.port_query_neighbor(0i32, 1i32, 64i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_FLUID).present
+        assert !WorldRead.port_query_neighbor(0i32, 1i32, 64i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_FLUID).present
         // i32 overflow neighbor query returns absent cleanly.
-        assert !WorldRead.port_query_neighbor(0i32, 2147483647i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY).present
+        assert !WorldRead.port_query_neighbor(0i32, 2147483647i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY).present
 
         // Self-transfer rejected.
-        assert WorldWrite.port_transfer(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, 0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 100i64) == 0i64
+        assert WorldWrite.port_transfer(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, 0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 100i64) == 0i64
 
         // Mod 1 -> Mod 2 (capped at 8000).
-        assert WorldWrite.port_transfer(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, 0i32, 1i32, 64i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 9_000i64) == 8_000i64
+        assert WorldWrite.port_transfer(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, 0i32, 1i32, 64i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 9_000i64) == 8_000i64
         let .Some(vg1) = sim_port_get(s, k_gen) else { assert false; return }
         let .Some(vc1) = sim_port_get(s, k_cond_in) else { assert false; return }
         assert vg1.amount == 2_000i64 && vc1.amount == 8_000i64 && vg1.generation == vc1.generation
 
         // Mod 2 -> Mod 3 (capped at 5000).
-        assert WorldWrite.port_transfer(0i32, 1i32, 64i32, 0i32, mesh.FACE_WEST, 0i32, 2i32, 64i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 8_000i64) == 5_000i64
+        assert WorldWrite.port_transfer(0i32, 1i32, 64i32, 0i32, prim.FACE_WEST, 0i32, 2i32, 64i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 8_000i64) == 5_000i64
         // Mod 3 is insert-only: extract and transfer-out rejected.
-        assert WorldWrite.port_extract(0i32, 2i32, 64i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 100i64, false) == 0i64
-        assert WorldWrite.port_transfer(0i32, 2i32, 64i32, 0i32, mesh.FACE_WEST, 0i32, 1i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 100i64) == 0i64
+        assert WorldWrite.port_extract(0i32, 2i32, 64i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 100i64, false) == 0i64
+        assert WorldWrite.port_transfer(0i32, 2i32, 64i32, 0i32, prim.FACE_WEST, 0i32, 1i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY, res_fe, 0u32, 100i64) == 0i64
         let .Some(vg2) = sim_port_get(s, k_gen) else { assert false; return }
         let .Some(vc2) = sim_port_get(s, k_cond_in) else { assert false; return }
         let .Some(vk2) = sim_port_get(s, k_ctrl) else { assert false; return }
@@ -877,10 +877,10 @@ test "sdk_v2_cfg_pos_dim_port_bus_effects" {
     }
 
     // meta_id stacking isolation, filtered empty slot, locked slot, and unsided FACE_NONE fallback.
-    let k_item_src: PortEndpointKey = port_endpoint_key(0i32, 10i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM)
-    let k_item_dst: PortEndpointKey = port_endpoint_key(0i32, 11i32, 64i32, 0i32, mesh.FACE_NONE, PORT_DOMAIN_ITEM)
-    let k_filtered: PortEndpointKey = port_endpoint_key(0i32, 12i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM)
-    let k_locked: PortEndpointKey = port_endpoint_key(0i32, 13i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM)
+    let k_item_src: PortEndpointKey = port_endpoint_key(0i32, 10i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM)
+    let k_item_dst: PortEndpointKey = port_endpoint_key(0i32, 11i32, 64i32, 0i32, prim.FACE_NONE, PORT_DOMAIN_ITEM)
+    let k_filtered: PortEndpointKey = port_endpoint_key(0i32, 12i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM)
+    let k_locked: PortEndpointKey = port_endpoint_key(0i32, 13i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM)
     let res_iron: u64 = 0x1200_0001u64
     let res_gold: u64 = 0x1200_0002u64
     assert sim_port_register_full(s, k_item_src, 1u16, PORT_ACCESS_BOTH, res_iron, 42u32, 20i64, 64i64, 0u32)
@@ -889,42 +889,42 @@ test "sdk_v2_cfg_pos_dim_port_bus_effects" {
     assert sim_port_register_full(s, k_locked, 2u16, PORT_ACCESS_BOTH, res_iron, 0u32, 10i64, 64i64, PORT_FLAG_LOCKED)
     provide { SimHost(s) } {
         // Fallback to FACE_NONE when WEST is unregistered; sided overrides unsided once registered.
-        let fb: PortView = WorldRead.port_query_neighbor(0i32, 10i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM)
-        assert fb.present && fb.face == mesh.FACE_NONE
-        assert WorldWrite.port_transfer(0i32, 10i32, 64i32, 0i32, mesh.FACE_EAST, 0i32, 11i32, 64i32, 0i32, mesh.FACE_NONE, PORT_DOMAIN_ITEM, res_iron, 0u32, 5i64) == 0i64
-        assert WorldWrite.port_transfer(0i32, 10i32, 64i32, 0i32, mesh.FACE_EAST, 0i32, 11i32, 64i32, 0i32, mesh.FACE_NONE, PORT_DOMAIN_ITEM, res_iron, 42u32, 12i64) == 12i64
-        assert WorldWrite.port_insert(0i32, 11i32, 64i32, 0i32, mesh.FACE_NONE, PORT_DOMAIN_ITEM, res_iron, 7u32, 1i64, false) == 0i64
-        assert WorldWrite.port_extract(0i32, 11i32, 64i32, 0i32, mesh.FACE_NONE, PORT_DOMAIN_ITEM, res_iron, 42u32, 12i64, false) == 12i64
-        assert WorldWrite.port_insert(0i32, 11i32, 64i32, 0i32, mesh.FACE_NONE, PORT_DOMAIN_ITEM, res_gold, 9u32, 3i64, false) == 3i64
+        let fb: PortView = WorldRead.port_query_neighbor(0i32, 10i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM)
+        assert fb.present && fb.face == prim.FACE_NONE
+        assert WorldWrite.port_transfer(0i32, 10i32, 64i32, 0i32, prim.FACE_EAST, 0i32, 11i32, 64i32, 0i32, prim.FACE_NONE, PORT_DOMAIN_ITEM, res_iron, 0u32, 5i64) == 0i64
+        assert WorldWrite.port_transfer(0i32, 10i32, 64i32, 0i32, prim.FACE_EAST, 0i32, 11i32, 64i32, 0i32, prim.FACE_NONE, PORT_DOMAIN_ITEM, res_iron, 42u32, 12i64) == 12i64
+        assert WorldWrite.port_insert(0i32, 11i32, 64i32, 0i32, prim.FACE_NONE, PORT_DOMAIN_ITEM, res_iron, 7u32, 1i64, false) == 0i64
+        assert WorldWrite.port_extract(0i32, 11i32, 64i32, 0i32, prim.FACE_NONE, PORT_DOMAIN_ITEM, res_iron, 42u32, 12i64, false) == 12i64
+        assert WorldWrite.port_insert(0i32, 11i32, 64i32, 0i32, prim.FACE_NONE, PORT_DOMAIN_ITEM, res_gold, 9u32, 3i64, false) == 3i64
         // Filtered slot rejects wrong meta even when empty and retains filter after drain.
-        assert WorldWrite.port_insert(0i32, 12i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM, res_iron, 0u32, 1i64, false) == 0i64
-        assert WorldWrite.port_insert(0i32, 12i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM, res_iron, 42u32, 5i64, false) == 5i64
-        assert WorldWrite.port_extract(0i32, 12i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM, res_iron, 42u32, 5i64, false) == 5i64
-        assert WorldWrite.port_insert(0i32, 12i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM, res_gold, 42u32, 1i64, false) == 0i64
+        assert WorldWrite.port_insert(0i32, 12i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM, res_iron, 0u32, 1i64, false) == 0i64
+        assert WorldWrite.port_insert(0i32, 12i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM, res_iron, 42u32, 5i64, false) == 5i64
+        assert WorldWrite.port_extract(0i32, 12i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM, res_iron, 42u32, 5i64, false) == 5i64
+        assert WorldWrite.port_insert(0i32, 12i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM, res_gold, 42u32, 1i64, false) == 0i64
         // Locked slot rejects both insert and extract.
-        assert WorldWrite.port_insert(0i32, 13i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM, res_iron, 0u32, 1i64, false) == 0i64
-        assert WorldWrite.port_extract(0i32, 13i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM, res_iron, 0u32, 1i64, false) == 0i64
+        assert WorldWrite.port_insert(0i32, 13i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM, res_iron, 0u32, 1i64, false) == 0i64
+        assert WorldWrite.port_extract(0i32, 13i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM, res_iron, 0u32, 1i64, false) == 0i64
 
         // Rehash + unregister + reclaim by different owner.
         let i: i32 = 0i32
         while i < 24i32 {
-            assert WorldWrite.port_register(0i32, 100i32 + i, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_CHEMICAL, PORT_ACCESS_BOTH, 100i64)
+            assert WorldWrite.port_register(0i32, 100i32 + i, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_CHEMICAL, PORT_ACCESS_BOTH, 100i64)
             i += 1i32
         }
-        assert WorldWrite.port_unregister(0i32, 105i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_CHEMICAL)
-        assert !WorldWrite.port_unregister(0i32, 105i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_CHEMICAL)
+        assert WorldWrite.port_unregister(0i32, 105i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_CHEMICAL)
+        assert !WorldWrite.port_unregister(0i32, 105i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_CHEMICAL)
     }
     sim_set_active_mod_slot(s, 7u16)
     provide { SimHost(s) } {
-        assert WorldWrite.port_register(0i32, 105i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_CHEMICAL, PORT_ACCESS_INSERT, 50i64)
+        assert WorldWrite.port_register(0i32, 105i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_CHEMICAL, PORT_ACCESS_INSERT, 50i64)
         // Adjacent probe still finds intact entries after backward-shift delete.
-        assert WorldRead.port_query_neighbor(0i32, 106i32, 65i32, 0i32, mesh.FACE_DOWN, PORT_DOMAIN_CHEMICAL).present
+        assert WorldRead.port_query_neighbor(0i32, 106i32, 65i32, 0i32, prim.FACE_DOWN, PORT_DOMAIN_CHEMICAL).present
     }
 
     // Zero-alloc steady-state SimPortBus operations.
     let zbus: SimPortBus = SimPortBus.new()
-    let zsrc: PortEndpointKey = port_endpoint_key(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM)
-    let zdst: PortEndpointKey = port_endpoint_key(0i32, 1i32, 64i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ITEM)
+    let zsrc: PortEndpointKey = port_endpoint_key(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM)
+    let zdst: PortEndpointKey = port_endpoint_key(0i32, 1i32, 64i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ITEM)
     assert SimPortBus.register_full(mut zbus, zsrc, 1u16, PORT_ACCESS_BOTH, 0x101u64, 9u32, 32i64, 64i64, 0u32)
     assert SimPortBus.register_full(mut zbus, zdst, 2u16, PORT_ACCESS_BOTH, 0u64, 0u32, 0i64, 64i64, 0u32)
     assert spb_steady_state_ops(mut zbus, zsrc, zdst) == 26i64
@@ -1076,31 +1076,31 @@ test "sdk_v2_cfg_pos_dim_port_bus_effects" {
         assert out_buf[0u64] == 0x4Du8 && out_buf[5u64] == 0xBBu8
     }
 
-    let k_out: PortEndpointKey = port_endpoint_key(0i32, 4i32, 70i32, -2i32, mesh.FACE_SOUTH, PORT_DOMAIN_ITEM)
+    let k_out: PortEndpointKey = port_endpoint_key(0i32, 4i32, 70i32, -2i32, prim.FACE_SOUTH, PORT_DOMAIN_ITEM)
     let dust_h: u64 = 0x504F_5744_4552_0001u64
     sim_set_active_mod_slot(s2, 8u16)
     provide { SimHost(s2) } {
         // Unregistered endpoint fails.
-        assert !WorldWrite.port_sync_state(0i32, 4i32, 70i32, -2i32, mesh.FACE_SOUTH, PORT_DOMAIN_ITEM, dust_h, 0u32, 5i64)
+        assert !WorldWrite.port_sync_state(0i32, 4i32, 70i32, -2i32, prim.FACE_SOUTH, PORT_DOMAIN_ITEM, dust_h, 0u32, 5i64)
         // Extract-only endpoint rejects port_insert but accepts owner port_sync_state (clamped to capacity).
-        assert WorldWrite.port_register(0i32, 4i32, 70i32, -2i32, mesh.FACE_SOUTH, PORT_DOMAIN_ITEM, PORT_ACCESS_EXTRACT, 64i64)
-        assert WorldWrite.port_insert(0i32, 4i32, 70i32, -2i32, mesh.FACE_SOUTH, PORT_DOMAIN_ITEM, dust_h, 0u32, 10i64, false) == 0i64
-        assert WorldWrite.port_sync_state(0i32, 4i32, 70i32, -2i32, mesh.FACE_SOUTH, PORT_DOMAIN_ITEM, dust_h, 3u32, 120i64)
+        assert WorldWrite.port_register(0i32, 4i32, 70i32, -2i32, prim.FACE_SOUTH, PORT_DOMAIN_ITEM, PORT_ACCESS_EXTRACT, 64i64)
+        assert WorldWrite.port_insert(0i32, 4i32, 70i32, -2i32, prim.FACE_SOUTH, PORT_DOMAIN_ITEM, dust_h, 0u32, 10i64, false) == 0i64
+        assert WorldWrite.port_sync_state(0i32, 4i32, 70i32, -2i32, prim.FACE_SOUTH, PORT_DOMAIN_ITEM, dust_h, 3u32, 120i64)
         // Positive amount with zero resource_hash is rejected without mutating state.
-        assert !WorldWrite.port_sync_state(0i32, 4i32, 70i32, -2i32, mesh.FACE_SOUTH, PORT_DOMAIN_ITEM, 0u64, 0u32, 4i64)
+        assert !WorldWrite.port_sync_state(0i32, 4i32, 70i32, -2i32, prim.FACE_SOUTH, PORT_DOMAIN_ITEM, 0u64, 0u32, 4i64)
     }
     let .Some(pv1) = sim_port_get(s2, k_out) else { assert false; return }
     assert pv1.amount == 64i64 && pv1.resource_hash == dust_h && pv1.meta_id == 3u32 && pv1.access == PORT_ACCESS_EXTRACT
     // Non-owner cannot sync_state, but can extract.
     sim_set_active_mod_slot(s2, 9u16)
     provide { SimHost(s2) } {
-        assert !WorldWrite.port_sync_state(0i32, 4i32, 70i32, -2i32, mesh.FACE_SOUTH, PORT_DOMAIN_ITEM, dust_h, 3u32, 1i64)
-        assert WorldWrite.port_extract(0i32, 4i32, 70i32, -2i32, mesh.FACE_SOUTH, PORT_DOMAIN_ITEM, dust_h, 3u32, 20i64, false) == 20i64
+        assert !WorldWrite.port_sync_state(0i32, 4i32, 70i32, -2i32, prim.FACE_SOUTH, PORT_DOMAIN_ITEM, dust_h, 3u32, 1i64)
+        assert WorldWrite.port_extract(0i32, 4i32, 70i32, -2i32, prim.FACE_SOUTH, PORT_DOMAIN_ITEM, dust_h, 3u32, 20i64, false) == 20i64
     }
     // Negative amount clamps to 0 and clears identity.
     sim_set_active_mod_slot(s2, 8u16)
     provide { SimHost(s2) } {
-        assert WorldWrite.port_sync_state(0i32, 4i32, 70i32, -2i32, mesh.FACE_SOUTH, PORT_DOMAIN_ITEM, dust_h, 3u32, -9i64)
+        assert WorldWrite.port_sync_state(0i32, 4i32, 70i32, -2i32, prim.FACE_SOUTH, PORT_DOMAIN_ITEM, dust_h, 3u32, -9i64)
     }
     let .Some(pv2) = sim_port_get(s2, k_out) else { assert false; return }
     assert pv2.amount == 0i64 && pv2.resource_hash == 0u64 && pv2.meta_id == 0u32
@@ -1226,13 +1226,13 @@ test "sim_port_bus_i64_bounds_and_access_none" {
     let res_a: u64 = 0x5100_0001u64
     let meta_a: u32 = 7u32
 
-    let k_none: PortEndpointKey = port_endpoint_key(0i32, 0i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM)
-    let k_none_empty: PortEndpointKey = port_endpoint_key(0i32, 0i32, 64i32, 1i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM)
-    let k_peer: PortEndpointKey = port_endpoint_key(0i32, 1i32, 64i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ITEM)
-    let k_bad: PortEndpointKey = port_endpoint_key(0i32, 2i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ITEM)
-    let k_max: PortEndpointKey = port_endpoint_key(0i32, 3i32, 64i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY)
-    let k_max_dst: PortEndpointKey = port_endpoint_key(0i32, 4i32, 64i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ENERGY)
-    let k_small: PortEndpointKey = port_endpoint_key(0i32, 5i32, 64i32, 0i32, mesh.FACE_UP, PORT_DOMAIN_ENERGY)
+    let k_none: PortEndpointKey = port_endpoint_key(0i32, 0i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM)
+    let k_none_empty: PortEndpointKey = port_endpoint_key(0i32, 0i32, 64i32, 1i32, prim.FACE_EAST, PORT_DOMAIN_ITEM)
+    let k_peer: PortEndpointKey = port_endpoint_key(0i32, 1i32, 64i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ITEM)
+    let k_bad: PortEndpointKey = port_endpoint_key(0i32, 2i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ITEM)
+    let k_max: PortEndpointKey = port_endpoint_key(0i32, 3i32, 64i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY)
+    let k_max_dst: PortEndpointKey = port_endpoint_key(0i32, 4i32, 64i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ENERGY)
+    let k_small: PortEndpointKey = port_endpoint_key(0i32, 5i32, 64i32, 0i32, prim.FACE_UP, PORT_DOMAIN_ENERGY)
 
     // PORT_ACCESS_NONE rejects both insert and extract (direct and via transfer) while preserving state.
     assert SimPortBus.register_full(mut bus, k_none, 1u16, PORT_ACCESS_NONE, res_a, meta_a, 10i64, 64i64, 0u32)

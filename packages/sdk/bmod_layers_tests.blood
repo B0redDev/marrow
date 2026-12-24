@@ -497,7 +497,7 @@ priv fn mock_dispatch(
                     meta_id: 19u32
                     flags: PORT_FLAG_FILTERED
                     owner_mod_slot: 3u16
-                    face: mesh.FACE_WEST
+                    face: prim.FACE_WEST
                     domain: PORT_DOMAIN_FLUID
                     access: PORT_ACCESS_BOTH
                     present: true
@@ -924,10 +924,10 @@ priv fn run_all_118_methods(s: std.sync.Shared<std.sync.Mutex<MockInvokerState>>
             let pp: Vec3d = WorldRead.player_pos(0u32)
             assert pp.x == 12.5f64 && pp.y == 64.0f64 && pp.z == -3.25f64
             assert WorldRead.player_dim(0u32) == -1i32
-            let pv: PortView = WorldRead.port_query_neighbor(0i32, 1i32, 64i32, 2i32, mesh.FACE_EAST, PORT_DOMAIN_FLUID)
+            let pv: PortView = WorldRead.port_query_neighbor(0i32, 1i32, 64i32, 2i32, prim.FACE_EAST, PORT_DOMAIN_FLUID)
             assert pv.present && pv.amount == 250i64 && pv.capacity == 1000i64 && pv.meta_id == 19u32 && pv.owner_mod_slot == 3u16
             let .Some(pqk) = decode_port_endpoint_key(mock_last_req(s).view_of()) else { return false }
-            assert pqk == port_endpoint_key(0i32, 1i32, 64i32, 2i32, mesh.FACE_EAST, PORT_DOMAIN_FLUID)
+            assert pqk == port_endpoint_key(0i32, 1i32, 64i32, 2i32, prim.FACE_EAST, PORT_DOMAIN_FLUID)
             assert WorldRead.player_selected_slot(42u64) == 6u32
             assert wire.get_u64_le(mock_last_req(s).view_of(), 0u64) == 42u64
 
@@ -947,23 +947,23 @@ priv fn run_all_118_methods(s: std.sync.Shared<std.sync.Mutex<MockInvokerState>>
             assert tr.moved == 16i64 && tr.remaining == 48i64 && !tr.simulated
             WorldWrite.mark_section_dirty(0i32, 0i32, 4i32, 0i32)
             assert WorldWrite.open_screen(1u32, 9u16, 0i32, 1i32, 2i32, 3i32)
-            assert WorldWrite.port_register(0i32, 1i32, 64i32, 2i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, 10_000i64)
+            assert WorldWrite.port_register(0i32, 1i32, 64i32, 2i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY, PORT_ACCESS_BOTH, 10_000i64)
             let .Some(dreg) = decode_port_register_req(mock_last_req(s).view_of()) else { return false }
             assert dreg.key.domain == PORT_DOMAIN_ENERGY && dreg.access == PORT_ACCESS_BOTH && dreg.capacity == 10_000i64
-            assert WorldWrite.port_unregister(0i32, 1i32, 64i32, 2i32, mesh.FACE_EAST, PORT_DOMAIN_ENERGY)
-            assert WorldWrite.port_insert(0i32, 1i32, 64i32, 2i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, 0x1111u64, 7u32, 64i64, true) == 32i64
+            assert WorldWrite.port_unregister(0i32, 1i32, 64i32, 2i32, prim.FACE_EAST, PORT_DOMAIN_ENERGY)
+            assert WorldWrite.port_insert(0i32, 1i32, 64i32, 2i32, prim.FACE_EAST, PORT_DOMAIN_ITEM, 0x1111u64, 7u32, 64i64, true) == 32i64
             let .Some(dins) = decode_port_io_req(mock_last_req(s).view_of()) else { return false }
             assert dins.resource_hash == 0x1111u64 && dins.meta_id == 7u32 && dins.amount == 64i64 && dins.simulate
-            assert WorldWrite.port_extract(0i32, 1i32, 64i32, 2i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, 0x1111u64, 7u32, 64i64, false) == 16i64
+            assert WorldWrite.port_extract(0i32, 1i32, 64i32, 2i32, prim.FACE_EAST, PORT_DOMAIN_ITEM, 0x1111u64, 7u32, 64i64, false) == 16i64
             let .Some(dext) = decode_port_io_req(mock_last_req(s).view_of()) else { return false }
             assert !dext.simulate && dext.amount == 64i64
-            assert WorldWrite.port_transfer(0i32, 1i32, 64i32, 2i32, mesh.FACE_EAST, 0i32, 2i32, 64i32, 2i32, mesh.FACE_WEST, PORT_DOMAIN_ITEM, 0x1111u64, 7u32, 24i64) == 24i64
+            assert WorldWrite.port_transfer(0i32, 1i32, 64i32, 2i32, prim.FACE_EAST, 0i32, 2i32, 64i32, 2i32, prim.FACE_WEST, PORT_DOMAIN_ITEM, 0x1111u64, 7u32, 24i64) == 24i64
             let .Some(dxfer) = decode_port_transfer_req(mock_last_req(s).view_of()) else { return false }
-            assert dxfer.dx == 2i32 && dxfer.dface == mesh.FACE_WEST && dxfer.meta_id == 7u32 && dxfer.max_amount == 24i64
+            assert dxfer.dx == 2i32 && dxfer.dface == prim.FACE_WEST && dxfer.meta_id == 7u32 && dxfer.max_amount == 24i64
             assert WorldWrite.player_effect(0x99u64, 0xBEEFu64, 400i32, 1u8, true, false)
             let .Some(deff) = decode_player_effect_req(mock_last_req(s).view_of()) else { return false }
             assert deff.player_entity_id == 0x99u64 && deff.effect_hash == 0xBEEFu64 && deff.duration_ticks == 400i32 && deff.amplifier == 1u8 && deff.ambient && !deff.show_particles
-            assert WorldWrite.port_sync_state(0i32, 1i32, 64i32, 2i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, 0x2222u64, 11u32, 48i64)
+            assert WorldWrite.port_sync_state(0i32, 1i32, 64i32, 2i32, prim.FACE_EAST, PORT_DOMAIN_ITEM, 0x2222u64, 11u32, 48i64)
             let .Some(dsync) = decode_port_sync_state_req(mock_last_req(s).view_of()) else { return false }
             assert dsync.resource_hash == 0x2222u64 && dsync.meta_id == 11u32 && dsync.amount == 48i64
             assert WorldWrite.close_screen(0u32)
@@ -1139,7 +1139,7 @@ test "bmod_layers_reject_ungranted_and_unbound_without_calling_trampoline" {
                         let pp: Vec3d = WorldRead.player_pos(0u32)
                         assert pp.x == 0.0f64 && pp.y == 0.0f64 && pp.z == 0.0f64
                         assert WorldRead.player_dim(0u32) == 0i32
-                        assert !WorldRead.port_query_neighbor(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM).present
+                        assert !WorldRead.port_query_neighbor(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM).present
                         assert WorldRead.player_selected_slot(42u64) == 0u32
                     },
                     8u32 => {
@@ -1149,13 +1149,13 @@ test "bmod_layers_reject_ungranted_and_unbound_without_calling_trampoline" {
                         assert ev.cancelled && ev.final_damage == 0.0f32
                         let tr: TransferResult = WorldWrite.storage_transfer(0i32, 0i32, 0i32, 0i32, 0u8, resource.key_empty(), 10i64, true)
                         assert tr.moved == 0i64 && tr.remaining == 10i64 && tr.simulated
-                        assert !WorldWrite.port_register(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, PORT_ACCESS_BOTH, 64i64)
-                        assert !WorldWrite.port_unregister(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM)
-                        assert WorldWrite.port_insert(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 1i64, false) == 0i64
-                        assert WorldWrite.port_extract(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 1i64, false) == 0i64
-                        assert WorldWrite.port_transfer(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, 0i32, 1i32, 0i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ITEM, 1u64, 0u32, 1i64) == 0i64
+                        assert !WorldWrite.port_register(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM, PORT_ACCESS_BOTH, 64i64)
+                        assert !WorldWrite.port_unregister(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM)
+                        assert WorldWrite.port_insert(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 1i64, false) == 0i64
+                        assert WorldWrite.port_extract(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 1i64, false) == 0i64
+                        assert WorldWrite.port_transfer(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, 0i32, 1i32, 0i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ITEM, 1u64, 0u32, 1i64) == 0i64
                         assert !WorldWrite.player_effect(1u64, 2u64, 100i32, 0u8, false, true)
-                        assert !WorldWrite.port_sync_state(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 1i64)
+                        assert !WorldWrite.port_sync_state(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 1i64)
                         assert !WorldWrite.close_screen(0u32)
                         assert !WorldWrite.chunk_force(0i32, 0i32, 0i32, true)
                         assert !WorldWrite.component_intern(0x8000_0001u32, [1u8, 2u8])
@@ -1267,7 +1267,7 @@ test "bmod_layers_host_errors_truncation_dyn_growth_and_large_buffers" {
             let tpp: Vec3d = WorldRead.player_pos(0u32)
             assert tpp.x == 0.0f64 && tpp.y == 0.0f64 && tpp.z == 0.0f64
             assert WorldRead.player_dim(0u32) == 0i32
-            assert !WorldRead.port_query_neighbor(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM).present
+            assert !WorldRead.port_query_neighbor(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM).present
             assert WorldRead.player_selected_slot(42u64) == 0u32
         }
     }
@@ -1320,7 +1320,7 @@ test "bmod_layers_host_errors_truncation_dyn_growth_and_large_buffers" {
             let b: [u8; 4] = [0u8; 4]
             assert Core.cfg_get_str("missing", "core_fb") == "core_fb"
             assert Core.command_text() == ""
-            assert !WorldRead.port_query_neighbor(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM).present
+            assert !WorldRead.port_query_neighbor(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM).present
             assert Assets.read_asset(1u64, mut b) == -1i64
             assert Net.recv(1u64, mut b).is_none()
             assert Ui.hovered_ingredient().is_none()
@@ -1563,16 +1563,16 @@ priv fn bmod_zero_alloc_hot_paths() -> bool {
             let pp: Vec3d = WorldRead.player_pos(0u32)
             if pp.x != 1.0f64 || pp.y != 2.0f64 || pp.z != 3.0f64 { ok = false }
             if WorldRead.player_dim(0u32) != -1i32 { ok = false }
-            if WorldRead.port_query_neighbor(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM).present { ok = false }
+            if WorldRead.port_query_neighbor(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM).present { ok = false }
             if WorldRead.player_selected_slot(42u64) != 6u32 { ok = false }
             WorldWrite.set_block(0i32, 1i32, 2i32, 3i32, 2u32)
-            if !WorldWrite.port_register(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, PORT_ACCESS_BOTH, 64i64) { ok = false }
-            if !WorldWrite.port_unregister(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM) { ok = false }
-            if WorldWrite.port_insert(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 8i64, false) != 8i64 { ok = false }
-            if WorldWrite.port_extract(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 4i64, false) != 4i64 { ok = false }
-            if WorldWrite.port_transfer(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, 0i32, 1i32, 0i32, 0i32, mesh.FACE_WEST, PORT_DOMAIN_ITEM, 1u64, 0u32, 4i64) != 4i64 { ok = false }
+            if !WorldWrite.port_register(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM, PORT_ACCESS_BOTH, 64i64) { ok = false }
+            if !WorldWrite.port_unregister(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM) { ok = false }
+            if WorldWrite.port_insert(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 8i64, false) != 8i64 { ok = false }
+            if WorldWrite.port_extract(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 4i64, false) != 4i64 { ok = false }
+            if WorldWrite.port_transfer(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, 0i32, 1i32, 0i32, 0i32, prim.FACE_WEST, PORT_DOMAIN_ITEM, 1u64, 0u32, 4i64) != 4i64 { ok = false }
             if !WorldWrite.player_effect(1u64, 2u64, 200i32, 0u8, false, true) { ok = false }
-            if !WorldWrite.port_sync_state(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 8i64) { ok = false }
+            if !WorldWrite.port_sync_state(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 8i64) { ok = false }
             if !WorldWrite.close_screen(0u32) { ok = false }
             if !WorldWrite.chunk_force(-1i32, -3i32, 4i32, true) { ok = false }
             if !WorldWrite.chunk_force(-1i32, -3i32, 4i32, false) { ok = false }
@@ -1622,7 +1622,7 @@ priv fn bmod_zero_alloc_hot_paths() -> bool {
             Ui.capture_mouse()
             Ui.set_focus(42u64)
             Save.cfg_set("k", "v")
-            if WorldWrite.port_sync_state(0i32, 0i32, 0i32, 0i32, mesh.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 1i64) { ok = false }
+            if WorldWrite.port_sync_state(0i32, 0i32, 0i32, 0i32, prim.FACE_EAST, PORT_DOMAIN_ITEM, 1u64, 0u32, 1i64) { ok = false }
             if WorldWrite.close_screen(0u32) { ok = false }
             if WorldWrite.chunk_force(0i32, 0i32, 0i32, true) { ok = false }
             if WorldWrite.component_intern(0x8000_0001u32, [0x4Du8, 0x43u8, 0x50u8, 0x31u8]) { ok = false }

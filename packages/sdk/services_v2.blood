@@ -182,7 +182,7 @@ pub struct PortEndpointKey {
     pub y: i32
     /// Block Z coordinate (south is positive).
     pub z: i32
-    /// Exposed block face (`mesh.FACE_DOWN..mesh.FACE_EAST`, or `mesh.FACE_NONE` for un-sided).
+    /// Exposed block face (`prim.FACE_DOWN..prim.FACE_EAST`, or `prim.FACE_NONE` for un-sided).
     pub face: u8
     /// Resource transfer domain (`PORT_DOMAIN_*`).
     pub domain: u64
@@ -212,7 +212,7 @@ pub struct PortView {
     pub flags: u32
     /// Owning mod slot identifier registered for this endpoint (`0` when absent).
     pub owner_mod_slot: u16
-    /// Resolved endpoint face (`mesh.FACE_DOWN..mesh.FACE_EAST`, or `mesh.FACE_NONE` if un-sided or absent).
+    /// Resolved endpoint face (`prim.FACE_DOWN..prim.FACE_EAST`, or `prim.FACE_NONE` if un-sided or absent).
     pub face: u8
     /// Resource transfer domain (`PORT_DOMAIN_*`).
     pub domain: u64
@@ -224,7 +224,7 @@ pub struct PortView {
     pub pad0: u16
 }
 
-/// Returns an empty `PortView` with `present = false` and `face = mesh.FACE_NONE`.
+/// Returns an empty `PortView` with `present = false` and `face = prim.FACE_NONE`.
 pub fn port_view_empty() -> PortView {
     PortView {
         resource_hash: 0u64
@@ -234,7 +234,7 @@ pub fn port_view_empty() -> PortView {
         meta_id: 0u32
         flags: 0u32
         owner_mod_slot: 0u16
-        face: mesh.FACE_NONE
+        face: prim.FACE_NONE
         domain: PORT_DOMAIN_ITEM
         access: PORT_ACCESS_NONE
         present: false
@@ -695,7 +695,7 @@ pub shareable service WorldRead {
     /// server with no local client.
     fn player_dim(player_id: u32) -> i32
     /// Queries the adjacent block reached from `(dim, x, y, z)` along `face` for a `PortBus` endpoint
-    /// matching `domain` (`PORT_DOMAIN_*`). Checks `opposite_face(face)` first, then `mesh.FACE_NONE`,
+    /// matching `domain` (`PORT_DOMAIN_*`). Checks `opposite_face(face)` first, then `prim.FACE_NONE`,
     /// returning `port_view_empty()` when absent, out of range, or denied.
     fn port_query_neighbor(dim: i32, x: i32, y: i32, z: i32, face: u8, domain: u64) -> PortView
     /// Returns the clamped selected hotbar slot index (`0..=8`) for `player_id`,

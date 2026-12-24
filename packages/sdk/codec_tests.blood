@@ -217,27 +217,27 @@ test "world, save and data requests keep their byte layout" {
 test "port bus requests and views keep their byte layout" {
     check_fixed(
         "ffffffff 0a000000 ecffffff 1e000000 02 00 0000 0300000000000000",
-        { mut out => encode_port_endpoint_key(mut out, port_endpoint_key(-1i32, 10i32, -20i32, 30i32, mesh.FACE_NORTH, PORT_DOMAIN_CHEMICAL)) },
+        { mut out => encode_port_endpoint_key(mut out, port_endpoint_key(-1i32, 10i32, -20i32, 30i32, prim.FACE_NORTH, PORT_DOMAIN_CHEMICAL)) },
         { src, mut out => decode_port_endpoint_key(src) is .Some(v) && encode_port_endpoint_key(mut out, v) },
     )
     check_fixed(
         "efcdab8967452301 2a00000000000000 6400000000000000 e703000000000000 0c000000 03000000 0500 ff 00 02 01 0000 0200000000000000",
         { mut out => encode_port_view(mut out, PortView {
                 resource_hash: 0x0123_4567_89AB_CDEFu64, amount: 42i64, capacity: 100i64, generation: 999u64, meta_id: 12u32,
-                flags: PORT_FLAG_FILTERED | PORT_FLAG_LOCKED, owner_mod_slot: 5u16, face: mesh.FACE_NONE,
+                flags: PORT_FLAG_FILTERED | PORT_FLAG_LOCKED, owner_mod_slot: 5u16, face: prim.FACE_NONE,
                 domain: PORT_DOMAIN_ENERGY, access: PORT_ACCESS_EXTRACT, present: true, pad0: 0u16,
             }) },
         { src, mut out => decode_port_view(src) is .Some(v) && encode_port_view(mut out, v) },
     )
     check_fixed(
         "ffffffff 0a000000 ecffffff 1e000000 02 00 0000 0300000000000000 01 000000 50c3000000000000",
-        { mut out => encode_port_register_req(mut out, PortRegisterReq { key: port_endpoint_key(-1i32, 10i32, -20i32, 30i32, mesh.FACE_NORTH, PORT_DOMAIN_CHEMICAL), access: PORT_ACCESS_INSERT, pad0: 0u8, pad1: 0u16, capacity: 50_000i64 }) },
+        { mut out => encode_port_register_req(mut out, PortRegisterReq { key: port_endpoint_key(-1i32, 10i32, -20i32, 30i32, prim.FACE_NORTH, PORT_DOMAIN_CHEMICAL), access: PORT_ACCESS_INSERT, pad0: 0u8, pad1: 0u16, capacity: 50_000i64 }) },
         { src, mut out => decode_port_register_req(src) is .Some(v) && encode_port_register_req(mut out, v) },
     )
     check_fixed(
         "ffffffff 0a000000 ecffffff 1e000000 02 00 0000 0300000000000000 13000000 0100fecaefbeadde d6ffffffffffffff 01",
         { mut out => encode_port_io_req(mut out, PortIoReq {
-                key: port_endpoint_key(-1i32, 10i32, -20i32, 30i32, mesh.FACE_NORTH, PORT_DOMAIN_CHEMICAL),
+                key: port_endpoint_key(-1i32, 10i32, -20i32, 30i32, prim.FACE_NORTH, PORT_DOMAIN_CHEMICAL),
                 meta_id: 19u32, resource_hash: 0xDEAD_BEEF_CAFE_0001u64, amount: -42i64, simulate: true, pad0: 0u8, pad1: 0u16, pad2: 0u32,
             }) },
         { src, mut out => decode_port_io_req(src) is .Some(v) && encode_port_io_req(mut out, v) },
@@ -246,7 +246,7 @@ test "port bus requests and views keep their byte layout" {
         "ffffffff 01000000 02000000 03000000 01000000 04000000 05000000 06000000 13000000 05 04 00 00 0100fecaefbeadde 2a00000000000000 0300000000000000",
         { mut out => encode_port_transfer_req(mut out, PortTransferReq {
                 src_dim: -1i32, sx: 1i32, sy: 2i32, sz: 3i32, dst_dim: 1i32, dx: 4i32, dy: 5i32, dz: 6i32, meta_id: 19u32,
-                sface: mesh.FACE_EAST, dface: mesh.FACE_WEST, domain: PORT_DOMAIN_CHEMICAL, pad0: 0u8,
+                sface: prim.FACE_EAST, dface: prim.FACE_WEST, domain: PORT_DOMAIN_CHEMICAL, pad0: 0u8,
                 resource_hash: 0xDEAD_BEEF_CAFE_0001u64, max_amount: 42i64,
             }) },
         { src, mut out => decode_port_transfer_req(src) is .Some(v) && encode_port_transfer_req(mut out, v) },
@@ -254,7 +254,7 @@ test "port bus requests and views keep their byte layout" {
     check_fixed(
         "ffffffff 0a000000 ecffffff 1e000000 02 00 0000 0300000000000000 13000000 0100fecaefbeadde 2a00000000000000",
         { mut out => encode_port_sync_state_req(mut out, PortSyncStateReq {
-                key: port_endpoint_key(-1i32, 10i32, -20i32, 30i32, mesh.FACE_NORTH, PORT_DOMAIN_CHEMICAL),
+                key: port_endpoint_key(-1i32, 10i32, -20i32, 30i32, prim.FACE_NORTH, PORT_DOMAIN_CHEMICAL),
                 meta_id: 19u32, resource_hash: 0xDEAD_BEEF_CAFE_0001u64, amount: 42i64,
             }) },
         { src, mut out => decode_port_sync_state_req(src) is .Some(v) && encode_port_sync_state_req(mut out, v) },

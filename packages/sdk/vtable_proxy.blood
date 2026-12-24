@@ -1210,7 +1210,7 @@ pub struct StorageTransferReq {
     pub y: i32
     /// Port block Z coordinate.
     pub z: i32
-    /// Accessed face index (`mesh.FACE_*`).
+    /// Accessed face index (`prim.FACE_*`).
     pub face: u8
     /// True for dry-run simulation without mutating storage.
     pub simulate: bool
@@ -1928,9 +1928,9 @@ pub struct PortTransferReq {
     pub dz: i32
     /// Interned component metadata ID (`0` when unannotated).
     pub meta_id: u32
-    /// Source endpoint face (`mesh.FACE_*` or `mesh.FACE_NONE`).
+    /// Source endpoint face (`prim.FACE_*` or `prim.FACE_NONE`).
     pub sface: u8
-    /// Destination endpoint face (`mesh.FACE_*` or `mesh.FACE_NONE`).
+    /// Destination endpoint face (`prim.FACE_*` or `prim.FACE_NONE`).
     pub dface: u8
     /// Shared resource transfer domain (`PORT_DOMAIN_*`).
     pub domain: u64

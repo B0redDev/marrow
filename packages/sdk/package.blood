@@ -9,7 +9,6 @@ Package {
         Dep { name: "resource", caps: [] },
         Dep { name: "content", caps: [] },
         Dep { name: "combat", caps: [] },
-        Dep { name: "ai", caps: [] },
-        Dep { name: "mesh", caps: [] }
+        Dep { name: "ai", caps: [] }
     ]
 }
