@@ -1635,8 +1635,8 @@ test "loader_find_free_slot_skips_builtins_and_post_init_mmap_clot" {
             // RuntimeHost.mod_info delegates to build_mod_info (is_builtin is false for all slots when BUILTIN_MOD_COUNT == 0).
             let bh: u64 = bridge_handle()
             provide { RuntimeHost(bh) } {
-                assert !marrow.Host.mod_info(0u32).is_builtin
-                assert !marrow.Host.mod_info(BUILTIN_MOD_COUNT).is_builtin
+                assert !RtHost.mod_info(0u32).is_builtin
+                assert !RtHost.mod_info(BUILTIN_MOD_COUNT).is_builtin
             }
 
             // Stage an active dynamic slot and verify registration + mask update.
@@ -3278,9 +3278,9 @@ priv fn mock_owner_set_up(path: str) -> str needs { sys.SysC, RtC } {
         assert marrow.WorldWrite.open_screen(1u32, path.len().to_u16(), 0i32, 1i32, 64i32, 1i32)
         marrow.WorldWrite.set_block(0i32, 1i32, 64i32, 1i32, path.len().to_u32())
         marrow.WorldWrite.set_damage_out(path.len().to_f32())
-        marrow.Host.set_cfg("owner.build", path)
-        marrow.Host.log(marrow.LogLevel.Info, "${path} is here")
-        assert marrow.Host.send_server(7u64, path)
+        RtHost.set_cfg("owner.build", path)
+        RtHost.log(marrow.LogLevel.Info, "${path} is here")
+        assert RtHost.send_server(7u64, path)
         if n > 0i64 { bytes_to_str(blob[0u64..n.to_u64()]) } else { "nothing" }
     }
     let hello: [u8; 6] = [2u8, 0u8, 0u8, 0u8, 'h', 'i']
@@ -3312,7 +3312,7 @@ priv fn mock_owner_take_down(path: str) needs { sys.SysC, RtC } {
         assert marrow.WorldWrite.port_unregister(0i32, 1i32, 64i32, 1i32, world_mirror.FACE_NONE, marrow.PORT_DOMAIN_ITEM)
         assert marrow.WorldWrite.close_screen()
         assert marrow.Save.save_blob(1u64, "the last save of ${path}")
-        marrow.Host.set_cfg("owner.build", "stopped")
+        RtHost.set_cfg("owner.build", "stopped")
     }
     svc_stage_ui_focus(bh, 0u64, true)
     let b: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -3744,7 +3744,7 @@ test "drop_item_returns_null_without_recording_when_cmd_ring_full" {
         let _old1: HostBridge = std.hot.box_take<HostBridge>(bh)
         std.hot.box_put<HostBridge>(bh, move b2)
         provide { RuntimeWorld(bh) } {
-            let sim_fail: ai.EntityId = marrow.World.item_drop(0i32, pos, stack)
+            let sim_fail: ai.EntityId = RtWorld.item_drop(0i32, pos, stack)
             assert ai.EntityId.is_null(sim_fail)
         }
         let b2_chk: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -3753,7 +3753,7 @@ test "drop_item_returns_null_without_recording_when_cmd_ring_full" {
         b2_chk.ring_routes.server_cmd = 0u64
         std.hot.box_put<HostBridge>(bh, move b2_chk)
         provide { RuntimeWorld(bh) } {
-            let unbound_fail: ai.EntityId = marrow.World.item_drop(0i32, pos, stack)
+            let unbound_fail: ai.EntityId = RtWorld.item_drop(0i32, pos, stack)
             assert ai.EntityId.is_null(unbound_fail)
         }
         // Offline sim (no ring attached) continues to record the drop normally.
@@ -3761,7 +3761,7 @@ test "drop_item_returns_null_without_recording_when_cmd_ring_full" {
         let _old2: HostBridge = std.hot.box_take<HostBridge>(bh)
         std.hot.box_put<HostBridge>(bh, move b3)
         provide { RuntimeWorld(bh) } {
-            let off_ok: ai.EntityId = marrow.World.item_drop(0i32, pos, stack)
+            let off_ok: ai.EntityId = RtWorld.item_drop(0i32, pos, stack)
             assert !ai.EntityId.is_null(off_ok)
         }
         let b3_chk: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -4641,7 +4641,7 @@ test "issue_20_21_s2c_doorbell_broadcast_and_vanilla_effects" {
         // RuntimeHost.send_server rings client_cmd doorbell when is_server_hook == false.
         let ch: u64 = marrow.channel_hash("demo:doorbell")
         provide { RuntimeHost(bh) } {
-            assert marrow.Host.send_server(ch, "c2s")
+            assert RtHost.send_server(ch, "c2s")
         }
         let .Some((c_op, c_fl, c_n)) = dual_ring_cmd_pop(cc, mut buf) else { assert false; return }
         assert c_op == wire.CMD_NET_SEND && c_fl == 0u16 && c_n == 0u32
@@ -4652,9 +4652,9 @@ test "issue_20_21_s2c_doorbell_broadcast_and_vanilla_effects" {
         bs.is_server_hook = true
         std.hot.box_put<HostBridge>(bh, move bs)
         provide { RuntimeHost(bh) } {
-            assert marrow.Host.send_to(1u32, ch, "a")
-            assert marrow.Host.send_all(ch, "b")
-            assert marrow.Host.send_tracking(0i32, 0i32, 0i32, ch, "c")
+            assert RtHost.send_to(1u32, ch, "a")
+            assert RtHost.send_all(ch, "b")
+            assert RtHost.send_tracking(0i32, 0i32, 0i32, ch, "c")
         }
         let s_bells: u32 = 0u32
         while dual_ring_cmd_pop(sc, mut buf) is .Some((s_op, s_fl, s_n)) {
@@ -7171,7 +7171,7 @@ test "rtw_open_screen_updates_active_screen_and_fails_closed_on_ring_full" {
         b6.ring_routes.client_cmd = tiny_cc
         std.hot.box_put<HostBridge>(bh, move b6)
         provide { RuntimeWorld(bh) } {
-            assert !marrow.World.open_screen(7u32, 19u16, 0i32, 1i32, 2i32, 3i32)
+            assert !RtWorld.open_screen(7u32, 19u16, 0i32, 1i32, 2i32, 3i32)
         }
         let b7: HostBridge = std.hot.box_take<HostBridge>(bh)
         assert b7.sim.screens.len() == 0u64 && b7.sim.players[0u64].open_screen.is_none()
@@ -7180,7 +7180,7 @@ test "rtw_open_screen_updates_active_screen_and_fails_closed_on_ring_full" {
         b7.ring_routes.client_cmd = 0u64
         std.hot.box_put<HostBridge>(bh, move b7)
         provide { RuntimeWorld(bh) } {
-            assert marrow.World.open_screen(7u32, 19u16, 0i32, 1i32, 2i32, 3i32)
+            assert RtWorld.open_screen(7u32, 19u16, 0i32, 1i32, 2i32, 3i32)
         }
         let b8: HostBridge = std.hot.box_take<HostBridge>(bh)
         assert b8.screen_open && b8.active_screen_id == 19u32
@@ -7188,7 +7188,7 @@ test "rtw_open_screen_updates_active_screen_and_fails_closed_on_ring_full" {
         assert b8.sim.screens.len() == 1u64 && b8.sim.players[0u64].open_screen.is_some()
         std.hot.box_put<HostBridge>(bh, move b8)
         provide { RuntimeWorld(bh) } {
-            assert marrow.World.close_screen(7u32)
+            assert RtWorld.close_screen(7u32)
         }
         let b9: HostBridge = std.hot.box_take<HostBridge>(bh)
         assert !b9.screen_open && b9.active_screen_id == 0u32
@@ -7261,7 +7261,7 @@ test "close_screen_preserves_state_on_rejected_command_ring" {
 
         // RuntimeWorld.close_screen (live) returns false and preserves bridge state and flags.
         provide { RuntimeWorld(bh) } {
-            assert !marrow.World.close_screen(7u32)
+            assert !RtWorld.close_screen(7u32)
         }
         let b2: HostBridge = std.hot.box_take<HostBridge>(bh)
         assert b2.screen_open && b2.active_screen_id == 42u32
@@ -7291,7 +7291,7 @@ test "close_screen_preserves_state_on_rejected_command_ring" {
         b3.ring_routes.client_cmd = 0u64
         std.hot.box_put<HostBridge>(bh, move b3)
         provide { RuntimeWorld(bh) } {
-            assert !marrow.World.close_screen(7u32)
+            assert !RtWorld.close_screen(7u32)
         }
         provide { RuntimeWorldWrite(bh) } {
             assert !marrow.WorldWrite.close_screen()
@@ -7306,7 +7306,7 @@ test "close_screen_preserves_state_on_rejected_command_ring" {
         b4.ring_routes.client_cmd = cc
         std.hot.box_put<HostBridge>(bh, move b4)
         provide { RuntimeWorld(bh) } {
-            assert marrow.World.close_screen(7u32)
+            assert RtWorld.close_screen(7u32)
         }
         let b5: HostBridge = std.hot.box_take<HostBridge>(bh)
         assert !b5.screen_open && b5.active_screen_id == 0u32
@@ -7321,7 +7321,7 @@ test "close_screen_preserves_state_on_rejected_command_ring" {
         b5.out_flags = wire.OUT_GRAB_CURSOR
         std.hot.box_put<HostBridge>(bh, move b5)
         provide { RuntimeWorld(bh) } {
-            assert marrow.World.open_screen(7u32, 42u16, 0i32, 3i32, 4i32, 5i32)
+            assert RtWorld.open_screen(7u32, 42u16, 0i32, 3i32, 4i32, 5i32)
         }
         assert dual_ring_cmd_pop(cc, mut drain_buf).is_some()
         let b6: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -7329,7 +7329,7 @@ test "close_screen_preserves_state_on_rejected_command_ring" {
         b6.ring_routes.client_cmd = tiny_cc
         std.hot.box_put<HostBridge>(bh, move b6)
         provide { RuntimeWorld(bh) } {
-            assert !marrow.World.close_screen(7u32)
+            assert !RtWorld.close_screen(7u32)
         }
         let b7: HostBridge = std.hot.box_take<HostBridge>(bh)
         assert b7.screen_open && b7.active_screen_id == 42u32
@@ -7343,7 +7343,7 @@ test "close_screen_preserves_state_on_rejected_command_ring" {
         b7.ring_routes.client_cmd = cc
         std.hot.box_put<HostBridge>(bh, move b7)
         provide { RuntimeWorld(bh) } {
-            assert marrow.World.close_screen(7u32)
+            assert RtWorld.close_screen(7u32)
         }
         let b8: HostBridge = std.hot.box_take<HostBridge>(bh)
         assert !b8.screen_open && b8.active_screen_id == 0u32
@@ -8213,7 +8213,7 @@ test "f1_net_send_server_sender_stamp_and_peek_targeted_pop" {
         let ch_b: u64 = marrow.channel_hash("marrow:recipe_transfer")
         let ch_c: u64 = marrow.channel_hash("marrow:chan_c")
         provide { RuntimeHost(bh) } {
-            assert marrow.Host.send_server(ch_a, "one")
+            assert RtHost.send_server(ch_a, "one")
         }
         // Clear cached local_player_entity_id so send_server falls back to HF_LOCAL_PLAYER_ENTITY (99).
         let b1: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -8224,7 +8224,7 @@ test "f1_net_send_server_sender_stamp_and_peek_targeted_pop" {
         assert lt_raw_mrt_call(abi_vtable.SVC_NET, slot, marrow.OP_NET_SEND_SERVER, send_req.view_of(), mut bool_out) == 1i32
         assert bool_out[0u64] == 1u8
         provide { RuntimeHost(bh) } {
-            assert marrow.Host.send_server(ch_c, "three")
+            assert RtHost.send_server(ch_c, "three")
         }
 
         // Switch to server hook to inspect C2S ring.

@@ -948,23 +948,23 @@ test "inv_bridge inventory sync keeps has_pose false and preserves HostFrame pla
             let wr_slot: marrow.StackHandle = marrow.WorldRead.player_slot_get(42u32, 0u16)
             assert wr_slot.key.bits == IB_TEST_KEY_DIAMOND && wr_slot.amount == 3i64
 
-            let .Some((lp_pos, lp_yaw, lp_pitch)) = marrow.World.player_pose(42u32) else { assert false; return }
+            let .Some((lp_pos, lp_yaw, lp_pitch)) = RtWorld.player_pose(42u32) else { assert false; return }
             assert lp_pos.x == 100.25f64 && lp_pos.y == 65.5f64 && lp_pos.z == -33.75f64
             assert lp_yaw == 45.0f32 && lp_pitch == -10.5f32
-            let .Some(lp_dim) = marrow.World.player_dim(42u32) else { assert false; return }
+            let .Some(lp_dim) = RtWorld.player_dim(42u32) else { assert false; return }
             assert lp_dim == -1i32
 
-            assert marrow.World.player_pose(99u32) is .None
-            assert marrow.World.player_dim(99u32) is .None
+            assert RtWorld.player_pose(99u32) is .None
+            assert RtWorld.player_dim(99u32) is .None
 
             // Teleporting an inventory-only local player updates bridge camera/dim for same-tick
             // consistency without latching has_pose = true.
             let tp: marrow.Vec3d = marrow.Vec3d { x: 0.5f64, y: 72.0f64, z: -4.5f64 }
-            assert marrow.World.player_teleport(42u32, 1i32, tp, 180.0f32, 12.0f32)
+            assert RtWorld.player_teleport(42u32, 1i32, tp, 180.0f32, 12.0f32)
             let tp_pos: marrow.Vec3d = marrow.WorldRead.player_pos()
             assert tp_pos.x == 0.5f64 && tp_pos.y == 72.0f64 && tp_pos.z == -4.5f64
             assert marrow.WorldRead.player_dim() == 1i32
-            let .Some((tpp, tpy, tppitch)) = marrow.World.player_pose(42u32) else { assert false; return }
+            let .Some((tpp, tpy, tppitch)) = RtWorld.player_pose(42u32) else { assert false; return }
             assert tpp.x == 0.5f64 && tpp.y == 72.0f64 && tpp.z == -4.5f64
             assert tpy == 180.0f32 && tppitch == 12.0f32
         }
@@ -997,7 +997,7 @@ test "inv_bridge inventory sync keeps has_pose false and preserves HostFrame pla
 
         std.hot.box_put<HostBridge>(bh, move b_after)
         provide { RuntimeWorld(bh) } {
-            assert marrow.World.player_teleport(42u32, -1i32, marrow.Vec3d { x: 8.5f64, y: 40.0f64, z: -2.5f64 }, 90.0f32, -5.0f32)
+            assert RtWorld.player_teleport(42u32, -1i32, marrow.Vec3d { x: 8.5f64, y: 40.0f64, z: -2.5f64 }, 90.0f32, -5.0f32)
         }
         let b_done: HostBridge = std.hot.box_take<HostBridge>(bh)
         let .Some(lp_auth) = world_mirror.get_player(b_done.world_mirror.players, eid) else {

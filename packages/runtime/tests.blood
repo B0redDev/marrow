@@ -367,22 +367,22 @@ test "headless_lifecycle_clot_rings_bcfg_and_agent" {
         // Exercise live SDK v2 layers (Host, Ui, Gpu, World, Data) directly against active handles.
         let bh: u64 = bridge_handle()
         let uh: u64 = ui_handle()
-        provide { RuntimeHost(bh), RuntimeUi(uh), RuntimeGpu(bh), RuntimeWorld(bh), RuntimeData(bh) } {
-            assert marrow.Host.cfg("custom.key", "") == "custom.val"
-            assert marrow.Host.cfg("missing.key", "fb") == "fb"
-            marrow.Host.set_cfg("live.k", "live.v")
-            assert marrow.Host.cfg("live.k", "") == "live.v"
-            assert marrow.Host.mod_count() == 1u32
-            assert marrow.Host.mod_id(0u32) == "bloodstream"
-            assert marrow.Host.mod_id(99u32) == ""
-            assert marrow.Host.mod_info(0u32).enabled
-            assert marrow.Host.mod_reload(0u32) && !marrow.Host.mod_reload(1u32)
-            marrow.Host.log(marrow.LogLevel.Info, "layer-smoke")
+        provide { RuntimeHost(bh), RuntimeGpu(bh), RuntimeWorld(bh), RuntimeData(bh) } {
+            assert RtHost.cfg("custom.key", "") == "custom.val"
+            assert RtHost.cfg("missing.key", "fb") == "fb"
+            RtHost.set_cfg("live.k", "live.v")
+            assert RtHost.cfg("live.k", "") == "live.v"
+            assert RtHost.mod_count() == 1u32
+            assert RtHost.mod_id(0u32) == "bloodstream"
+            assert RtHost.mod_id(99u32) == ""
+            assert RtHost.mod_info(0u32).enabled
+            assert RtHost.mod_reload(0u32) && !RtHost.mod_reload(1u32)
+            RtHost.log(marrow.LogLevel.Info, "layer-smoke")
 
             // Drain any prior CMD_CURSOR then test CMD_CHAT and CMD_EXEC.
             let _prev = test_pop_cmd(cmd_addr)
-            marrow.Host.cmd("hello chat")
-            marrow.Host.cmd("/time set day")
+            RtHost.cmd("hello chat")
+            RtHost.cmd("/time set day")
             match test_pop_cmd(cmd_addr) {
                 .Some((op, _fl, txt)) => {
                     assert op == wire.CMD_CHAT
@@ -397,15 +397,15 @@ test "headless_lifecycle_clot_rings_bcfg_and_agent" {
                 },
                 .None => assert false,
             }
-            marrow.Host.cmd("/time set day\nop evil")
+            RtHost.cmd("/time set day\nop evil")
             let nul_host_cmd: [u8; 7] = ['/', 's', 'a', 'y', ' ', 0u8, 'x']
-            marrow.Host.cmd(bytes_to_str(nul_host_cmd))
+            RtHost.cmd(bytes_to_str(nul_host_cmd))
             let c1_host_chat: [u8; 7] = ['h', 'i', ' ', 0xC2u8, 0x85u8, 'o', 'k']
-            marrow.Host.cmd(bytes_to_str(c1_host_chat))
+            RtHost.cmd(bytes_to_str(c1_host_chat))
             assert test_pop_cmd_raw(cmd_addr) is .None
 
             let rich_cmd: str = "/say \"hi\"; it's a\\b ..10"
-            marrow.Host.cmd(rich_cmd)
+            RtHost.cmd(rich_cmd)
             match test_pop_cmd(cmd_addr) {
                 .Some((op, _fl, txt)) => {
                     assert op == wire.CMD_EXEC
@@ -416,57 +416,52 @@ test "headless_lifecycle_clot_rings_bcfg_and_agent" {
 
             // Asset lookup via Host.asset.
             let abuf: [u8; 32] = [0u8; 32]
-            let alen: i64 = marrow.Host.asset(ah, mut abuf)
+            let alen: i64 = RtHost.asset(ah, mut abuf)
             assert alen == 10i64
             assert bytes_to_str(abuf[0u64..10u64]) == "hello-clot"
-            assert marrow.Host.asset(0x9999u64, mut abuf) == -1i64
+            assert RtHost.asset(0x9999u64, mut abuf) == -1i64
 
             // World layer dimension-aware block, redstone, raycast, chunk force, entity, and blob ops.
-            marrow.World.set_block(0i32, 10i32, 64i32, -5i32, 42u32)
-            assert marrow.World.get_block(0i32, 10i32, 64i32, -5i32) == 42u32
-            assert marrow.World.get_block(-1i32, 10i32, 64i32, -5i32) == 0u32
-            marrow.World.redstone_set(0i32, 1i32, 2i32, 3i32, 20u8)
-            assert marrow.World.redstone_get(0i32, 1i32, 2i32, 3i32) == 15u8
-            assert marrow.World.chunk_force(0i32, 2i32, -3i32, true)
-            assert !marrow.World.chunk_force(0i32, 2i32, -3i32, false)
-            assert marrow.World.raycast(0i32, marrow.Vec3d { x: 8.5f64, y: 64.5f64, z: -4.5f64 }, marrow.Vec3d { x: 1.0f64, y: 0.0f64, z: 0.0f64 }, 10.0f32) is .Some(_)
-            let eid: ai.EntityId = marrow.World.entity_spawn(7u32, 0i32, marrow.Vec3d { x: 0.0f64, y: 64.0f64, z: 0.0f64 }, 0.5f32, 1.8f32, 20.0f32)
-            assert marrow.World.entity_despawn(eid)
-            assert marrow.World.save_blob(0xBEEFu64, "saved-ok")
+            RtWorld.set_block(0i32, 10i32, 64i32, -5i32, 42u32)
+            assert RtWorld.get_block(0i32, 10i32, 64i32, -5i32) == 42u32
+            assert RtWorld.get_block(-1i32, 10i32, 64i32, -5i32) == 0u32
+            RtWorld.redstone_set(0i32, 1i32, 2i32, 3i32, 20u8)
+            assert RtWorld.redstone_get(0i32, 1i32, 2i32, 3i32) == 15u8
+            assert RtWorld.chunk_force(0i32, 2i32, -3i32, true)
+            assert !RtWorld.chunk_force(0i32, 2i32, -3i32, false)
+            assert RtWorld.raycast(0i32, marrow.Vec3d { x: 8.5f64, y: 64.5f64, z: -4.5f64 }, marrow.Vec3d { x: 1.0f64, y: 0.0f64, z: 0.0f64 }, 10.0f32) is .Some(_)
+            let eid: ai.EntityId = RtWorld.entity_spawn(7u32, 0i32, marrow.Vec3d { x: 0.0f64, y: 64.0f64, z: 0.0f64 }, 0.5f32, 1.8f32, 20.0f32)
+            assert RtWorld.entity_despawn(eid)
+            assert RtWorld.save_blob(0xBEEFu64, "saved-ok")
             let bbuf: [u8; 16] = [0u8; 16]
-            assert marrow.World.load_blob(0xBEEFu64, mut bbuf) == 8i64
+            assert RtWorld.load_blob(0xBEEFu64, mut bbuf) == 8i64
             assert bytes_to_str(bbuf[0u64..8u64]) == "saved-ok"
 
             // Data layer reads mounted .clot content defs, recipes, and MLOC localization.
-            assert marrow.Data.block_count() == 1u32
-            assert marrow.Data.find_block(blk_hash) is .Some(_)
-            assert marrow.Data.recipe_count() == 7u32
+            assert RtData.block_count() == 1u32
+            assert RtData.find_block(blk_hash) is .Some(_)
+            assert RtData.recipe_count() == 7u32
             let lbuf: [u8; 32] = [0u8; 32]
-            assert marrow.Data.localize(loc_hash, mut lbuf) == 8u32
+            assert RtData.localize(loc_hash, mut lbuf) == 8u32
             assert bytes_to_str(lbuf[0u64..8u64]) == "Ruby Ore"
 
             // Gpu layer 10 general-purpose primitives.
-            let (vw, vh) = marrow.Gpu.viewport()
+            let (vw, vh) = RtGpu.viewport()
             assert vw > 0i32 && vh > 0i32
-            marrow.Gpu.set_fov(0.5f32)
-            marrow.Gpu.set_camera(true, 1.0f64, 2.0f64, 3.0f64, 45.0f32, -10.0f32)
-            let tid: u32 = marrow.Gpu.tex_create(2u32, 2u32, marrow.TEX_FMT_RGBA8, marrow.TEX_FLAG_NEAREST)
+            RtGpu.set_fov(0.5f32)
+            RtGpu.set_camera(true, 1.0f64, 2.0f64, 3.0f64, 45.0f32, -10.0f32)
+            let tid: u32 = RtGpu.tex_create(2u32, 2u32, marrow.TEX_FMT_RGBA8, marrow.TEX_FLAG_NEAREST)
             assert tid > 0u32
             let px: [u8; 16] = [255u8; 16]
-            assert marrow.Gpu.tex_upload(tid, 0u32, 0u32, 2u32, 2u32, px)
-            assert marrow.Gpu.mesh_register(0x1234u64) > 0u32
-            marrow.Gpu.mark_chunk_dirty(0i32, 16i32, 64i32, -16i32)
+            assert RtGpu.tex_upload(tid, 0u32, 0u32, 2u32, 2u32, px)
+            assert RtGpu.mesh_register(0x1234u64) > 0u32
+            RtGpu.mark_chunk_dirty(0i32, 16i32, 64i32, -16i32)
 
-            // Ui layer new SDK v2 primitives.
-            marrow.Ui.r#region("rt.reg", marrow.rect(0.0f32, 0.0f32, 64.0f32, 64.0f32), false)
-            let tr: marrow.Rect = marrow.Ui.begin_tooltip("rt.tt", 48.0f32, 16.0f32)
-            assert tr.w == 48.0f32 && tr.h == 16.0f32
-            marrow.Ui.pop_layer()
 
             // Host targeted send_server / send_all + key_mods.
-            let _mods: u8 = marrow.Host.key_mods()
-            assert marrow.Host.send_server(marrow.channel_hash("demo:ping"), "hi")
-            assert marrow.Host.send_all(marrow.channel_hash("demo:pong"), "ok")
+            let _mods: u8 = RtHost.key_mods()
+            assert RtHost.send_server(marrow.channel_hash("demo:ping"), "hi")
+            assert RtHost.send_all(marrow.channel_hash("demo:pong"), "ok")
         }
 
         // Exercise live Wave 8 bridge through singleton rt_dispatch & shader_host toggle.
@@ -480,7 +475,7 @@ test "headless_lifecycle_clot_rings_bcfg_and_agent" {
                 rgba_end: 0x00FFFFFFu32,
                 uv_flags: [0u16, 0u16, 0u16, 0u16],
             }
-            marrow.Gpu.line_draw([bseg], true)
+            RtGpu.line_draw([bseg], true)
         }
         assert test_set_cfg(0u64, "bloodstream.enabled", "maybe") == -2i32
         assert test_set_cfg(0u64, "bloodstream.enabled", "true") == 0i32
@@ -1253,7 +1248,7 @@ priv fn test_verify_pending_config_drain_singleton(f_addr: u64) needs {
     std.hot.box_put<RuntimeCore>(ch, move c1)
 
     provide { RuntimeHost(bh) } {
-        assert marrow.Host.cfg("custom.drained", "") == "live-ok"
+        assert RtHost.cfg("custom.drained", "") == "live-ok"
     }
 
     // Malicious pending_cmds slash command is rejected on HOOK_CLIENT_TICK without pushing to CmdRing.
@@ -1461,24 +1456,24 @@ priv fn test_verify_multi_slot_clot_singleton(base_dir: str) needs {
     let ruby_hash: u64 = content.id_hash("demo", "ruby_ore")
     provide { RuntimeHost(bh), RuntimeData(bh) } {
         let abuf: [u8; 32] = [0u8; 32]
-        let n0: i64 = marrow.Host.asset(std.hash.xxh64("marrow:hello.txt", 0u64), mut abuf)
+        let n0: i64 = RtHost.asset(std.hash.xxh64("marrow:hello.txt", 0u64), mut abuf)
         assert n0 == 10i64 && bytes_to_str(abuf[0u64..10u64]) == "hello-clot"
-        let n1: i64 = marrow.Host.asset(std.hash.xxh64("marrow:alpha.txt", 0u64), mut abuf)
+        let n1: i64 = RtHost.asset(std.hash.xxh64("marrow:alpha.txt", 0u64), mut abuf)
         assert n1 == 12i64 && bytes_to_str(abuf[0u64..12u64]) == "alpha-slot-1"
-        assert marrow.Host.asset(0x13572468u64, mut abuf) == -1i64
+        assert RtHost.asset(0x13572468u64, mut abuf) == -1i64
 
-        assert marrow.Data.find_block(ruby_hash) is .Some(_)
-        assert marrow.Data.find_block(sap_hash) is .Some(_)
-        assert marrow.Data.recipe_count() == 7u32
+        assert RtData.find_block(ruby_hash) is .Some(_)
+        assert RtData.find_block(sap_hash) is .Some(_)
+        assert RtData.recipe_count() == 7u32
 
         let lbuf: [u8; 32] = [0u8; 32]
-        let ln0: u32 = marrow.Data.localize(lk_a, mut lbuf)
+        let ln0: u32 = RtData.localize(lk_a, mut lbuf)
         assert ln0 == 8u32 && bytes_to_str(lbuf[0u64..8u64]) == "Ruby Ore"
-        let ln1: u32 = marrow.Data.localize(lk_b, mut lbuf)
+        let ln1: u32 = RtData.localize(lk_b, mut lbuf)
         assert ln1 == 12u32 && bytes_to_str(lbuf[0u64..12u64]) == "Sapphire Ore"
 
         let bbuf: [u8; 16] = [0u8; 16]
-        let bn: i64 = marrow.Data.read_bin_subtable(0x54414731u32, mut bbuf)
+        let bn: i64 = RtData.read_bin_subtable(0x54414731u32, mut bbuf)
         assert bn == 4i64 && bytes_to_str(bbuf[0u64..4u64]) == "BIN1"
     }
     assert rt_query(wire.QUERY_BIN_SUBTABLE, 0x54414731u64, 0u64, 0u64) == 4i64
@@ -1710,7 +1705,7 @@ priv fn test_verify_hud_mod_timing_sync_singleton(f_addr: u64) needs {
 
     // Bridge still holds 0 us until HOOK_HUD_2D runs sync_bridge_mod_timings.
     provide { RuntimeHost(bh) } {
-        assert marrow.Host.mod_info(2u32).last_us == 0u32
+        assert RtHost.mod_info(2u32).last_us == 0u32
     }
 
     // HOOK_HUD_2D propagates core.agent.mod_last_us and traps into RuntimeHost.mod_info.
@@ -1731,10 +1726,10 @@ priv fn test_verify_hud_mod_timing_sync_singleton(f_addr: u64) needs {
     assert expect_us[3u64] >= 89u32
 
     provide { RuntimeHost(bh) } {
-        let i0: marrow.ModInfo = marrow.Host.mod_info(0u32)
-        let i1: marrow.ModInfo = marrow.Host.mod_info(1u32)
-        let i2: marrow.ModInfo = marrow.Host.mod_info(2u32)
-        let i3: marrow.ModInfo = marrow.Host.mod_info(3u32)
+        let i0: marrow.ModInfo = RtHost.mod_info(0u32)
+        let i1: marrow.ModInfo = RtHost.mod_info(1u32)
+        let i2: marrow.ModInfo = RtHost.mod_info(2u32)
+        let i3: marrow.ModInfo = RtHost.mod_info(3u32)
         assert i0.last_us == expect_us[0u64]
         assert i1.last_us == expect_us[1u64]
         assert i2.last_us == expect_us[2u64]
@@ -1745,10 +1740,10 @@ priv fn test_verify_hud_mod_timing_sync_singleton(f_addr: u64) needs {
     // A 20 Hz HOOK_CLIENT_TICK reset must not drop RuntimeHost.mod_info back to 0 us.
     let _tf: u32 = rt_dispatch(f_addr, wire.HOOK_CLIENT_TICK)
     provide { RuntimeHost(bh) } {
-        assert marrow.Host.mod_info(0u32).last_us == expect_us[0u64]
-        assert marrow.Host.mod_info(1u32).last_us == expect_us[1u64]
-        assert marrow.Host.mod_info(2u32).last_us == expect_us[2u64]
-        assert marrow.Host.mod_info(3u32).last_us == expect_us[3u64]
+        assert RtHost.mod_info(0u32).last_us == expect_us[0u64]
+        assert RtHost.mod_info(1u32).last_us == expect_us[1u64]
+        assert RtHost.mod_info(2u32).last_us == expect_us[2u64]
+        assert RtHost.mod_info(3u32).last_us == expect_us[3u64]
     }
 
     // Restore original per-mod timing and trap counters.
@@ -2109,20 +2104,20 @@ test "runtime_host_key_mods_world_guards_and_clot_min_sections" {
         let b: HostBridge = std.hot.box_take<HostBridge>(bh)
         b.keys_down = bitmap_set(mut b.keys_down, 346u32, true)
         std.hot.box_put<HostBridge>(bh, move b)
-        provide { RuntimeHost(bh) } { assert marrow.Host.key_mods() == marrow.MOD_ALT }
+        provide { RuntimeHost(bh) } { assert RtHost.key_mods() == marrow.MOD_ALT }
 
         b = std.hot.box_take<HostBridge>(bh)
         b.keys_down = bitmap_set(mut b.keys_down, 346u32, false)
         b.keys_down = bitmap_set(mut b.keys_down, 343u32, true)
         std.hot.box_put<HostBridge>(bh, move b)
-        provide { RuntimeHost(bh) } { assert marrow.Host.key_mods() == marrow.MOD_SUPER }
+        provide { RuntimeHost(bh) } { assert RtHost.key_mods() == marrow.MOD_SUPER }
 
         b = std.hot.box_take<HostBridge>(bh)
         b.keys_down = bitmap_set(mut b.keys_down, 343u32, false)
         b.keys_down = bitmap_set(mut b.keys_down, 347u32, true)
         b.key_mods = marrow.MOD_SHIFT
         std.hot.box_put<HostBridge>(bh, move b)
-        provide { RuntimeHost(bh) } { assert marrow.Host.key_mods() == (marrow.MOD_SHIFT | marrow.MOD_SUPER) }
+        provide { RuntimeHost(bh) } { assert RtHost.key_mods() == (marrow.MOD_SHIFT | marrow.MOD_SUPER) }
 
         // rt_sees_sky clamps lower Y at -2048 so i32::MIN returns promptly.
         let st: marrow.SimState = marrow.SimState.new()
@@ -2347,8 +2342,8 @@ priv fn test_verify_abi_and_config_hardening_singleton(
     std.hot.box_put<RuntimeCore>(ch, move c_after)
 
     provide { RuntimeHost(bh) } {
-        assert marrow.Host.cfg("fog.rgba", "") == "0x11223344"
-        assert marrow.Host.cfg("knob.exposure", "") == "1.25"
+        assert RtHost.cfg("fog.rgba", "") == "0x11223344"
+        assert RtHost.cfg("knob.exposure", "") == "1.25"
     }
 
     // 5. Extreme gui_scale (1e-40) and NaN HF_SCROLL_DY must not overflow/poison HostBridge or scroll_y.
@@ -2357,8 +2352,8 @@ priv fn test_verify_abi_and_config_hardening_singleton(
     raw_write_f32(f_addr + wire.HF_SCROLL_DY, zf / zf)
     let _of: u32 = rt_dispatch(f_addr, wire.HOOK_CLIENT_TICK)
     provide { RuntimeHost(bh) } {
-        assert marrow.Host.cfg("ui.viewport_w", "") == "2147483647"
-        assert marrow.Host.cfg("ui.viewport_h", "") == "2147483647"
+        assert RtHost.cfg("ui.viewport_w", "") == "2147483647"
+        assert RtHost.cfg("ui.viewport_h", "") == "2147483647"
     }
     let c_scr: RuntimeCore = std.hot.box_take<RuntimeCore>(ch)
     assert std.f32.is_finite(c_scr.scroll_y)
@@ -5186,10 +5181,10 @@ test "w5_rt_glue_dual_rings_live_world_carried_and_save_hooks" {
 
             // 4. layers.blood RuntimeHost.{cursor,cmd} and RuntimeGpu.mark_chunk_dirty route via rt_bridge_cmd_push.
             provide { RuntimeHost(bh), RuntimeGpu(bh) } {
-                marrow.Host.cursor(false)
-                marrow.Host.cmd("layer-chat")
-                marrow.Host.cmd("/time set day")
-                marrow.Gpu.mark_chunk_dirty(0i32, 3i32, 4i32, 5i32)
+                RtHost.cursor(false)
+                RtHost.cmd("layer-chat")
+                RtHost.cmd("/time set day")
+                RtGpu.mark_chunk_dirty(0i32, 3i32, 4i32, 5i32)
             }
             let .Some((op1, fl1, _l1)) = dual_ring_cmd_pop(cc, mut out) else {
                 assert false
@@ -5291,27 +5286,27 @@ test "w5_rt_glue_mmap_gen_checked_asset_and_locale_fail_closed" {
             let abuf: [u8; 32] = [0u8; 32]
             let lbuf: [u8; 32] = [0u8; 32]
             // Live lookup, sizing probe, and copy hit slot_a.
-            assert marrow.Host.asset(a_hash, mut empty) == 10i64
-            assert marrow.Host.asset(a_hash, mut abuf) == 10i64
+            assert RtHost.asset(a_hash, mut empty) == 10i64
+            assert RtHost.asset(a_hash, mut abuf) == 10i64
             assert bytes_to_str(abuf[0u64..10u64]) == "slot-a-val"
-            assert marrow.Data.localize(l_hash, mut empty) == 5u32
-            assert marrow.Data.localize(l_hash, mut lbuf) == 5u32
+            assert RtData.localize(l_hash, mut empty) == 5u32
+            assert RtData.localize(l_hash, mut lbuf) == 5u32
             assert bytes_to_str(lbuf[0u64..5u64]) == "Alpha"
 
             // Independent close leaves stale gen_a on bridge: must fail closed without
             // dereferencing unmapped memory, shadowing into slot_b, or falling back to sim.locale.
             sys.SysC.msys_mmap_close(slot_a)
-            assert marrow.Host.asset(a_hash, mut abuf) == -1i64
-            assert marrow.Host.asset(a_hash, mut empty) == -1i64
-            assert marrow.Data.localize(l_hash, mut lbuf) == 0u32
-            assert marrow.Data.localize(l_hash, mut empty) == 0u32
+            assert RtHost.asset(a_hash, mut abuf) == -1i64
+            assert RtHost.asset(a_hash, mut empty) == -1i64
+            assert RtData.localize(l_hash, mut lbuf) == 0u32
+            assert RtData.localize(l_hash, mut empty) == 0u32
 
             // Equal-size remap advances generation: old gen_a still fails closed, new gen_c succeeds.
             let gen_c: u64 = 0u64
             assert sys.SysC.msys_mmap_open_ex(slot_a, path_c, mut gen_c) == raw_c.len().to_i64()
             assert gen_c != 0u64 && gen_c != gen_a
-            assert marrow.Host.asset(a_hash, mut abuf) == -1i64
-            assert marrow.Data.localize(l_hash, mut lbuf) == 0u32
+            assert RtHost.asset(a_hash, mut abuf) == -1i64
+            assert RtData.localize(l_hash, mut lbuf) == 0u32
 
             let bu: HostBridge = std.hot.box_take<HostBridge>(bh)
             bu.clot_addrs[slot_a.to_u64()] = sys.SysC.msys_mmap_addr(slot_a)
@@ -5319,9 +5314,9 @@ test "w5_rt_glue_mmap_gen_checked_asset_and_locale_fail_closed" {
             bu.clot_gens[slot_a.to_u64()] = gen_c
             std.hot.box_put<HostBridge>(bh, move bu)
 
-            assert marrow.Host.asset(a_hash, mut abuf) == 10i64
+            assert RtHost.asset(a_hash, mut abuf) == 10i64
             assert bytes_to_str(abuf[0u64..10u64]) == "slot-c-val"
-            assert marrow.Data.localize(l_hash, mut lbuf) == 5u32
+            assert RtData.localize(l_hash, mut lbuf) == 5u32
             assert bytes_to_str(lbuf[0u64..5u64]) == "Gamma"
         }
     }
@@ -6126,8 +6121,8 @@ test "w6_rt_b3d_mc_version_and_clot_synced_before_on_init" {
             std.hot.box_put<HostBridge>(bh, move b_mid)
 
             provide { RuntimeHost(bh), RuntimeData(bh) } {
-                assert marrow.Host.mc_version() == wire.MC_1_21_1
-                assert marrow.Data.recipe_count() == 3281u32
+                assert RtHost.mc_version() == wire.MC_1_21_1
+                assert RtData.recipe_count() == 3281u32
             }
 
             // Reset bridge back to stale 260102 and verify rt_init syncs it before returning
@@ -6143,8 +6138,8 @@ test "w6_rt_b3d_mc_version_and_clot_synced_before_on_init" {
             defer rt_shutdown()
 
             provide { RuntimeHost(bh), RuntimeData(bh) } {
-                assert marrow.Host.mc_version() == wire.MC_1_21_1
-                assert marrow.Data.recipe_count() == 3281u32
+                assert RtHost.mc_version() == wire.MC_1_21_1
+                assert RtData.recipe_count() == 3281u32
             }
 
             // Restore game_dir cleanly.

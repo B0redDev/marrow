@@ -63,8 +63,8 @@ test "sdk_v2_capability_isolation_and_narrow_provide" {
     }
 
     // Coexistence with legacy SimHost on the exact same SimState.
-    provide { SimHost(s) } {
-        assert World.get_block(0i32, 4i32, 64i32, -2i32) == 77u32
+    provide { SimHostV2(s) } {
+        assert WorldRead.get_block(0i32, 4i32, 64i32, -2i32) == 77u32
     }
 }
 
@@ -256,10 +256,13 @@ test "sdk_v2_ui_kit_primitives_and_gpu_world" {
         st.dims[0u64].lights.insert(pack_block_pos(2i32, 64i32, 0i32), 0xE7u8)
     })
 
-    // Seed a texture via legacy Gpu to test GpuV2.tex_destroy.
-    let tid: u32 = provide { SimHost(s) } {
-        Gpu.tex_create(8u32, 8u32, TEX_FMT_RGBA8, TEX_FLAG_NEAREST)
-    }
+    // Seed a texture directly in SimState to test GpuV2.tex_destroy.
+    let tid: u32 = std.sync.Shared.with_mutex<SimState, u32>(s, |mut st: SimState| -> u32 {
+        let id: u32 = st.next_tex_id
+        st.next_tex_id += 1u32
+        st.textures.push(SimTexture { id, width: 8u32, height: 8u32, format: TEX_FMT_RGBA8, flags: TEX_FLAG_NEAREST, uploads: 0u32, pixels: Vec.filled<u8>(256u64, 0u8) })
+        id
+    })
     assert tid != 0u32
 
     let iron: resource.ResourceKey = resource.key_new(resource.ResourceKind.Item, 5u32, 0u32)
@@ -647,10 +650,9 @@ test "sdk_v2_item_view_toggle_surface_flag_and_mod_info" {
     sim_click(s, "tog.off")
     sim_click(s, "tog.dis")
 
-    provide { SimHost(s) } {
-        Host.mod_toggle(0u32, false)
-        assert !Host.mod_info(0u32).enabled && Host.mod_info(0u32).is_builtin
-    }
+    std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
+        st.mods[0u64].enabled = false
+    })
 
     provide { SimHostV2(s) } {
         assert Core.mod_meta(0u32).is_builtin
@@ -707,9 +709,9 @@ test "sdk_v2_item_view_toggle_surface_flag_and_mod_info" {
         st.pointer_y = 12.0f32
         st.focused_id = "tog.focus_only"
     })
-    provide { SimHost(s) } {
-        let _ = Ui.slot("sl.legacy", iv_key_only, rect(8.0f32, 8.0f32, 18.0f32, 18.0f32))
-        assert Ui.hovered_ingredient() is .Some(_)
+    provide { SimHostV2(s) } {
+        let _ = UiV2.slot("sl.legacy", iv_key_only, rect(8.0f32, 8.0f32, 18.0f32, 18.0f32))
+        assert UiV2.hovered_ingredient() is .Some(_)
     }
     // Check count_i64-only occupancy on a fresh frame.
     sim_advance_frame(s)

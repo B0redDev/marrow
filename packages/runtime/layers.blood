@@ -127,8 +127,146 @@ pub fn rt_net_recv_with_flags(
     }
 }
 
-/// Live implementation of `marrow.Host` backed by the active `HostBridge` handle.
-pub layer RuntimeHost(h: u64): marrow.Host needs { sys.SysC } {
+// Internal-only runtime dispatch services (not part of the public marrow SDK).
+
+priv service RtHost {
+    fn mc_version() -> u32
+    fn frame() -> u64
+    fn dt() -> f32
+    fn time_ns() -> u64
+    fn world_time() -> i64
+    fn pos() -> marrow.Vec3d
+    fn angles() -> (f32, f32)
+    fn dim() -> i32
+    fn key(code: u32) -> bool
+    fn tapped(code: u32) -> bool
+    fn key_mods() -> u8
+    fn chars(mut out: [u32]) -> u32
+    fn pointer() -> (f32, f32)
+    fn mouse_down(btn: u32) -> bool
+    fn scroll() -> f32
+    fn cursor(grabbed: bool)
+    fn cmd(text: str)
+    fn send_to(player_id: u32, channel: u64, payload: [u8]) -> bool
+    fn send_all(channel: u64, payload: [u8]) -> bool
+    fn send_tracking(dim: i32, cx: i32, cz: i32, channel: u64, payload: [u8]) -> bool
+    fn send_server(channel: u64, payload: [u8]) -> bool
+    fn recv(channel: u64, mut out: [u8]) -> Option<(u32, u32)>
+    fn asset(path_hash: u64, mut out: [u8]) -> i64
+    fn cfg(key: str, fallback: str) -> str
+    fn set_cfg(key: str, val: str)
+    fn log(level: marrow.LogLevel, msg: str)
+    fn mod_count() -> u32
+    fn mod_info(slot: u32) -> marrow.ModInfo
+    fn mod_id(slot: u32) -> str
+    fn mod_toggle(slot: u32, on: bool)
+    fn mod_reload(slot: u32) -> bool
+}
+
+priv service RtGpu {
+    fn viewport() -> (i32, i32)
+    fn set_fov(scale: f32)
+    fn set_camera(active: bool, x: f64, y: f64, z: f64, yaw: f32, pitch: f32)
+    fn tex_create(width: u32, height: u32, format: u32, flags: u32) -> u32
+    fn tex_upload(tex_id: u32, x: u32, y: u32, width: u32, height: u32, data: [u8]) -> bool
+    fn mesh_register(asset_hash: u64) -> u32
+    fn mesh_draw_instanced(mesh_id: u32, instances: [marrow.MeshInstance])
+    fn line_draw(segments: [marrow.BeamSegment], additive: bool)
+    fn mark_chunk_dirty(dim: i32, x: i32, y: i32, z: i32)
+    fn register_material_hint(target_hash: u64, hint: marrow.MaterialHint) -> u16
+}
+
+priv service RtWorld {
+    fn seed() -> u64
+    fn get_block(dim: i32, x: i32, y: i32, z: i32) -> u32
+    fn set_block(dim: i32, x: i32, y: i32, z: i32, state_id: u32)
+    fn fill_box(dim: i32, x0: i32, y0: i32, z0: i32, x1: i32, y1: i32, z1: i32, state_id: u32)
+    fn raycast(dim: i32, origin: marrow.Vec3d, dir: marrow.Vec3d, max_dist: f32) -> Option<marrow.BlockHit>
+    fn redstone_get(dim: i32, x: i32, y: i32, z: i32) -> u8
+    fn redstone_set(dim: i32, x: i32, y: i32, z: i32, power: u8)
+    fn chunk_force(dim: i32, cx: i32, cz: i32, loaded: bool) -> bool
+    fn biome_at(dim: i32, x: i32, y: i32, z: i32) -> u32
+    fn light_at(dim: i32, x: i32, y: i32, z: i32) -> (u8, u8)
+    fn sees_sky(dim: i32, x: i32, y: i32, z: i32) -> bool
+    fn rain(dim: i32) -> f32
+    fn thunder(dim: i32) -> f32
+    fn time01(dim: i32) -> f32
+    fn emit_column(cx: i32, cz: i32, lx: u32, lz: u32, height: i32, biome: u16)
+    fn emit_ore(bx: i32, by: i32, bz: i32, block_id: u16)
+    fn storage_transfer(
+        dim: i32,
+        x: i32,
+        y: i32,
+        z: i32,
+        face: u8,
+        key: resource.ResourceKey,
+        signed_delta: i64,
+        simulate: bool,
+    ) -> marrow.TransferResult
+    fn storage_list(dim: i32, x: i32, y: i32, z: i32, face: u8, mut out: [resource.ResourceStack]) -> u32
+    fn player_list(mut out: [u32]) -> u32
+    fn player_pose(player_id: u32) -> Option<(marrow.Vec3d, f32, f32)>
+    fn player_dim(player_id: u32) -> Option<i32>
+    fn player_uuid(player_id: u32) -> Option<(u64, u64)>
+    fn player_inv_get(player_id: u32, slot: u16) -> marrow.StackHandle
+    fn player_inv_transfer(
+        player_id: u32,
+        slot: u16,
+        key: resource.ResourceKey,
+        signed_delta: i64,
+        simulate: bool,
+    ) -> marrow.TransferResult
+    fn player_cursor(player_id: u32) -> marrow.StackHandle
+    fn player_xp(player_id: u32) -> (i32, f32, i32)
+    fn player_add_xp(player_id: u32, delta_points: i32) -> i32
+    fn player_teleport(player_id: u32, dim: i32, pos: marrow.Vec3d, yaw: f32, pitch: f32) -> bool
+    fn player_set_move(
+        player_id: u32,
+        flags: u32,
+        fly_speed: f32,
+        walk_mult: f32,
+        step_h: f32,
+        vx: f32,
+        vy: f32,
+        vz: f32,
+    ) -> bool
+    fn player_damage(player_id: u32, damage_type: u64, amount: f32, attacker: ai.EntityId) -> marrow.DamageEvent
+    fn player_effect(player_id: u32, effect_id: u16, amplifier: u8, duration_ticks: i32) -> bool
+    fn open_screen(player_id: u32, screen_id: u16, dim: i32, x: i32, y: i32, z: i32) -> bool
+    fn close_screen(player_id: u32) -> bool
+    fn entity_spawn(def_id: u32, dim: i32, pos: marrow.Vec3d, half_w: f32, height: f32, max_hp: f32) -> ai.EntityId
+    fn entity_despawn(id: ai.EntityId) -> bool
+    fn entity_query_box(dim: i32, min_p: marrow.Vec3d, max_p: marrow.Vec3d, mut out: [ai.EntityId]) -> u32
+    fn item_drop(dim: i32, pos: marrow.Vec3d, stack: resource.ResourceStack) -> ai.EntityId
+    fn save_blob(key: u64, data: [u8]) -> bool
+    fn load_blob(key: u64, mut out: [u8]) -> i64
+    fn play_sound(sound_hash: u64, voice_id: u64, dim: i32, pos: marrow.Vec3d, volume: f32, pitch: f32, flags: u16)
+    fn spawn_particle(
+        particle_hash: u64,
+        dim: i32,
+        pos: marrow.Vec3d,
+        vel: marrow.Vec3d,
+        count: u16,
+        spread: f32,
+        rgba: u32,
+    )
+}
+
+priv service RtData {
+    fn block_count() -> u32
+    fn find_block(id_hash: u64) -> Option<content.BlockDef>
+    fn item_count() -> u32
+    fn find_item(id_hash: u64) -> Option<content.ItemDef>
+    fn find_fluid(id_hash: u64) -> Option<content.FluidDef>
+    fn find_chemical(id_hash: u64) -> Option<content.ChemicalDef>
+    fn find_entity(id_hash: u64) -> Option<content.EntityDef>
+    fn tag_has(tag_hash: u64, key: resource.ResourceKey) -> bool
+    fn recipe_count() -> u32
+    fn localize(key_hash: u64, mut out: [u8]) -> u32
+    fn read_bin_subtable(fourcc: u32, mut out: [u8]) -> i64
+}
+
+priv layer RuntimeHost(h: u64): RtHost needs { sys.SysC } {
     fn mc_version() -> u32 {
         let b: HostBridge = std.hot.box_take<HostBridge>(h)
         defer std.hot.box_put<HostBridge>(h, move b)
@@ -397,112 +535,8 @@ pub layer RuntimeHost(h: u64): marrow.Host needs { sys.SysC } {
     }
 }
 
-/// Live implementation of `marrow.Ui` (20 methods) delegating directly to `ui.UiContext`.
-pub layer RuntimeUi(h: u64): marrow.Ui {
-    fn panel(id: str, title: str, r: marrow.Rect) -> bool {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.panel(mut ctx, id, title, r)
-    }
-    fn tab(id: str, label: str, active: bool, r: marrow.Rect) -> bool {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.tab(mut ctx, id, label, active, r)
-    }
-    fn button(id: str, label: str, r: marrow.Rect) -> bool {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.button(mut ctx, id, label, r)
-    }
-    fn slider(id: str, label: str, val: f32, lo: f32, hi: f32, r: marrow.Rect) -> f32 {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.slider(mut ctx, id, label, val, lo, hi, r)
-    }
-    fn toggle(id: str, label: str, on: bool, r: marrow.Rect) -> bool {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.toggle(mut ctx, id, label, on, r)
-    }
-    fn text(id: str, content: str, x: f32, y: f32, rgba: u32) {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.text(mut ctx, id, content, x, y, rgba)
-    }
-    fn input(id: str, val: str, r: marrow.Rect) -> str {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.input(mut ctx, id, val, r)
-    }
-    fn plot(id: str, samples: [f32], r: marrow.Rect, rgba: u32) {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.plot(mut ctx, id, samples, r, rgba)
-    }
-    fn surface(r: marrow.Rect, style: marrow.SurfaceStyle) {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.surface(mut ctx, r, style)
-    }
-    fn glyph_run(id: str, content: str, x: f32, y: f32, font_page: u8, scale: f32, rgba: u32, flags: u8) {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.glyph_run(mut ctx, id, content, x, y, font_page, scale, rgba, flags)
-    }
-    fn item(id: str, stack: marrow.ItemView, r: marrow.Rect) {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.item(mut ctx, id, stack, r)
-    }
-    fn r#region(id: str, r: marrow.Rect, exclude_hud: bool) {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.ui_region(mut ctx, id, r, exclude_hud)
-    }
-    fn push_layer(layer: marrow.UiLayer) {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.push_ui_layer(mut ctx, layer)
-    }
-    fn pop_layer() {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.pop_layer(mut ctx)
-    }
-    fn push_clip(r: marrow.Rect) {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        let _: u8 = ui.push_clip(mut ctx, r)
-    }
-    fn pop_clip() {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.pop_clip(mut ctx)
-    }
-    fn sense(id: str, role: marrow.UiRole, label: str, r: marrow.Rect) -> marrow.Interaction {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.sense(mut ctx, id, role, label, r)
-    }
-    fn slot(id: str, stack: marrow.ItemView, r: marrow.Rect) -> marrow.SlotAction {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.slot(mut ctx, id, stack, r)
-    }
-    fn hovered_ingredient() -> Option<marrow.ItemView> {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.hovered_ingredient(ctx)
-    }
-    fn begin_tooltip(id: str, w: f32, h_px: f32) -> marrow.Rect {
-        let ctx: ui.UiContext = std.hot.box_take<ui.UiContext>(h)
-        defer std.hot.box_put<ui.UiContext>(h, move ctx)
-        ui.begin_tooltip_rect(mut ctx, id, w, h_px)
-    }
-}
-
 /// Live implementation of `marrow.Gpu` (10 general-purpose methods).
-pub layer RuntimeGpu(h: u64): marrow.Gpu needs { sys.SysC } {
+priv layer RuntimeGpu(h: u64): RtGpu needs { sys.SysC } {
     fn viewport() -> (i32, i32) {
         let b: HostBridge = std.hot.box_take<HostBridge>(h)
         defer std.hot.box_put<HostBridge>(h, move b)
@@ -794,7 +828,7 @@ test "runtime_gpu_set_fov_signals_camera_override_and_reset_to_unit" {
     }
     provide { sys.SysC } {
         // Repeated neutral 1.0 scale leaves OUT_CAMERA_OVERRIDE clear.
-        provide { RuntimeGpu(h) } { marrow.Gpu.set_fov(1.0f32) }
+        provide { RuntimeGpu(h) } { RtGpu.set_fov(1.0f32) }
         let b0: HostBridge = std.hot.box_take<HostBridge>(h)
         assert b0.fov_dirty && b0.out_fov_scale == 1.0f32
         assert (b0.out_flags & wire.OUT_CAMERA_OVERRIDE) == 0u32
@@ -803,7 +837,7 @@ test "runtime_gpu_set_fov_signals_camera_override_and_reset_to_unit" {
         std.hot.box_put<HostBridge>(h, move b0)
 
         // Zooming without freecam raises OUT_CAMERA_OVERRIDE.
-        provide { RuntimeGpu(h) } { marrow.Gpu.set_fov(0.4f32) }
+        provide { RuntimeGpu(h) } { RtGpu.set_fov(0.4f32) }
         let b1: HostBridge = std.hot.box_take<HostBridge>(h)
         assert b1.fov_dirty && b1.out_fov_scale == 0.4f32
         assert !b1.out_freecam_active && !b1.cam_dirty
@@ -813,7 +847,7 @@ test "runtime_gpu_set_fov_signals_camera_override_and_reset_to_unit" {
         std.hot.box_put<HostBridge>(h, move b1)
 
         // Returning from zoomed scale to 1.0 raises OUT_CAMERA_OVERRIDE once so the host resets.
-        provide { RuntimeGpu(h) } { marrow.Gpu.set_fov(1.0f32) }
+        provide { RuntimeGpu(h) } { RtGpu.set_fov(1.0f32) }
         let b2: HostBridge = std.hot.box_take<HostBridge>(h)
         assert b2.fov_dirty && b2.out_fov_scale == 1.0f32
         assert (b2.out_flags & wire.OUT_CAMERA_OVERRIDE) != 0u32
@@ -822,7 +856,7 @@ test "runtime_gpu_set_fov_signals_camera_override_and_reset_to_unit" {
         std.hot.box_put<HostBridge>(h, move b2)
 
         // Following idle 1.0 stays clear.
-        provide { RuntimeGpu(h) } { marrow.Gpu.set_fov(1.0f32) }
+        provide { RuntimeGpu(h) } { RtGpu.set_fov(1.0f32) }
         let b3: HostBridge = std.hot.box_take<HostBridge>(h)
         assert (b3.out_flags & wire.OUT_CAMERA_OVERRIDE) == 0u32
         b3.fov_dirty = false
@@ -832,8 +866,8 @@ test "runtime_gpu_set_fov_signals_camera_override_and_reset_to_unit" {
         // Disabling freecam in the same hook as a zoom update preserves OUT_CAMERA_OVERRIDE,
         // while disabling freecam alone still clears it.
         provide { RuntimeGpu(h) } {
-            marrow.Gpu.set_fov(0.5f32)
-            marrow.Gpu.set_camera(false, 0.0f64, 0.0f64, 0.0f64, 0.0f32, 0.0f32)
+            RtGpu.set_fov(0.5f32)
+            RtGpu.set_camera(false, 0.0f64, 0.0f64, 0.0f64, 0.0f32, 0.0f32)
         }
         let b4: HostBridge = std.hot.box_take<HostBridge>(h)
         assert !b4.out_freecam_active
@@ -843,7 +877,7 @@ test "runtime_gpu_set_fov_signals_camera_override_and_reset_to_unit" {
         std.hot.box_put<HostBridge>(h, move b4)
 
         provide { RuntimeGpu(h) } {
-            marrow.Gpu.set_camera(false, 0.0f64, 0.0f64, 0.0f64, 0.0f32, 0.0f32)
+            RtGpu.set_camera(false, 0.0f64, 0.0f64, 0.0f64, 0.0f32, 0.0f32)
         }
         let b5: HostBridge = std.hot.box_take<HostBridge>(h)
         assert (b5.out_flags & wire.OUT_CAMERA_OVERRIDE) == 0u32
