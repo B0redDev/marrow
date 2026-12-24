@@ -167,7 +167,7 @@ export function InstallMatrix() {
 
       <div className="install-foot">
         <span className="install-note">
-          Builds from source for now, so you will need git, Blood, and JDK 25. Prebuilt releases are on the way.
+          Installs the latest SHA-256-verified stable release (JDK 25 required). Building mods also needs Blood and git.
         </span>
 
         <Link href="/docs/quickstart/" className="text-link">
