@@ -410,7 +410,10 @@ priv fn push_runtime_v2_helpers(mut b: std.bytes.Bytes) {
 /// Appends the comma-separated `marrow.<Service> = marrow.Bmod<Service>Layer(ctx)` bindings
 /// for `caps_mask` inside a `provide { ... }` clause.
 priv fn push_bmod_provide_list(mut b: std.bytes.Bytes, caps_mask: u64) {
-    let svc: u64 = caps_to_svc_mask(caps_mask)
+    push_bmod_provide_list_for_svc(mut b, caps_to_svc_mask(caps_mask))
+}
+
+priv fn push_bmod_provide_list_for_svc(mut b: std.bytes.Bytes, svc: u64) {
     let first: bool = true
     if (svc & SVC_BIT_CORE) != 0u64 {
         push_provide_binding(mut b, mut first, "marrow.Core = marrow.BmodCoreLayer(ctx)")
@@ -717,11 +720,12 @@ pub fn emit_fused_dispatch_v2_with_namespaces(
                     b.push_str("            } else {\n")
                     b.push_str("                let ctx: marrow.VtableCallCtx = marrow.VtableCallCtx { vtable_addr: 1u64, host_ctx: frame_addr, mod_slot: ")
                     push_dec_u64(mut b, s)
+                    let hook_svc: u64 = svc_arr[s] & hook_allowed_svc_mask(hmask)
                     b.push_str("u32, granted_caps: ")
-                    push_hex_u64(mut b, svc_arr[s])
+                    push_hex_u64(mut b, hook_svc)
                     b.push_str("u64 }\n")
                     b.push_str("                provide { ")
-                    push_bmod_provide_list(mut b, caps_arr[s])
+                    push_bmod_provide_list_for_svc(mut b, hook_svc)
                     b.push_str(" } {\n")
                     b.push_str("                    let _ = ")
                     b.push_str(slot_ns[s])
@@ -1281,7 +1285,6 @@ pub fn emit_bmod_entry_shim(mod_id: str, hooks_mask: u64, caps_mask: u64, hook_f
         b.push_str("        return 0i64\n")
         b.push_str("    }\n")
         b.push_str("    let base_ctx: marrow.VtableCallCtx = bmod_load_ctx()\n")
-        b.push_str("    let ctx: marrow.VtableCallCtx = bmod_scope_ctx(base_ctx, BMOD_CAPS_REQUIRED, 0u32)\n")
         b.push_str("    provide { marrow.VtableInvoker = BmodCInvoker } {\n")
         let rank: u64 = 0u64
         let bit: u32 = 0u32
@@ -1289,11 +1292,15 @@ pub fn emit_bmod_entry_shim(mod_id: str, hooks_mask: u64, caps_mask: u64, hook_f
             let hmask: u64 = 1u64 << bit.to_u64()
             if (clean_hooks & hmask) != 0u64 {
                 let fn_name: str = resolve_bmod_hook_fn(bit, rank, set_count, hook_fns)
+                let hook_svc: u64 = caps_to_svc_mask_for_hook(clean_caps, hmask)
                 b.push_str("        if (hook_bit & ")
                 push_hex_u64(mut b, hmask)
                 b.push_str("u64) != 0u64 {\n")
+                b.push_str("            let ctx: marrow.VtableCallCtx = bmod_scope_ctx(base_ctx, ")
+                push_hex_u64(mut b, hook_svc)
+                b.push_str("u64, 0u32)\n")
                 b.push_str("            provide { ")
-                push_bmod_provide_list(mut b, clean_caps)
+                push_bmod_provide_list_for_svc(mut b, hook_svc)
                 b.push_str(" } {\n")
                 b.push_str("                let _ = ")
                 if fn_name.contains(".") {
@@ -1427,7 +1434,7 @@ pub fn emit_fused_bmod_shim_checked(
                     let midx: u64 = valid_slots[s].to_u64()
                     if (mods[midx].hooks_mask & hmask) != 0u64 {
                         let m_caps: u64 = mods[midx].caps_mask & CAP_VALID_MASK
-                        let m_svc: u64 = caps_to_svc_mask(m_caps)
+                        let m_svc: u64 = caps_to_svc_mask_for_hook(m_caps, hmask)
                         let slot_off: u64 = if s >= BMOD_MAX_MOD_SLOTS { BMOD_MAX_MOD_SLOTS } else { s }
                         b.push_str("            // slot ")
                         push_dec_u64(mut b, s)
@@ -1446,7 +1453,7 @@ pub fn emit_fused_bmod_shim_checked(
                         push_dec_u64(mut b, slot_off)
                         b.push_str("u32)\n")
                         b.push_str("                provide { ")
-                        push_bmod_provide_list(mut b, m_caps)
+                        push_bmod_provide_list_for_svc(mut b, m_svc)
                         b.push_str(" } {\n")
                         b.push_str("                    let _ = ")
                         b.push_str(slot_ns[s])

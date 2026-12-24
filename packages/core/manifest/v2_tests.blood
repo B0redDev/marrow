@@ -520,9 +520,9 @@ test "emit_fused_dispatch_v2 emits 0-arg calls inside strict lexical provide san
     assert !ui_block.contains("Admin")
     assert mixed_code.contains("MOD_SVC_CAPS")
 
-    // Full 11-service capability set binds every SDK v2 layer with matching Bmod*Layer and zero stale Runtime*Layer names.
+    // Full 11-service capability set on a .Shared hook binds every SDK v3 layer; .Client/.Server hooks are side-scoped.
     let all_caps_code: str = emit_fused_dispatch_v2([
-        mk_v2("probe", "0.1.0", ["1.21.1"], CAP_ENGINE_MASK, HOOK_HUD_2D, []),
+        mk_v2("probe", "0.1.0", ["1.21.1"], CAP_ENGINE_MASK, HOOK_INIT, []),
     ])
     assert all_caps_code.contains("marrow.Core = marrow.BmodCoreLayer(ctx)")
     assert all_caps_code.contains("marrow.Input = marrow.BmodInputLayer(ctx)")
@@ -1484,4 +1484,45 @@ test "emit_fused_bmod_shim_checked emits per-slot dispatch and state filtering w
     let single: str = emit_bmod_entry_shim("solo", HOOK_CLIENT_TICK, CAP_HUD, [])
     assert !single.contains("BMOD_FN_DISPATCH_PER_SLOT")
     assert single.contains("    0x01u8, 0x00u8, 0x00u8, 0x00u8, 0x00u8, 0x00u8, 0x00u8, 0x00u8,\n")
+}
+test "hook side masks match canonical wire ABI and SDK schemas and scope generated provide blocks" {
+    let abi: wire.AbiSchema = wire.canonical_abi_schema()
+    assert HOOK_SHARED_MASK == wire.schema_hook_domain_mask(abi, .Shared)
+    assert HOOK_CLIENT_MASK == wire.schema_hook_domain_mask(abi, .Client)
+    assert HOOK_SERVER_MASK == wire.schema_hook_domain_mask(abi, .Server)
+    assert (HOOK_SHARED_MASK | HOOK_CLIENT_MASK | HOOK_SERVER_MASK) == HOOK_VALID_MASK
+
+    let sdk: wire.SdkSchema = wire.canonical_sdk_schema()
+    let exp_common: u64 = 0u64
+    let exp_client: u64 = 0u64
+    let exp_server: u64 = 0u64
+    let i: u64 = 0u64
+    while i < sdk.services.len() {
+        let bit: u64 = sdk.services[i].cap_bit
+        match sdk.services[i].side {
+            .Common => { exp_common = exp_common | bit },
+            .Client => { exp_client = exp_client | bit },
+            .Server => { exp_server = exp_server | bit },
+        }
+        i += 1u64
+    }
+    assert SVC_MASK_COMMON == exp_common
+    assert SVC_MASK_CLIENT_ONLY == exp_client
+    assert SVC_MASK_SERVER_ONLY == exp_server
+
+    // A .Server hook never receives Input, Ui, or Gpu even with CAP_ENGINE_MASK.
+    let srv_shim: str = emit_bmod_entry_shim("both", HOOK_SERVER_TICK, CAP_ENGINE_MASK, [])
+    assert srv_shim.contains("marrow.WorldWrite = marrow.BmodWorldWriteLayer(ctx)")
+    assert srv_shim.contains("marrow.Admin = marrow.BmodAdminLayer(ctx)")
+    assert !srv_shim.contains("marrow.Ui =")
+    assert !srv_shim.contains("marrow.Gpu =")
+    assert !srv_shim.contains("marrow.Input =")
+
+    // A .Client hook never receives WorldWrite or Admin even with CAP_ENGINE_MASK.
+    let cli_shim: str = emit_bmod_entry_shim("both", HOOK_HUD_2D, CAP_ENGINE_MASK, [])
+    assert cli_shim.contains("marrow.Ui = marrow.BmodUiLayer(ctx)")
+    assert cli_shim.contains("marrow.Gpu = marrow.BmodGpuLayer(ctx)")
+    assert cli_shim.contains("marrow.Input = marrow.BmodInputLayer(ctx)")
+    assert !cli_shim.contains("marrow.WorldWrite =")
+    assert !cli_shim.contains("marrow.Admin =")
 }

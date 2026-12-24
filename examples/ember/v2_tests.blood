@@ -16,7 +16,7 @@ priv fn v2t_budget_on_server_tick() -> u64 needs { marrow.Core, marrow.WorldRead
 }
 
 @budget(max_heap_allocs: 0)
-priv fn v2t_budget_on_client_tick() -> bool needs { marrow.Core, marrow.Input, marrow.Ui, marrow.Gpu, marrow.WorldRead, marrow.WorldWrite } {
+priv fn v2t_budget_on_client_tick() -> bool needs { marrow.Core, marrow.Input, marrow.Ui, marrow.Gpu } {
     on_client_tick_v2()
 }
 
@@ -474,7 +474,7 @@ test "ember_v2_portbus_events_first_smelt_toast_mesh_and_shutdown" {
     let gpu_ok: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
         s.mesh_uploads.len() == 2u64
             && s.mesh_draws.len() == 0u64
-            && s.particle_draws.len() >= 2u64
+            && s.particle_draws.len() >= 1u64
     })
     assert gpu_ok
 
@@ -963,6 +963,7 @@ test "ember_v2_panel_offset_middot_and_live_cfg_overrides" {
         on_hud_2d()
         assert live_state_snapshot().slash_rgba == 0x22D3EEFFu32
         assert on_item_action() > 0u32
+        assert on_world_render_instanced() > 0u32
     }
     let slash_ok: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
         let hud_hex: bool = false
@@ -3110,6 +3111,7 @@ test "ember_v2_escape_closes_open_forge_screen_only_on_rising_edge" {
     marrow.sim_set_key(sim, marrow.KEY_ESCAPE, true)
     provide { marrow.SimHost(sim) } {
         assert !on_client_tick()
+        let _ = on_server_tick()
         assert !live_state_snapshot().forge_screen_open
         on_hud_2d()
     }
@@ -3146,6 +3148,7 @@ test "ember_v2_escape_closes_open_forge_screen_only_on_rising_edge" {
         on_hud_2d()
         assert !live_state_snapshot().forge_screen_open
         assert !on_client_tick()
+        let _ = on_server_tick()
     }
     let closed_via_hud: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
         s.tree.len() == 0u64 && !s.gui_screen_open && s.gui_screen_id == 0u32
@@ -3886,6 +3889,7 @@ test "ember_v2_deferred_escape_and_world_load_respect_host_screen_owner_and_retr
             assert on_world_load()
             assert !live_state_snapshot().forge_screen_open
             let _: bool = on_client_tick()
+            let _ = on_server_tick()
         }
     }
     let still_open: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
@@ -3899,6 +3903,7 @@ test "ember_v2_deferred_escape_and_world_load_respect_host_screen_owner_and_retr
     provide { marrow.SimHost(sim) } {
         provide { marrow.WorldWrite = V2tGatedCloseWorldWrite(sim, gate) } {
             let _: bool = on_client_tick()
+            let _ = on_server_tick()
         }
     }
     let retried_ok: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim, |mut s: marrow.SimState| -> bool {
@@ -4127,12 +4132,31 @@ priv fn v2t_clear_dropped(sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>>)
     })
 }
 
+priv fn v2t_flush_server_inv_and_close() needs { marrow.Core, marrow.WorldRead, marrow.WorldWrite } {
+    if ehk_try_claim_existing() is .Ready { handle, persisted, slot } {
+        let box_val: EmberLiveBox = move slot
+        defer ehk_release_live_box(handle, persisted, move box_val)
+        if box_val.inv_sync.ckpt_valid || box_val.inv_sync.needs_flush {
+            let _: bool = ehk_flush_player_inv_sync(
+                mut box_val.inv_sync,
+                mut box_val.state.screen,
+                mut box_val.state.forge,
+                mut box_val.pending_returns_sync_needed,
+            )
+        }
+        if box_val.pending_host_close_screen {
+            ehk_try_close_host_forge_screen_server(mut box_val, marrow.LOCAL_PLAYER_ID)
+        }
+    }
+}
+
 priv fn v2t_tap_escape_hud(sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>>) {
     marrow.sim_advance_frame(sim)
     marrow.sim_set_key(sim, marrow.KEY_ESCAPE, true)
     provide { marrow.SimHost(sim) } {
         on_hud_2d()
         let _: bool = on_client_tick()
+        v2t_flush_server_inv_and_close()
     }
     marrow.sim_set_key(sim, marrow.KEY_ESCAPE, false)
     provide { marrow.SimHost(sim) } {
@@ -6943,6 +6967,7 @@ test "ember_v2_live_player_inventory_sync_smelt_toast_and_rollback" {
     provide { marrow.SimHost(sim) } {
         on_hud_2d()
         let _ = on_client_tick()
+        v2t_flush_server_inv_and_close()
     }
     marrow.sim_advance_frame(sim)
     marrow.sim_set_slot_action(sim, "inv_28", marrow.SlotAction.PickupAll)
@@ -6952,6 +6977,7 @@ test "ember_v2_live_player_inventory_sync_smelt_toast_and_rollback" {
     provide { marrow.SimHost(sim) } {
         on_hud_2d()
         let _ = on_client_tick()
+        v2t_flush_server_inv_and_close()
     }
     v2t_tap_escape_hud(sim)
 
@@ -7005,6 +7031,7 @@ test "ember_v2_live_player_inventory_sync_smelt_toast_and_rollback" {
     provide { marrow.SimHost(sim) } {
         on_hud_2d()
         let _ = on_client_tick()
+        v2t_flush_server_inv_and_close()
         let h8: marrow.StackHandle = marrow.WorldRead.player_slot_get(pid, 8u16)
         assert h8.key.bits == ing_hash && h8.amount == 1i64
         match ehk_try_claim_existing() {
@@ -7043,6 +7070,7 @@ test "ember_v2_live_player_inventory_sync_smelt_toast_and_rollback" {
     provide { marrow.SimHost(sim) } {
         on_hud_2d()
         let _ = on_client_tick()
+        v2t_flush_server_inv_and_close()
         assert marrow.stack_handle_is_empty(marrow.WorldRead.player_slot_get(pid, 9u16))
     }
     v2t_tap_escape_hud(sim)
@@ -7153,6 +7181,7 @@ test "ember_v2_live_player_inventory_sync_smelt_toast_and_rollback" {
         on_hud_2d()
         provide { marrow.WorldWrite = V2tGatedCloseWorldWrite(sim2, gate) } {
             let _ = on_client_tick()
+            v2t_flush_server_inv_and_close()
         }
         assert marrow.WorldRead.player_slot_get(1u32, 0u16).amount == 8i64
         assert live_state_snapshot().forge_input_count == 0i64
@@ -7229,6 +7258,7 @@ test "ember_v2_live_player_inventory_sync_smelt_toast_and_rollback" {
         on_hud_2d()
         provide { marrow.WorldWrite = V2tGatedCloseWorldWrite(sim2, gate) } {
             let _ = on_client_tick()
+            v2t_flush_server_inv_and_close()
         }
         assert marrow.stack_handle_is_empty(marrow.WorldRead.player_slot_get(1u32, 0u16))
         assert marrow.WorldRead.player_slot_get(1u32, 1u16).amount == 4i64
@@ -7571,6 +7601,7 @@ test "ember_v2_forge_input_restricts_non_ore_items" {
     provide { marrow.SimHost(sim) } {
         on_hud_2d()
         let _ = on_client_tick()
+        v2t_flush_server_inv_and_close()
         let _ = on_server_tick()
         assert live_state_snapshot().forge_input_count == 0i64
         assert marrow.stack_handle_is_empty(marrow.WorldRead.player_slot_get(pid, 9u16))
@@ -7610,6 +7641,7 @@ test "ember_v2_forge_input_restricts_non_ore_items" {
     provide { marrow.SimHost(sim) } {
         on_hud_2d()
         let _ = on_client_tick()
+        v2t_flush_server_inv_and_close()
         assert live_state_snapshot().forge_input_count == 4i64
         assert marrow.stack_handle_is_empty(marrow.WorldRead.player_slot_get(pid, 10u16))
         assert marrow.stack_handle_is_empty(marrow.WorldRead.player_slot_get(pid, 11u16))
@@ -7658,6 +7690,7 @@ test "ember_v2_forge_input_restricts_non_ore_items" {
     provide { marrow.SimHost(sim) } {
         on_hud_2d()
         let _ = on_client_tick()
+        v2t_flush_server_inv_and_close()
         assert live_state_snapshot().forge_input_count == 0i64
         let h9: marrow.StackHandle = marrow.WorldRead.player_slot_get(pid, 9u16)
         assert h9.key.bits == dirt_hash && h9.amount == 6i64
@@ -7755,6 +7788,7 @@ test "ember_v2_stale_player_slot_snapshot_rolls_back_and_refreshes" {
     provide { marrow.SimHost(sim) } {
         on_hud_2d()
         let _ = on_client_tick()
+        v2t_flush_server_inv_and_close()
         let h9: marrow.StackHandle = marrow.WorldRead.player_slot_get(pid, 9u16)
         assert h9.key.bits == ore_hash && h9.amount == 10i64
         match ehk_try_claim_existing() {
@@ -7801,6 +7835,7 @@ test "ember_v2_stale_player_slot_snapshot_rolls_back_and_refreshes" {
     provide { marrow.SimHost(sim) } {
         on_hud_2d()
         let _ = on_client_tick()
+        v2t_flush_server_inv_and_close()
         assert marrow.stack_handle_is_empty(marrow.WorldRead.player_slot_get(pid, 9u16))
         match ehk_try_claim_existing() {
             .Ready { handle, persisted, slot } => {
@@ -7823,6 +7858,7 @@ test "ember_v2_stale_player_slot_snapshot_rolls_back_and_refreshes" {
     provide { marrow.SimHost(sim) } {
         on_hud_2d()
         let _ = on_client_tick()
+        v2t_flush_server_inv_and_close()
         let h10: marrow.StackHandle = marrow.WorldRead.player_slot_get(pid, 10u16)
         assert h10.key.bits == dirt_hash && h10.amount == 4i64
         match ehk_try_claim_existing() {
@@ -7906,6 +7942,7 @@ test "ember_v2_failed_compensation_retains_unpaid_credit_return" {
         on_hud_2d()
         provide { marrow.WorldWrite = V2tGatedCloseWorldWrite(sim, gate) } {
             let _ = on_client_tick()
+            v2t_flush_server_inv_and_close()
         }
         assert marrow.WorldRead.player_slot_get(pid, 0u16).amount == 5i64
         match ehk_try_claim_existing() {
@@ -7942,6 +7979,7 @@ test "ember_v2_failed_compensation_retains_unpaid_credit_return" {
         on_hud_2d()
         provide { marrow.WorldWrite = V2tGatedCloseWorldWrite(sim, gate) } {
             let _ = on_client_tick()
+            v2t_flush_server_inv_and_close()
         }
         assert marrow.stack_handle_is_empty(marrow.WorldRead.player_slot_get(pid, 0u16))
         assert marrow.WorldRead.player_slot_get(pid, 1u16).amount == 4i64
@@ -8021,6 +8059,7 @@ test "ember_v2_failed_compensation_retains_unpaid_credit_return" {
         on_hud_2d()
         provide { marrow.WorldWrite = V2tGatedCloseWorldWrite(sim, gate) } {
             let _ = on_client_tick()
+            v2t_flush_server_inv_and_close()
         }
     }
     std.sync.Shared.with_mutex<V2tCloseGate, ()>(gate, |mut g: V2tCloseGate| {
@@ -8043,6 +8082,7 @@ test "ember_v2_failed_compensation_retains_unpaid_credit_return" {
         on_hud_2d()
         provide { marrow.WorldWrite = V2tGatedCloseWorldWrite(sim, gate) } {
             let _ = on_client_tick()
+            v2t_flush_server_inv_and_close()
         }
         assert marrow.WorldRead.player_slot_get(pid, 0u16).amount == 3i64
         match ehk_try_claim_existing() {
@@ -8298,6 +8338,7 @@ test "ember_v2_escape_short_tap_closes_forge_and_guards_hold_release" {
     marrow.sim_tap_key(sim, marrow.KEY_ESCAPE)
     provide { marrow.SimHost(sim) } {
         assert !on_client_tick()
+        let _ = on_server_tick()
         assert !live_state_snapshot().forge_screen_open
     }
     let closed_tick: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim) { mut s =>
@@ -8318,6 +8359,7 @@ test "ember_v2_escape_short_tap_closes_forge_and_guards_hold_release" {
         on_hud_2d()
         assert !live_state_snapshot().forge_screen_open
         assert !on_client_tick()
+        let _ = on_server_tick()
     }
     let closed_hud: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim) { mut s =>
         s.tree.len() == 0u64 && !s.gui_screen_open && s.gui_screen_id == 0u32 && s.cursor_grabbed
@@ -8335,6 +8377,7 @@ test "ember_v2_escape_short_tap_closes_forge_and_guards_hold_release" {
     marrow.sim_tap_key(sim, marrow.KEY_ESCAPE)
     provide { marrow.SimHost(sim) } {
         assert !on_client_tick()
+        let _ = on_server_tick()
         assert !live_state_snapshot().forge_screen_open
     }
     let closed_untracked: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim) { mut s =>
@@ -8386,6 +8429,7 @@ test "ember_v2_escape_short_tap_closes_forge_and_guards_hold_release" {
     provide { marrow.SimHost(sim) } {
         provide { marrow.WorldWrite = V2tGatedCloseWorldWrite(sim, gate) } {
             assert !on_client_tick()
+            let _ = on_server_tick()
             assert !live_state_snapshot().forge_screen_open
         }
     }
@@ -8398,6 +8442,7 @@ test "ember_v2_escape_short_tap_closes_forge_and_guards_hold_release" {
     provide { marrow.SimHost(sim) } {
         provide { marrow.WorldWrite = V2tGatedCloseWorldWrite(sim, gate) } {
             assert !on_client_tick()
+            let _ = on_server_tick()
         }
     }
     let retried_ok: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(sim) { mut s =>
@@ -8497,7 +8542,7 @@ test "ember_v2_escape_tap_latched_across_hud_reopen_through_tick" {
 }
 
 @budget(max_heap_allocs: 0)
-priv fn v2t_budget_on_net_c2s() -> u32 needs { marrow.Core, marrow.Ui, marrow.Net, marrow.WorldRead, marrow.WorldWrite } {
+priv fn v2t_budget_on_net_c2s() -> u32 needs { marrow.Core, marrow.Net, marrow.WorldRead, marrow.WorldWrite } {
     on_net_c2s()
 }
 

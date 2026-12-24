@@ -632,6 +632,68 @@ pub const SVC_BIT_SAVE: u64 = 1u64 << 9u32
 /// Service group bitmask for `marrow.Data` (matches `abi_vtable.SVC_BIT_DATA`).
 pub const SVC_BIT_DATA: u64 = 1u64 << 10u32
 
+/// Services available on both client and server (matches `wire.SdkSide.Common`).
+pub const SVC_MASK_COMMON: u64 = SVC_BIT_CORE
+    | SVC_BIT_ASSETS
+    | SVC_BIT_NET
+    | SVC_BIT_WORLD_READ
+    | SVC_BIT_SAVE
+    | SVC_BIT_DATA
+
+/// Client-only services (matches `wire.SdkSide.Client`). Never provided to `.Server` hooks.
+pub const SVC_MASK_CLIENT_ONLY: u64 = SVC_BIT_INPUT | SVC_BIT_UI | SVC_BIT_GPU
+
+/// Server-only services (matches `wire.SdkSide.Server`). Never provided to `.Client` hooks.
+pub const SVC_MASK_SERVER_ONLY: u64 = SVC_BIT_ADMIN | SVC_BIT_WORLD_WRITE
+
+/// Hook bits whose canonical `wire.AbiDomain` is `.Shared`.
+pub const HOOK_SHARED_MASK: u64 = HOOK_INIT
+    | HOOK_SHUTDOWN
+    | HOOK_REGISTER_CONTENT
+    | HOOK_CONFIG_RELOAD
+
+/// Hook bits whose canonical `wire.AbiDomain` is `.Client`.
+pub const HOOK_CLIENT_MASK: u64 = HOOK_CLIENT_TICK
+    | HOOK_FRAME_BEGIN
+    | HOOK_WORLD_POST
+    | HOOK_HUD_2D
+    | HOOK_FRAME_END
+    | HOOK_INPUT
+    | HOOK_RESIZE
+    | HOOK_NET_S2C
+    | HOOK_WORLD_SHADOW
+    | HOOK_WORLD_GBUFFER
+    | HOOK_WORLD_DEFERRED
+    | HOOK_WORLD_TRANSLUCENT
+    | HOOK_WORLD_RENDER_INSTANCED
+    | HOOK_VESSEL_TERRAIN_REBUILD
+    | HOOK_VESSEL_TERRAIN_DRAW
+    | HOOK_VESSEL_ENTITY_CULL
+    | HOOK_VESSEL_HUD_CACHE
+    | HOOK_VESSEL_STATE_DEDUP
+
+/// Hook bits whose canonical `wire.AbiDomain` is `.Server`.
+pub const HOOK_SERVER_MASK: u64 = HOOK_VALID_MASK & (~(HOOK_SHARED_MASK | HOOK_CLIENT_MASK))
+
+/// Returns the SDK service bitmask allowed inside `hook_bit` according to its canonical side.
+///
+/// `.Server` hooks cannot receive `Input`, `Ui`, or `Gpu`; `.Client` hooks cannot receive
+/// `Admin` or `WorldWrite`; `.Shared` lifecycle hooks keep all declared services.
+pub fn hook_allowed_svc_mask(hook_bit: u64) -> u64 {
+    if (hook_bit & HOOK_SERVER_MASK) != 0u64 && (hook_bit & (HOOK_CLIENT_MASK | HOOK_SHARED_MASK)) == 0u64 {
+        SVC_MASK_COMMON | SVC_MASK_SERVER_ONLY
+    } else if (hook_bit & HOOK_CLIENT_MASK) != 0u64 && (hook_bit & (HOOK_SERVER_MASK | HOOK_SHARED_MASK)) == 0u64 {
+        SVC_MASK_COMMON | SVC_MASK_CLIENT_ONLY
+    } else {
+        SVC_MASK_COMMON | SVC_MASK_CLIENT_ONLY | SVC_MASK_SERVER_ONLY
+    }
+}
+
+/// Translates `caps_mask` into the SDK service bitmask permitted inside `hook_bit`.
+pub fn caps_to_svc_mask_for_hook(caps_mask: u64, hook_bit: u64) -> u64 {
+    caps_to_svc_mask(caps_mask) & hook_allowed_svc_mask(hook_bit)
+}
+
 /// Translates a manifest `CAP_*` bitmask into the 11-bit capability-split SDK
 /// service bitmask (`SVC_BIT_*`, matching `abi_vtable.BmodHeader.caps_required`).
 ///

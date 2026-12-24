@@ -5377,15 +5377,12 @@ priv fn ehk_host_owns_forge_screen(id_tracked: bool) -> bool needs { marrow.Ui }
     sid == EMBER_FORGE_SCREEN_ID.to_u32() || (!id_tracked && sid == 0u32)
 }
 
-priv fn ehk_try_close_host_forge_screen(mut box_val: EmberLiveBox) needs { marrow.Core, marrow.Ui, marrow.WorldWrite } {
-    if box_val.state.screen.open || !ehk_host_owns_forge_screen(box_val.host_screen_id_tracked) {
+priv fn ehk_try_close_host_forge_screen_server(mut box_val: EmberLiveBox, player_id: u32) needs { marrow.WorldWrite } {
+    if box_val.state.screen.open {
         box_val.pending_host_close_screen = false
-        if !box_val.state.screen.open {
-            box_val.host_screen_id_tracked = false
-        }
         return
     }
-    box_val.pending_host_close_screen = !marrow.WorldWrite.close_screen(0u32) && ehk_host_owns_forge_screen(box_val.host_screen_id_tracked)
+    box_val.pending_host_close_screen = !marrow.WorldWrite.close_screen(player_id)
     if !box_val.pending_host_close_screen {
         box_val.host_screen_id_tracked = false
     }
@@ -5842,7 +5839,7 @@ pub fn on_init_v2() needs { marrow.Core, marrow.Save } {
 /// `EMBER_CMD_SAVE_KEY` when no external config override is active, and keeps
 /// config, fluid tint, and GPU mesh and palette texture handles intact. Returns `true` when an
 /// existing live state box was cleared.
-pub fn on_world_load_v2() -> bool needs { marrow.Core, marrow.Ui, marrow.WorldRead, marrow.WorldWrite, marrow.Save } {
+pub fn on_world_load_v2() -> bool needs { marrow.Core, marrow.WorldRead, marrow.WorldWrite, marrow.Save } {
     match ehk_try_claim_existing() {
         .Ready { handle, persisted, slot } => {
             let box_val: EmberLiveBox = move slot
@@ -5870,7 +5867,7 @@ pub fn on_world_load_v2() -> bool needs { marrow.Core, marrow.Ui, marrow.WorldRe
             let had_forge_screen: bool = box_val.state.screen.open || box_val.pending_host_close_screen
             box_val.state.screen.open = false
             if had_forge_screen {
-                ehk_try_close_host_forge_screen(mut box_val)
+                ehk_try_close_host_forge_screen_server(mut box_val, marrow.LOCAL_PLAYER_ID)
             } else {
                 box_val.pending_host_close_screen = false
             }
@@ -6212,7 +6209,7 @@ priv fn ehk_interact_box(
     is_pedestal: bool,
     allow_forge: bool,
     allow_pedestal: bool,
-) -> bool needs { marrow.Core, marrow.Ui, marrow.WorldRead, marrow.WorldWrite, marrow.Save } {
+) -> bool needs { marrow.Core, marrow.WorldRead, marrow.WorldWrite, marrow.Save } {
     if !box_val.early_pending_checked {
         ehk_adopt_early_pending_returns(mut box_val)
     }
@@ -6285,7 +6282,7 @@ priv fn ehk_interact_box(
             }
             if !ehk_finalize_replace_session_items(mut box_val.state.screen, ev.player_id.to_u64(), prev_same_forge) {
                 box_val.state.screen.open = false
-                ehk_try_close_host_forge_screen(mut box_val)
+                ehk_try_close_host_forge_screen_server(mut box_val, ev.player_id)
                 ehk_sync_pending_returns_blob(mut box_val, false)
                 return false
             }
@@ -6316,7 +6313,7 @@ priv fn ehk_interact_box(
         }
         ehk_sync_pending_returns_blob(mut box_val, false)
         box_val.pending_host_close_screen = false
-        box_val.host_screen_id_tracked = marrow.Ui.gui_screen_id() == EMBER_FORGE_SCREEN_ID.to_u32()
+        box_val.host_screen_id_tracked = false
         box_val.state.screen.fluid_mb = box_val.state.forge_fluid_mb
         box_val.state.screen.fluid_cap_mb = box_val.state.forge_fluid_cap_mb
         box_val.state.screen.fluid_tint_rgba = box_val.state.fluid_tint_rgba
@@ -6355,7 +6352,7 @@ priv fn ehk_interact_box(
 /// relic showcase above a placed `ember:pedestal`. When `ev.block_hash` explicitly names
 /// `ember:forge` or `ember:pedestal` at an untracked coordinate (such as `/setblock`),
 /// lazily registers the block before completing the interaction. Returns `true` when handled.
-pub fn on_block_interact_v2() -> bool needs { marrow.Core, marrow.Ui, marrow.WorldRead, marrow.WorldWrite, marrow.Save } {
+pub fn on_block_interact_v2() -> bool needs { marrow.Core, marrow.WorldRead, marrow.WorldWrite, marrow.Save } {
     let ev: marrow.EventContext = marrow.Core.event_context()
     let is_forge: bool = ev.block_hash == forge_id()
     let is_pedestal: bool = ev.block_hash == pedestal_id()
@@ -6394,7 +6391,7 @@ pub fn on_block_interact_v2() -> bool needs { marrow.Core, marrow.Ui, marrow.Wor
 /// `marrow.Gpu.camera_pose()`. Spawns and submits an additive Ember Blade slash arc
 /// via `Gpu.particles_draw` when `ev.item_hash == blade_id()`.
 /// Returns the number of submitted particle instances (`0` for unrelated items).
-pub fn on_item_action_v2() -> u32 needs { marrow.Core, marrow.Gpu } {
+pub fn on_item_action_v2() -> u32 needs { marrow.Core, marrow.WorldRead } {
     let ev: marrow.EventContext = marrow.Core.event_context()
     if ev.item_hash != blade_id() {
         return 0u32
@@ -6407,24 +6404,21 @@ pub fn on_item_action_v2() -> u32 needs { marrow.Core, marrow.Gpu } {
         .Ready { handle, persisted, slot } => {
             let box_val: EmberLiveBox = move slot
             defer ehk_release_live_box(handle, persisted, move box_val)
-            let cam: marrow.CameraPose = marrow.Gpu.camera_pose()
-            if !v2_cam_pos_finite(cam) {
+            let origin: marrow.Vec3d = marrow.WorldRead.player_pos(ev.player_id)
+            if !origin.x.is_finite() || !origin.y.is_finite() || !origin.z.is_finite() {
                 return 0u32
             }
             box_val.state.state.slash_rgba = v2_read_slash_color_cfg(box_val.base_slash_rgba)
-            let origin: marrow.Vec3d = marrow.Vec3d { x: cam.x, y: cam.y, z: cam.z }
             let is_crit: bool = (ev.flags & EMBER_EVENT_FLAG_PRIMARY) != 0u32
-            let emitted: u32 = emit_ember_slash_particles(
+            let emitted: u32 = spawn_ember_slash_particles(
                 box_val.state.state,
                 mut box_val.state.particles,
                 mut box_val.state.rng,
                 origin,
-                cam.yaw,
-                cam.pitch,
+                box_val.state.cam_pose.yaw,
+                box_val.state.cam_pose.pitch,
                 is_crit,
-                origin,
             )
-            box_val.state.cam_pose = cam
             box_val.state.item_actions += 1u64
             box_val.state.last_event_hook = ev.hook_id
             box_val.state.last_player_id = ev.player_id
@@ -6939,6 +6933,9 @@ pub fn on_server_tick_v2() -> u64 needs { marrow.Core, marrow.WorldRead, marrow.
                     mut box_val.pending_returns_sync_needed,
                 )
             }
+            if box_val.pending_host_close_screen {
+                ehk_try_close_host_forge_screen_server(mut box_val, marrow.LOCAL_PLAYER_ID)
+            }
             let pending_changed: bool = box_val.pending_save_failed || box_val.pending_returns_sync_needed
             if box_val.state.screen.session.dropped_items.len() > 0u64 || box_val.state.screen.pending_returns.len() > 0u64 {
                 if ehk_pump_pending_drops(mut box_val.state.screen) {
@@ -7024,36 +7021,25 @@ pub fn on_server_tick_v2() -> u64 needs { marrow.Core, marrow.WorldRead, marrow.
 /// screen on `marrow.KEY_ESCAPE` rising edge or short tap (notifying `marrow.WorldWrite.close_screen`),
 /// steps live slash particles, samples `marrow.Gpu.camera_pose()`, and returns
 /// `true` while `KEY_F10_V2` is held.
-pub fn on_client_tick_v2() -> bool needs { marrow.Core, marrow.Input, marrow.Ui, marrow.Gpu, marrow.WorldRead, marrow.WorldWrite } {
+pub fn on_client_tick_v2() -> bool needs { marrow.Core, marrow.Input, marrow.Ui, marrow.Gpu } {
     match ehk_acquire_live_box() {
         .Busy => marrow.Input.key_down(KEY_F10_V2),
         .Ready { handle, persisted, slot } => {
             let box_val: EmberLiveBox = move slot
             defer ehk_release_live_box(handle, persisted, move box_val)
             client_tick_v2(mut box_val.state.state)
-            if box_val.inv_sync.ckpt_valid || box_val.inv_sync.needs_flush {
-                let _: bool = ehk_flush_player_inv_sync(
-                    mut box_val.inv_sync,
-                    mut box_val.state.screen,
-                    mut box_val.state.forge,
-                    mut box_val.pending_returns_sync_needed,
-                )
-            }
             if box_val.state.screen.open && marrow.Ui.gui_screen_id() == EMBER_FORGE_SCREEN_ID.to_u32() {
                 box_val.host_screen_id_tracked = true
             }
             let esc_closed: bool = ehk_poll_escape_close(mut box_val, true)
             if esc_closed && box_val.state.screen.synced_player_inv {
                 box_val.inv_sync.needs_flush = true
-                let _: bool = ehk_flush_player_inv_sync(
-                    mut box_val.inv_sync,
-                    mut box_val.state.screen,
-                    mut box_val.state.forge,
-                    mut box_val.pending_returns_sync_needed,
-                )
             }
-            if box_val.pending_host_close_screen {
-                ehk_try_close_host_forge_screen(mut box_val)
+            if box_val.pending_host_close_screen && !ehk_host_owns_forge_screen(box_val.host_screen_id_tracked) {
+                box_val.pending_host_close_screen = false
+                if !box_val.state.screen.open {
+                    box_val.host_screen_id_tracked = false
+                }
             }
             step_ember_particles(mut box_val.state.particles, TICK_DT_S)
             let scene: u8 = v2_read_scene_mode()
@@ -7403,7 +7389,7 @@ pub fn on_block_break() -> bool needs { marrow.Core, marrow.WorldRead, marrow.Wo
 }
 
 /// Canonical 0-argument `.BlockInteract` entrypoint forwarding to `on_block_interact_v2`.
-pub fn on_block_interact() -> bool needs { marrow.Core, marrow.Ui, marrow.WorldRead, marrow.WorldWrite, marrow.Save } {
+pub fn on_block_interact() -> bool needs { marrow.Core, marrow.WorldRead, marrow.WorldWrite, marrow.Save } {
     on_block_interact_v2()
 }
 
@@ -7439,7 +7425,7 @@ pub fn on_combat_damage() -> bool needs { marrow.Core, marrow.WorldWrite } {
 }
 
 /// Canonical 0-argument `.ItemAction` entrypoint forwarding to `on_item_action_v2`.
-pub fn on_item_action() -> u32 needs { marrow.Core, marrow.Gpu } {
+pub fn on_item_action() -> u32 needs { marrow.Core, marrow.WorldRead } {
     on_item_action_v2()
 }
 
@@ -7459,12 +7445,12 @@ pub fn on_server_tick() -> u64 needs { marrow.Core, marrow.WorldRead, marrow.Wor
 }
 
 /// Canonical 0-argument `.ClientTick` entrypoint forwarding to `on_client_tick_v2`.
-pub fn on_client_tick() -> bool needs { marrow.Core, marrow.Input, marrow.Ui, marrow.Gpu, marrow.WorldRead, marrow.WorldWrite } {
+pub fn on_client_tick() -> bool needs { marrow.Core, marrow.Input, marrow.Ui, marrow.Gpu } {
     on_client_tick_v2()
 }
 
 /// Canonical 0-argument `.WorldLoad` entrypoint forwarding to `on_world_load_v2`.
-pub fn on_world_load() -> bool needs { marrow.Core, marrow.Ui, marrow.WorldRead, marrow.WorldWrite, marrow.Save } {
+pub fn on_world_load() -> bool needs { marrow.Core, marrow.WorldRead, marrow.WorldWrite, marrow.Save } {
     on_world_load_v2()
 }
 
@@ -7473,14 +7459,8 @@ pub fn on_command_exec() -> bool needs { marrow.Core, marrow.Save } {
     on_command_exec_v2()
 }
 
-priv fn ehk_forge_screen_active_for_net(box_val: EmberLiveBox) -> bool needs { marrow.Ui } {
-    if !box_val.state.screen.open || !ehk_session_is_forge_layout(box_val.state.screen.session) {
-        return false
-    }
-    if marrow.Ui.gui_screen_open() && !ehk_host_owns_forge_screen(box_val.host_screen_id_tracked) {
-        return false
-    }
-    true
+priv fn ehk_forge_screen_active_for_net(box_val: EmberLiveBox) -> bool {
+    box_val.state.screen.open && ehk_session_is_forge_layout(box_val.state.screen.session)
 }
 
 priv fn ehk_jei_result(
@@ -7741,7 +7721,7 @@ priv fn ehk_apply_forge_jei_transfer(
 /// `FORGE_GUI_SLOT_FUEL` when stored energy and active burn cannot cover the queued ore),
 /// commits synced player slots, and sends `net.JeiTransferResultS2c` replies.
 /// Returns the number of accepted transfers.
-pub fn on_net_c2s_v2() -> u32 needs { marrow.Core, marrow.Ui, marrow.Net, marrow.WorldRead, marrow.WorldWrite } {
+pub fn on_net_c2s_v2() -> u32 needs { marrow.Core, marrow.Net, marrow.WorldRead, marrow.WorldWrite } {
     let ev: marrow.EventContext = marrow.Core.event_context()
     if ev.hook_id != 0u16 && ev.hook_id != EHK_HOOK_NET_C2S {
         return 0u32
@@ -7790,6 +7770,6 @@ pub fn on_net_c2s_v2() -> u32 needs { marrow.Core, marrow.Ui, marrow.Net, marrow
 }
 
 /// Canonical 0-argument `.NetC2s` entrypoint forwarding to `on_net_c2s_v2`.
-pub fn on_net_c2s() -> u32 needs { marrow.Core, marrow.Ui, marrow.Net, marrow.WorldRead, marrow.WorldWrite } {
+pub fn on_net_c2s() -> u32 needs { marrow.Core, marrow.Net, marrow.WorldRead, marrow.WorldWrite } {
     on_net_c2s_v2()
 }

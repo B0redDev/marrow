@@ -1790,7 +1790,8 @@ test "emit_fused_bmod_shim assigns per-child mod_slot offsets and narrows caps" 
     let hud_sec: str = fused[hud_pos..entry_pos]
     let hg_scope: u64 = hud_sec.find("bmod_scope_ctx(base_ctx, 0x0000000000000001u64, 0u32)")?
     let hg_call: u64 = hud_sec.find("gamma.on_hud_2d()")?
-    let hb_scope: u64 = hud_sec.find("bmod_scope_ctx(base_ctx, 0x0000000000000781u64, 2u32)")?
+    // HOOK_HUD_2D is .Client, so SVC_BIT_WORLD_WRITE (0x100) is stripped from beta's 0x781 -> 0x681.
+    let hb_scope: u64 = hud_sec.find("bmod_scope_ctx(base_ctx, 0x0000000000000681u64, 2u32)")?
     let hb_call: u64 = hud_sec.find("beta.on_hud_2d()")?
     assert hg_scope < hg_call && hg_call < hb_scope && hb_scope < hb_call
     assert !hud_sec.contains("alpha.on_hud_2d()")
@@ -1808,7 +1809,7 @@ test "emit_fused_bmod_shim assigns per-child mod_slot offsets and narrows caps" 
 
     // Single-mod shims stay at base.mod_slot + 0 == base.mod_slot.
     let single: str = emit_bmod_entry_shim("solo", HOOK_INIT, CAP_HUD, [])
-    assert single.contains("bmod_scope_ctx(base_ctx, BMOD_CAPS_REQUIRED, 0u32)")
+    assert single.contains("bmod_scope_ctx(base_ctx, 0x0000000000000021u64, 0u32)")
     assert single.contains("mod_slot: base.mod_slot + slot_offset")
     assert !single.contains(", 1u32)")
 
