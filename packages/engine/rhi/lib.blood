@@ -749,21 +749,7 @@ pub struct DrawIndexedIndirectCmd {
 // Zero-allocation codecs and SPIR-V header validation
 // ---------------------------------------------------------------------------
 
-@budget(max_heap_allocs: 0)
-priv fn put_u32_le(mut out: [u8], off: u64, v: u32) {
-    out[off] = (v & 0xFFu32).to_u8()
-    out[off + 1u64] = ((v >> 8u32) & 0xFFu32).to_u8()
-    out[off + 2u64] = ((v >> 16u32) & 0xFFu32).to_u8()
-    out[off + 3u64] = ((v >> 24u32) & 0xFFu32).to_u8()
-}
 
-@budget(max_heap_allocs: 0)
-priv fn get_u32_le(src: [u8], off: u64) -> u32 {
-    src[off].to_u32()
-        | (src[off + 1u64].to_u32() << 8u32)
-        | (src[off + 2u64].to_u32() << 16u32)
-        | (src[off + 3u64].to_u32() << 24u32)
-}
 
 /// Encodes `cmd` as 16 little-endian bytes at `out[off..off+16]`. Returns `false` if out of bounds.
 @budget(max_heap_allocs: 0)
@@ -771,10 +757,10 @@ pub fn encode_draw_indirect(cmd: DrawIndirectCmd, mut out: [u8], off: u64) -> bo
     if off > out.len() || out.len() - off < INDIRECT_DRAW_BYTES {
         return false
     }
-    put_u32_le(mut out, off, cmd.vertex_count)
-    put_u32_le(mut out, off + 4u64, cmd.instance_count)
-    put_u32_le(mut out, off + 8u64, cmd.first_vertex)
-    put_u32_le(mut out, off + 12u64, cmd.first_instance)
+    let _ = prim.write_u32_le(mut out, off, cmd.vertex_count)
+    let _ = prim.write_u32_le(mut out, off + 4u64, cmd.instance_count)
+    let _ = prim.write_u32_le(mut out, off + 8u64, cmd.first_vertex)
+    let _ = prim.write_u32_le(mut out, off + 12u64, cmd.first_instance)
     true
 }
 
@@ -785,10 +771,10 @@ pub fn decode_draw_indirect(src: [u8], off: u64) -> Option<DrawIndirectCmd> {
         return .None
     }
     .Some(DrawIndirectCmd {
-        vertex_count: get_u32_le(src, off),
-        instance_count: get_u32_le(src, off + 4u64),
-        first_vertex: get_u32_le(src, off + 8u64),
-        first_instance: get_u32_le(src, off + 12u64),
+        vertex_count: std.bytes.load_u32_le(src, off),
+        instance_count: std.bytes.load_u32_le(src, off + 4u64),
+        first_vertex: std.bytes.load_u32_le(src, off + 8u64),
+        first_instance: std.bytes.load_u32_le(src, off + 12u64),
     })
 }
 
@@ -798,11 +784,11 @@ pub fn encode_draw_indexed_indirect(cmd: DrawIndexedIndirectCmd, mut out: [u8], 
     if off > out.len() || out.len() - off < INDIRECT_INDEXED_DRAW_BYTES {
         return false
     }
-    put_u32_le(mut out, off, cmd.index_count)
-    put_u32_le(mut out, off + 4u64, cmd.instance_count)
-    put_u32_le(mut out, off + 8u64, cmd.first_index)
-    put_u32_le(mut out, off + 12u64, cmd.vertex_offset.to_u32())
-    put_u32_le(mut out, off + 16u64, cmd.first_instance)
+    let _ = prim.write_u32_le(mut out, off, cmd.index_count)
+    let _ = prim.write_u32_le(mut out, off + 4u64, cmd.instance_count)
+    let _ = prim.write_u32_le(mut out, off + 8u64, cmd.first_index)
+    let _ = prim.write_u32_le(mut out, off + 12u64, cmd.vertex_offset.to_u32())
+    let _ = prim.write_u32_le(mut out, off + 16u64, cmd.first_instance)
     true
 }
 
@@ -813,11 +799,11 @@ pub fn decode_draw_indexed_indirect(src: [u8], off: u64) -> Option<DrawIndexedIn
         return .None
     }
     .Some(DrawIndexedIndirectCmd {
-        index_count: get_u32_le(src, off),
-        instance_count: get_u32_le(src, off + 4u64),
-        first_index: get_u32_le(src, off + 8u64),
-        vertex_offset: get_u32_le(src, off + 12u64).to_i32(),
-        first_instance: get_u32_le(src, off + 16u64),
+        index_count: std.bytes.load_u32_le(src, off),
+        instance_count: std.bytes.load_u32_le(src, off + 4u64),
+        first_index: std.bytes.load_u32_le(src, off + 8u64),
+        vertex_offset: std.bytes.load_u32_le(src, off + 12u64).to_i32(),
+        first_instance: std.bytes.load_u32_le(src, off + 16u64),
     })
 }
 
@@ -828,10 +814,10 @@ pub fn validate_spirv_header(spv: [u8]) -> Result<u32, RhiError> {
     if spv.len() < SPIRV_HEADER_BYTES || (spv.len() & 3u64) != 0u64 {
         return .Err(.InvalidSpirv)
     }
-    let magic: u32 = get_u32_le(spv, 0u64)
-    let version: u32 = get_u32_le(spv, 4u64)
-    let bound: u32 = get_u32_le(spv, 12u64)
-    let schema: u32 = get_u32_le(spv, 16u64)
+    let magic: u32 = std.bytes.load_u32_le(spv, 0u64)
+    let version: u32 = std.bytes.load_u32_le(spv, 4u64)
+    let bound: u32 = std.bytes.load_u32_le(spv, 12u64)
+    let schema: u32 = std.bytes.load_u32_le(spv, 16u64)
     if magic != SPIRV_MAGIC || version == 0u32 || bound == 0u32 || schema != 0u32 {
         return .Err(.InvalidSpirv)
     }

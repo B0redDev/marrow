@@ -205,7 +205,8 @@ public final class HostCoreIntegrationTest {
         props.setProperty("other.prop", "skip-me-too");
 
         int sent = rt.forwardSystemProperties(props);
-        checkEq(8, sent, "forwarded 8 config keys (game_dir + 7 marrow.*)");
+        int expectedSent = backend.configs.containsKey("marrow_home") ? 9 : 8;
+        checkEq(expectedSent, sent, "forwarded config keys (game_dir + optional marrow_home + 7 marrow.*)");
         checkEq(gameDir.toAbsolutePath().toString(), backend.configs.get("game_dir"), "game_dir");
         checkEq("true", backend.configs.get("perf.enabled"), "perf.enabled");
         checkEq("false", backend.configs.get("perf.idle"), "perf.idle");

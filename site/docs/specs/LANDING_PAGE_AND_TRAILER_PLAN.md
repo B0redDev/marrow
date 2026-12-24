@@ -2,7 +2,7 @@
 
 Status: Draft for sign-off (2026-12-24)
 Scope: `marrowmc.com` (`site/`), `site/trailer/`, `site/scripts/build_trailer.ts`, `site/worker.mjs`, `site/public/_headers`
-Worktree: `C:\Users\Lukem\code\worktrees\site-landing-trailer`
+Worktree: `<repo-worktrees>/site-landing-trailer`
 
 ## 1. Objective & Two Audiences
 
@@ -202,7 +202,7 @@ bun run --cwd site trailer:social
 - Launch headless Minecraft with `javaw.exe` and `ProcessStartInfo { UseShellExecute = false, CreateNoWindow = true }`.
 - Always pass `-Dmarrow.headless=true` and `-Dmarrow.mc=<ver>`.
 - Silent audio: `ALSOFT_DRIVERS=null` by default, or `ALSOFT_DRIVERS=wave` + `ALSOFT_WAVE_OUT=<shot.wav>` when capturing real in-game SFX.
-- Never edit PrismLauncher profiles or saves. Copy `pack.clot` / runtime files into an isolated temp `--gameDir` under `C:\Users\Lukem\AppData\Local\Temp\opencode\`.
+- Never edit PrismLauncher profiles or saves. Copy `pack.clot` / runtime files into an isolated temp `--gameDir` under `<temp>/opencode/`.
 - Note on `marrow record` vs `/record/start`: `marrow record` gives deterministic `camera_sweep` and `orbit` frames via `GET /screenshot`. If a shot needs smooth 60 fps real-time particle/UI motion faster than PNG readback, capture that shot via `POST /record/start` (or `marrow capture-site`) into the same `site/trailer/.cache/shots/<id>.mkv` slot and let `build_trailer.ts --edit-only` cut it in.
 
 ## 7. Web-Fast Encoding & Cloudflare Delivery

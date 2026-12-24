@@ -1,5 +1,7 @@
 Package {
     name: "rhi"
     caps: []
-    deps: []
+    deps: [
+        Dep { name: "prim", caps: [] }
+    ]
 }
