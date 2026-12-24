@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import type { OsId } from "../data/siteData";
 import { highlightCode } from "../lib/highlight";
 import { Link } from "../lib/router";
-import { IconArrowRight } from "./Icons";
+import { PxArrowRight } from "./PixelIcons";
 import { CopyButton } from "./Primitives";
 
 type InstallMode = "play" | "build";
@@ -172,7 +172,7 @@ export function InstallMatrix() {
 
         <Link href="/docs/quickstart/" className="text-link">
           <span>Read the quickstart</span>
-          <IconArrowRight size={13} />
+          <PxArrowRight size={10} />
         </Link>
       </div>
     </div>
