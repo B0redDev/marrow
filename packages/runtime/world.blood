@@ -3579,21 +3579,56 @@ priv fn rtw_forget_screen(mut b: HostBridge) {
     b.out_flags = (b.out_flags & (~wire.OUT_UNGRAB_CURSOR)) | wire.OUT_GRAB_CURSOR
 }
 
+/// Returns `true` when `b.section_lens` still describes the mounted `.clot` slots. Slots without
+/// an `msys_mmap` generation are never cacheable: their bytes can change in place.
+@budget(max_heap_allocs: 0)
+priv fn rtw_section_lens_valid(b: HostBridge) -> bool needs { sys.SysC } {
+    let s: u64 = 0u64
+    while s < MAX_MMAP_SLOTS.to_u64() {
+        let gen: u64 = b.clot_gens[s]
+        if gen != b.section_len_gens[s] {
+            return false
+        }
+        if gen == 0u64 {
+            if b.clot_addrs[s] != 0u64 {
+                return false
+            }
+        } else if sys.SysC.msys_mmap_gen(s.to_u32()) != gen {
+            return false
+        }
+        s += 1u64
+    }
+    true
+}
+
 /// Copies compiled `.clot` section `section_id` (`10..=13`) from mounted `.clot` slots into `out`,
 /// failing closed with `CLOT_COPY_STALE` (`-2`) on stale slots and falling back to `b.sim.clot_sections`
-/// only on miss (`-1`). Passing an empty `out` returns the exact total byte length.
+/// only on miss (`-1`). Passing an empty `out` returns the exact total byte length, which is cached
+/// because measuring sections from several slots means merging them, and mods probe every frame.
 ///
 /// When `total <= marrow.BMOD_MAX_CLOT_SECTION_RESP_BYTES - 12` (`32 MiB`) or `out.len() >= total`,
 /// copies `min(total, out.len())` bytes and returns `total`. When `total` exceeds `32 MiB` and
 /// `out.len() < total`, leaves `out` untouched and returns `total` instead of writing a truncated
 /// prefix; `OP_DATA_READ_CLOT_SECTION` likewise returns a `12`-byte header `(total, copy_n = 0)`.
-pub fn rtw_read_clot_section(b: HostBridge, section_id: u8, mut out: [u8]) -> i64 needs { sys.SysC } {
-    let rc: i64 = clot_slots_copy_section(b.clot_addrs, b.clot_lens, b.clot_gens, section_id.to_u64(), mut out)
+pub fn rtw_read_clot_section(mut b: HostBridge, section_id: u8, mut out: [u8]) -> i64 needs { sys.SysC } {
+    let sec: u64 = section_id.to_u64()
+    let probe: bool = out.len() == 0u64 && sec >= pack.SECT_CONTENT_DEFS && sec <= pack.SECT_LOCALIZATION
+    if probe {
+        if !rtw_section_lens_valid(b) {
+            b.section_lens = [0i64; 4]
+            b.section_len_gens = b.clot_gens
+        } else if b.section_lens[sec - pack.SECT_CONTENT_DEFS] > 0i64 {
+            return b.section_lens[sec - pack.SECT_CONTENT_DEFS]
+        }
+    }
+    let rc: i64 = clot_slots_copy_section(b.clot_addrs, b.clot_lens, b.clot_gens, sec, mut out)
+    if probe && rc > 0i64 {
+        b.section_lens[sec - pack.SECT_CONTENT_DEFS] = rc
+    }
     if rc >= 0i64 || rc == CLOT_COPY_STALE {
         return rc
     }
-    let sec_u64: u64 = section_id.to_u64()
-    if sec_u64 < pack.SECT_CONTENT_DEFS || sec_u64 > pack.SECT_LOCALIZATION {
+    if sec < pack.SECT_CONTENT_DEFS || sec > pack.SECT_LOCALIZATION {
         return CLOT_COPY_MISS
     }
     if b.sim.clot_sections.get_view(section_id) is .Some(data) {
