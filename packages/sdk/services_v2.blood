@@ -587,6 +587,9 @@ pub shareable service Ui {
     fn set_clipboard(_text: str) -> bool { false }
     /// Queues a client chat message `text` (`1..=CHAT_MAX_BYTES` valid UTF-8 bytes, no ASCII control bytes).
     fn send_chat(_text: str) -> bool { false }
+    /// Closes the local client's currently open Marrow or vanilla GUI screen and restores cursor grab.
+    /// Use `WorldWrite.close_screen(player_id)` from `.Server` hooks to close a specific player's screen.
+    fn close_local_screen() -> bool { false }
 }
 
 /// Maximum raw vertex byte payload accepted by `Gpu.mesh_upload_v32` (`16 MiB`).
@@ -702,6 +705,18 @@ pub shareable service WorldRead {
     /// or `0` when the player is absent, invalid, denied, or unimplemented.
     fn player_selected_slot(_player_id: u64) -> u32 {
         0u32
+    }
+    /// Returns `(pos, yaw, pitch)` for `player_id`, or `.None` when absent.
+    fn player_pose(_player_id: u32) -> Option<(Vec3d, f32, f32)> {
+        .None
+    }
+    /// Returns `(uuid_hi, uuid_lo)` for `player_id`, or `.None` when absent.
+    fn player_uuid(_player_id: u32) -> Option<(u64, u64)> {
+        .None
+    }
+    /// Returns `(xp_level, xp_progress, xp_total)` for `player_id` (zeros when absent).
+    fn player_xp(_player_id: u32) -> (i32, f32, i32) {
+        (0i32, 0.0f32, 0i32)
     }
 }
 
@@ -883,6 +898,33 @@ pub shareable service WorldWrite {
     fn component_intern(_meta_id: u32, _payload: [u8]) -> bool {
         false
     }
+    /// Adds signed `delta_points` to `player_id`'s total XP (clamped to `>= 0`) and returns the new total.
+    fn player_add_xp(_player_id: u32, _delta_points: i32) -> i32 {
+        0i32
+    }
+    /// Teleports `player_id` to `(dim, pos, yaw, pitch)`; returns `false` for non-finite coords or unknown player.
+    fn player_teleport(_player_id: u32, _dim: i32, _pos: Vec3d, _yaw: f32, _pitch: f32) -> bool {
+        false
+    }
+    /// Applies locomotion override flags, speeds, step height, and velocity thrust to `player_id`.
+    fn player_set_move(
+        _player_id: u32,
+        _flags: u32,
+        _fly_speed: f32,
+        _walk_mult: f32,
+        _step_h: f32,
+        _vx: f32,
+        _vy: f32,
+        _vz: f32,
+    ) -> bool {
+        false
+    }
+    /// Despawns tracked entity `id`; returns `true` if it existed and was removed.
+    fn entity_despawn(_id: ai.EntityId) -> bool {
+        false
+    }
+    /// Sets the emitted redstone signal level (`0..=15`, clamped) at `(dim, x, y, z)`.
+    fn redstone_set(_dim: i32, _x: i32, _y: i32, _z: i32, _power: u8) {}
 }
 
 /// Service `9` (`abi_vtable.SVC_SAVE`): per-world opaque blob persistence, dirty marking,

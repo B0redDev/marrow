@@ -751,19 +751,21 @@ test "vtable_dispatch_all_97_ops_and_capability_matrix" {
             assert mrt_svc_dispatch(svc, 0u64, slot, cross_op, 0u64, 0u32, 0u64, 0u32) == abi_vtable.SVC_ERR_UNKNOWN_OP
             svc += 1u32
         }
-        assert total_ops == 136u32
+        assert total_ops == 145u32
 
         // Contiguous OP_WR_PLAYER_SELECTED_SLOT (0x070F) and bounds check at 0x0710.
         let wr_bit: u64 = abi_vtable.svc_cap_bit(abi_vtable.SVC_WORLD_READ)
         assert required_cap_for_op(abi_vtable.SVC_WORLD_READ, marrow.OP_WR_PLAYER_SELECTED_SLOT) == wr_bit
-        assert required_cap_for_op(abi_vtable.SVC_WORLD_READ, 0x0710u32) == 0u64
+        assert required_cap_for_op(abi_vtable.SVC_WORLD_READ, marrow.OP_WR_PLAYER_XP) == wr_bit
+        assert required_cap_for_op(abi_vtable.SVC_WORLD_READ, 0x0713u32) == 0u64
 
         // Contiguous OP_WW_CHUNK_FORCE (0x0814), OP_WW_COMPONENT_INTERN (0x0815), and OP_WW_SET_DAMAGE_OUT (0x0816).
         let ww_bit: u64 = abi_vtable.svc_cap_bit(abi_vtable.SVC_WORLD_WRITE)
         assert required_cap_for_op(abi_vtable.SVC_WORLD_WRITE, marrow.OP_WW_CHUNK_FORCE) == ww_bit
         assert required_cap_for_op(abi_vtable.SVC_WORLD_WRITE, marrow.OP_WW_COMPONENT_INTERN) == ww_bit
         assert required_cap_for_op(abi_vtable.SVC_WORLD_WRITE, marrow.OP_WW_SET_DAMAGE_OUT) == ww_bit
-        assert required_cap_for_op(abi_vtable.SVC_WORLD_WRITE, 0x0817u32) == 0u64
+        assert required_cap_for_op(abi_vtable.SVC_WORLD_WRITE, marrow.OP_WW_REDSTONE_SET) == ww_bit
+        assert required_cap_for_op(abi_vtable.SVC_WORLD_WRITE, 0x081Cu32) == 0u64
         RtC.mrt_slot_caps_set(slot, abi_vtable.SVC_ALL_MASK & (~ww_bit), BMOD_SLOT_FLAG_ACTIVE)
         assert mrt_svc_dispatch(abi_vtable.SVC_WORLD_WRITE, 0u64, slot, marrow.OP_WW_SET_DAMAGE_OUT, in_addr, 0u32, out_addr, 256u32) == abi_vtable.SVC_ERR_DENIED
         RtC.mrt_slot_caps_set(slot, ww_bit, BMOD_SLOT_FLAG_ACTIVE | BMOD_SLOT_FLAG_QUARANTINED)
@@ -4653,7 +4655,7 @@ test "v38_core_command_cancel_and_damage_out_dispatch" {
         assert lt_raw_mrt_call(abi_vtable.SVC_WORLD_WRITE, slot, marrow.OP_WW_SET_DAMAGE_OUT, bad_in1, mut empty_out) == abi_vtable.SVC_ERR_BAD_ARG
         assert lt_raw_mrt_call(abi_vtable.SVC_WORLD_WRITE, slot, marrow.OP_WW_CHUNK_FORCE, empty_in, mut empty_out) == abi_vtable.SVC_ERR_BAD_ARG
         assert lt_raw_mrt_call(abi_vtable.SVC_WORLD_WRITE, slot, marrow.OP_WW_COMPONENT_INTERN, empty_in, mut empty_out) == abi_vtable.SVC_ERR_BAD_ARG
-        assert lt_raw_mrt_call(abi_vtable.SVC_WORLD_WRITE, slot, 0x0817u32, empty_in, mut empty_out) == abi_vtable.SVC_ERR_UNKNOWN_OP
+        assert lt_raw_mrt_call(abi_vtable.SVC_WORLD_WRITE, slot, 0x081Cu32, empty_in, mut empty_out) == abi_vtable.SVC_ERR_UNKNOWN_OP
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, live_cmd.len().to_u32())
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, live_cmd)
         assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_COMMAND_TEXT, empty_in, mut tiny_out) == abi_vtable.SVC_ERR_TOO_SMALL

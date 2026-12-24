@@ -2002,6 +2002,12 @@ pub layer BmodUiLayer(ctx: VtableCallCtx): Ui needs { VtableInvoker } {
         }
         bmod_call_bool_str(ctx, abi_vtable.SVC_UI, OP_UI_SEND_CHAT, text)
     }
+    fn close_local_screen() -> bool {
+        if !bmod_can_call(ctx, abi_vtable.SVC_UI) {
+            return false
+        }
+        bmod_call_bool(ctx, abi_vtable.SVC_UI, OP_UI_CLOSE_LOCAL_SCREEN, "")
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2406,6 +2412,56 @@ pub layer BmodWorldReadLayer(ctx: VtableCallCtx): WorldRead needs { VtableInvoke
         wire.put_u64_le(mut req, 0u64, player_id)
         clamp_hotbar_slot(bmod_call_u32(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_PLAYER_SELECTED_SLOT, req))
     }
+    fn player_pose(player_id: u32) -> Option<(Vec3d, f32, f32)> {
+        if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_READ) {
+            return .None
+        }
+        let req: [u8; 4] = [0u8; 4]
+        wire.put_u32_le(mut req, 0u64, player_id)
+        let out: [u8; 33] = [0u8; 33]
+        let .Some(n) = bmod_call_fixed(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_PLAYER_POSE, req, mut out) else {
+            return .None
+        }
+        if n < 33u64 || out[0u64] == 0u8 {
+            return .None
+        }
+        let pos: Vec3d = Vec3d {
+            x: f64.from_bits(wire.get_u64_le(out, 1u64))
+            y: f64.from_bits(wire.get_u64_le(out, 9u64))
+            z: f64.from_bits(wire.get_u64_le(out, 17u64))
+        }
+        .Some((pos, f32.from_bits(wire.get_u32_le(out, 25u64)), f32.from_bits(wire.get_u32_le(out, 29u64))))
+    }
+    fn player_uuid(player_id: u32) -> Option<(u64, u64)> {
+        if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_READ) {
+            return .None
+        }
+        let req: [u8; 4] = [0u8; 4]
+        wire.put_u32_le(mut req, 0u64, player_id)
+        let out: [u8; 17] = [0u8; 17]
+        let .Some(n) = bmod_call_fixed(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_PLAYER_UUID, req, mut out) else {
+            return .None
+        }
+        if n < 17u64 || out[0u64] == 0u8 {
+            return .None
+        }
+        .Some((wire.get_u64_le(out, 1u64), wire.get_u64_le(out, 9u64)))
+    }
+    fn player_xp(player_id: u32) -> (i32, f32, i32) {
+        if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_READ) {
+            return (0i32, 0.0f32, 0i32)
+        }
+        let req: [u8; 4] = [0u8; 4]
+        wire.put_u32_le(mut req, 0u64, player_id)
+        let out: [u8; 12] = [0u8; 12]
+        let .Some(n) = bmod_call_fixed(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_PLAYER_XP, req, mut out) else {
+            return (0i32, 0.0f32, 0i32)
+        }
+        if n < 12u64 {
+            return (0i32, 0.0f32, 0i32)
+        }
+        (wire.get_i32_le(out, 0u64), f32.from_bits(wire.get_u32_le(out, 4u64)), wire.get_i32_le(out, 8u64))
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2806,6 +2862,73 @@ pub layer BmodWorldWriteLayer(ctx: VtableCallCtx): WorldWrite needs { VtableInvo
         }
         let req: Vec<u8> = encode_component_intern_req(meta_id, payload)
         bmod_call_bool(ctx, abi_vtable.SVC_WORLD_WRITE, OP_WW_COMPONENT_INTERN, req.view_of())
+    }
+    fn player_add_xp(player_id: u32, delta_points: i32) -> i32 {
+        if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {
+            return 0i32
+        }
+        let req: [u8; 8] = [0u8; 8]
+        wire.put_u32_le(mut req, 0u64, player_id)
+        wire.put_i32_le(mut req, 4u64, delta_points)
+        bmod_call_i32(ctx, abi_vtable.SVC_WORLD_WRITE, OP_WW_PLAYER_ADD_XP, req)
+    }
+    fn player_teleport(player_id: u32, dim: i32, pos: Vec3d, yaw: f32, pitch: f32) -> bool {
+        if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {
+            return false
+        }
+        let req: [u8; 40] = [0u8; 40]
+        wire.put_u32_le(mut req, 0u64, player_id)
+        wire.put_i32_le(mut req, 4u64, dim)
+        wire.put_u64_le(mut req, 8u64, pos.x.to_bits())
+        wire.put_u64_le(mut req, 16u64, pos.y.to_bits())
+        wire.put_u64_le(mut req, 24u64, pos.z.to_bits())
+        wire.put_u32_le(mut req, 32u64, yaw.to_bits())
+        wire.put_u32_le(mut req, 36u64, pitch.to_bits())
+        bmod_call_bool(ctx, abi_vtable.SVC_WORLD_WRITE, OP_WW_PLAYER_TELEPORT, req)
+    }
+    fn player_set_move(
+        player_id: u32,
+        flags: u32,
+        fly_speed: f32,
+        walk_mult: f32,
+        step_h: f32,
+        vx: f32,
+        vy: f32,
+        vz: f32,
+    ) -> bool {
+        if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {
+            return false
+        }
+        let req: [u8; 32] = [0u8; 32]
+        wire.put_u32_le(mut req, 0u64, player_id)
+        wire.put_u32_le(mut req, 4u64, flags)
+        wire.put_u32_le(mut req, 8u64, fly_speed.to_bits())
+        wire.put_u32_le(mut req, 12u64, walk_mult.to_bits())
+        wire.put_u32_le(mut req, 16u64, step_h.to_bits())
+        wire.put_u32_le(mut req, 20u64, vx.to_bits())
+        wire.put_u32_le(mut req, 24u64, vy.to_bits())
+        wire.put_u32_le(mut req, 28u64, vz.to_bits())
+        bmod_call_bool(ctx, abi_vtable.SVC_WORLD_WRITE, OP_WW_PLAYER_SET_MOVE, req)
+    }
+    fn entity_despawn(id: ai.EntityId) -> bool {
+        if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {
+            return false
+        }
+        let req: [u8; 8] = [0u8; 8]
+        wire.put_u64_le(mut req, 0u64, id.bits)
+        bmod_call_bool(ctx, abi_vtable.SVC_WORLD_WRITE, OP_WW_ENTITY_DESPAWN, req)
+    }
+    fn redstone_set(dim: i32, x: i32, y: i32, z: i32, power: u8) {
+        if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_WRITE) {
+            return
+        }
+        let req: [u8; 17] = [0u8; 17]
+        wire.put_i32_le(mut req, 0u64, dim)
+        wire.put_i32_le(mut req, 4u64, x)
+        wire.put_i32_le(mut req, 8u64, y)
+        wire.put_i32_le(mut req, 12u64, z)
+        req[16u64] = power
+        bmod_call_void(ctx, abi_vtable.SVC_WORLD_WRITE, OP_WW_REDSTONE_SET, req)
     }
 }
 

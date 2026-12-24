@@ -3312,6 +3312,15 @@ pub layer RuntimeWorldRead(h: u64): marrow.WorldRead needs { sys.SysC } {
         defer std.hot.box_put<HostBridge>(h, move b)
         svc_wr_player_selected_slot(b, player_id)
     }
+    fn player_pose(player_id: u32) -> Option<(marrow.Vec3d, f32, f32)> {
+        provide { RuntimeWorld(h) } { RtWorld.player_pose(player_id) }
+    }
+    fn player_uuid(player_id: u32) -> Option<(u64, u64)> {
+        provide { RuntimeWorld(h) } { RtWorld.player_uuid(player_id) }
+    }
+    fn player_xp(player_id: u32) -> (i32, f32, i32) {
+        provide { RuntimeWorld(h) } { RtWorld.player_xp(player_id) }
+    }
 }
 
 /// Live capability-split implementation of `marrow.WorldWrite` (`SVC_WORLD_WRITE`, 19 methods).
@@ -3599,6 +3608,30 @@ pub layer RuntimeWorldWrite(h: u64): marrow.WorldWrite needs { sys.SysC } {
         let b: HostBridge = std.hot.box_take<HostBridge>(h)
         defer std.hot.box_put<HostBridge>(h, move b)
         svc_ww_component_intern(mut b, meta_id, payload)
+    }
+    fn player_add_xp(player_id: u32, delta_points: i32) -> i32 {
+        provide { RuntimeWorld(h) } { RtWorld.player_add_xp(player_id, delta_points) }
+    }
+    fn player_teleport(player_id: u32, dim: i32, pos: marrow.Vec3d, yaw: f32, pitch: f32) -> bool {
+        provide { RuntimeWorld(h) } { RtWorld.player_teleport(player_id, dim, pos, yaw, pitch) }
+    }
+    fn player_set_move(
+        player_id: u32,
+        flags: u32,
+        fly_speed: f32,
+        walk_mult: f32,
+        step_h: f32,
+        vx: f32,
+        vy: f32,
+        vz: f32,
+    ) -> bool {
+        provide { RuntimeWorld(h) } { RtWorld.player_set_move(player_id, flags, fly_speed, walk_mult, step_h, vx, vy, vz) }
+    }
+    fn entity_despawn(id: ai.EntityId) -> bool {
+        provide { RuntimeWorld(h) } { RtWorld.entity_despawn(id) }
+    }
+    fn redstone_set(dim: i32, x: i32, y: i32, z: i32, power: u8) {
+        provide { RuntimeWorld(h) } { RtWorld.redstone_set(dim, x, y, z, power) }
     }
 }
 

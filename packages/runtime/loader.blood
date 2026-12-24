@@ -5106,6 +5106,38 @@ priv fn svc_dispatch_world_read(
         let player_id: u64 = wire.get_u64_le(in_bytes, 0u64)
         let slot: u32 = provide { RuntimeWorldRead(bh) } { marrow.WorldRead.player_selected_slot(player_id) }
         svc_reply_u32(out_ptr, out_cap, slot)
+    } else if op == marrow.OP_WR_PLAYER_POSE {
+        if in_bytes.len() != 4u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        let pid: u32 = wire.get_u32_le(in_bytes, 0u64)
+        let out_buf: [u8; 33] = [0u8; 33]
+        if (provide { RuntimeWorldRead(bh) } { marrow.WorldRead.player_pose(pid) }) is .Some((pos, yaw, pitch)) {
+            out_buf[0u64] = 1u8
+            wire.put_u64_le(mut out_buf, 1u64, pos.x.to_bits())
+            wire.put_u64_le(mut out_buf, 9u64, pos.y.to_bits())
+            wire.put_u64_le(mut out_buf, 17u64, pos.z.to_bits())
+            wire.put_u32_le(mut out_buf, 25u64, yaw.to_bits())
+            wire.put_u32_le(mut out_buf, 29u64, pitch.to_bits())
+        }
+        svc_reply_bytes(out_ptr, out_cap, out_buf)
+    } else if op == marrow.OP_WR_PLAYER_UUID {
+        if in_bytes.len() != 4u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        let pid: u32 = wire.get_u32_le(in_bytes, 0u64)
+        let out_buf: [u8; 17] = [0u8; 17]
+        if (provide { RuntimeWorldRead(bh) } { marrow.WorldRead.player_uuid(pid) }) is .Some((hi, lo)) {
+            out_buf[0u64] = 1u8
+            wire.put_u64_le(mut out_buf, 1u64, hi)
+            wire.put_u64_le(mut out_buf, 9u64, lo)
+        }
+        svc_reply_bytes(out_ptr, out_cap, out_buf)
+    } else if op == marrow.OP_WR_PLAYER_XP {
+        if in_bytes.len() != 4u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        let pid: u32 = wire.get_u32_le(in_bytes, 0u64)
+        let (lvl, prog, tot): (i32, f32, i32) = provide { RuntimeWorldRead(bh) } { marrow.WorldRead.player_xp(pid) }
+        let out_buf: [u8; 12] = [0u8; 12]
+        wire.put_i32_le(mut out_buf, 0u64, lvl)
+        wire.put_u32_le(mut out_buf, 4u64, prog.to_bits())
+        wire.put_i32_le(mut out_buf, 8u64, tot)
+        svc_reply_bytes(out_ptr, out_cap, out_buf)
     } else {
         abi_vtable.SVC_ERR_UNKNOWN_OP
     }
@@ -5573,6 +5605,61 @@ priv fn svc_dispatch_world_write(
         rtw_set_damage_out(mut b, amount)
         std.hot.box_put<HostBridge>(bh, move b)
         abi_vtable.SVC_ERR_OK
+    } else if op == marrow.OP_WW_PLAYER_ADD_XP {
+        if in_bytes.len() != 8u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        if out_cap < 4u32 { return abi_vtable.SVC_ERR_TOO_SMALL }
+        let pid: u32 = wire.get_u32_le(in_bytes, 0u64)
+        let delta: i32 = wire.get_i32_le(in_bytes, 4u64)
+        let tot: i32 = provide { RuntimeWorldWrite(bh) } { marrow.WorldWrite.player_add_xp(pid, delta) }
+        svc_reply_i32(out_ptr, out_cap, tot)
+    } else if op == marrow.OP_WW_PLAYER_TELEPORT {
+        if in_bytes.len() != 40u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        if out_cap < 1u32 { return abi_vtable.SVC_ERR_TOO_SMALL }
+        let pid: u32 = wire.get_u32_le(in_bytes, 0u64)
+        let dim: i32 = wire.get_i32_le(in_bytes, 4u64)
+        let pos: marrow.Vec3d = marrow.Vec3d {
+            x: f64.from_bits(wire.get_u64_le(in_bytes, 8u64))
+            y: f64.from_bits(wire.get_u64_le(in_bytes, 16u64))
+            z: f64.from_bits(wire.get_u64_le(in_bytes, 24u64))
+        }
+        let yaw: f32 = f32.from_bits(wire.get_u32_le(in_bytes, 32u64))
+        let pitch: f32 = f32.from_bits(wire.get_u32_le(in_bytes, 36u64))
+        let ok: bool = provide { RuntimeWorldWrite(bh) } { marrow.WorldWrite.player_teleport(pid, dim, pos, yaw, pitch) }
+        svc_reply_bool(out_ptr, out_cap, ok)
+    } else if op == marrow.OP_WW_PLAYER_SET_MOVE {
+        if in_bytes.len() != 32u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        if out_cap < 1u32 { return abi_vtable.SVC_ERR_TOO_SMALL }
+        let ok: bool = provide { RuntimeWorldWrite(bh) } {
+            marrow.WorldWrite.player_set_move(
+                wire.get_u32_le(in_bytes, 0u64),
+                wire.get_u32_le(in_bytes, 4u64),
+                f32.from_bits(wire.get_u32_le(in_bytes, 8u64)),
+                f32.from_bits(wire.get_u32_le(in_bytes, 12u64)),
+                f32.from_bits(wire.get_u32_le(in_bytes, 16u64)),
+                f32.from_bits(wire.get_u32_le(in_bytes, 20u64)),
+                f32.from_bits(wire.get_u32_le(in_bytes, 24u64)),
+                f32.from_bits(wire.get_u32_le(in_bytes, 28u64)),
+            )
+        }
+        svc_reply_bool(out_ptr, out_cap, ok)
+    } else if op == marrow.OP_WW_ENTITY_DESPAWN {
+        if in_bytes.len() != 8u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        if out_cap < 1u32 { return abi_vtable.SVC_ERR_TOO_SMALL }
+        let eid: ai.EntityId = ai.EntityId { bits: wire.get_u64_le(in_bytes, 0u64) }
+        let ok: bool = provide { RuntimeWorldWrite(bh) } { marrow.WorldWrite.entity_despawn(eid) }
+        svc_reply_bool(out_ptr, out_cap, ok)
+    } else if op == marrow.OP_WW_REDSTONE_SET {
+        if in_bytes.len() != 17u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        provide { RuntimeWorldWrite(bh) } {
+            marrow.WorldWrite.redstone_set(
+                wire.get_i32_le(in_bytes, 0u64),
+                wire.get_i32_le(in_bytes, 4u64),
+                wire.get_i32_le(in_bytes, 8u64),
+                wire.get_i32_le(in_bytes, 12u64),
+                in_bytes[16u64],
+            )
+        }
+        abi_vtable.SVC_ERR_OK
     } else {
         abi_vtable.SVC_ERR_UNKNOWN_OP
     }
@@ -5879,12 +5966,20 @@ priv fn svc_dispatch_decoded(
             || op == marrow.OP_UI_GUI_SCREEN_ID
             || op == marrow.OP_UI_SET_CLIPBOARD
             || op == marrow.OP_UI_SEND_CHAT
+            || op == marrow.OP_UI_CLOSE_LOCAL_SCREEN
         {
             if bh == 0u64 {
                 return abi_vtable.SVC_ERR_UNSUPPORTED
             }
             return if false {
                 abi_vtable.SVC_ERR_UNKNOWN_OP
+            } else if op == marrow.OP_UI_CLOSE_LOCAL_SCREEN {
+                if in_bytes.len() != 0u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+                if out_cap < 1u32 { return abi_vtable.SVC_ERR_TOO_SMALL }
+                let b: HostBridge = std.hot.box_take<HostBridge>(bh)
+                let ok: bool = rtw_close_screen(mut b)
+                std.hot.box_put<HostBridge>(bh, move b)
+                svc_reply_bool(out_ptr, out_cap, ok)
             } else if op == marrow.OP_UI_GUI_SCREEN_OPEN {
                 if in_bytes.len() != 0u64 { return abi_vtable.SVC_ERR_BAD_ARG }
                 let b: HostBridge = std.hot.box_take<HostBridge>(bh)

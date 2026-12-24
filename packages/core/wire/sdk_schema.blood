@@ -49,10 +49,10 @@ pub struct SdkSchema {
     pub ops: Vec<SdkOpSpec>
 }
 
-/// Returns the canonical Marrow SDK v3 schema (11 services, 136 opcodes).
+/// Returns the canonical Marrow SDK v3 schema (11 services, 145 opcodes).
 pub fn canonical_sdk_schema() -> SdkSchema {
     let svcs: Vec<SdkServiceSpec> = Vec.with_capacity<SdkServiceSpec>(11u64)
-    let ops: Vec<SdkOpSpec> = Vec.with_capacity<SdkOpSpec>(136u64)
+    let ops: Vec<SdkOpSpec> = Vec.with_capacity<SdkOpSpec>(145u64)
     svcs.push(SdkServiceSpec { id: 0u32, name: "Core", side: .Common, cap_bit: 1u64 << 0u64, op_count: 17u32 })
     ops.push(SdkOpSpec { svc_id: 0u32, local_idx: 1u32, name: "OP_CORE_TICK" })
     ops.push(SdkOpSpec { svc_id: 0u32, local_idx: 2u32, name: "OP_CORE_DT" })
@@ -94,7 +94,7 @@ pub fn canonical_sdk_schema() -> SdkSchema {
     ops.push(SdkOpSpec { svc_id: 4u32, local_idx: 2u32, name: "OP_ADMIN_SET_WEATHER" })
     ops.push(SdkOpSpec { svc_id: 4u32, local_idx: 3u32, name: "OP_ADMIN_SET_TIME" })
     ops.push(SdkOpSpec { svc_id: 4u32, local_idx: 4u32, name: "OP_ADMIN_BROADCAST" })
-    svcs.push(SdkServiceSpec { id: 5u32, name: "Ui", side: .Client, cap_bit: 1u64 << 5u64, op_count: 37u32 })
+    svcs.push(SdkServiceSpec { id: 5u32, name: "Ui", side: .Client, cap_bit: 1u64 << 5u64, op_count: 38u32 })
     ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 1u32, name: "OP_UI_VIEWPORT" })
     ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 2u32, name: "OP_UI_TOKENS" })
     ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 3u32, name: "OP_UI_MEASURE_TEXT" })
@@ -132,6 +132,7 @@ pub fn canonical_sdk_schema() -> SdkSchema {
     ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 35u32, name: "OP_UI_GUI_SCREEN_ID" })
     ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 36u32, name: "OP_UI_SET_CLIPBOARD" })
     ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 37u32, name: "OP_UI_SEND_CHAT" })
+    ops.push(SdkOpSpec { svc_id: 5u32, local_idx: 38u32, name: "OP_UI_CLOSE_LOCAL_SCREEN" })
     svcs.push(SdkServiceSpec { id: 6u32, name: "Gpu", side: .Client, cap_bit: 1u64 << 6u64, op_count: 16u32 })
     ops.push(SdkOpSpec { svc_id: 6u32, local_idx: 1u32, name: "OP_GPU_MESH_REGISTER" })
     ops.push(SdkOpSpec { svc_id: 6u32, local_idx: 2u32, name: "OP_GPU_MESH_DRAW_INSTANCED" })
@@ -149,7 +150,7 @@ pub fn canonical_sdk_schema() -> SdkSchema {
     ops.push(SdkOpSpec { svc_id: 6u32, local_idx: 14u32, name: "OP_GPU_TEX_UPLOAD_RGBA8" })
     ops.push(SdkOpSpec { svc_id: 6u32, local_idx: 15u32, name: "OP_GPU_MESH_BIND_TEX" })
     ops.push(SdkOpSpec { svc_id: 6u32, local_idx: 16u32, name: "OP_GPU_CAMERA_POSE" })
-    svcs.push(SdkServiceSpec { id: 7u32, name: "WorldRead", side: .Common, cap_bit: 1u64 << 7u64, op_count: 15u32 })
+    svcs.push(SdkServiceSpec { id: 7u32, name: "WorldRead", side: .Common, cap_bit: 1u64 << 7u64, op_count: 18u32 })
     ops.push(SdkOpSpec { svc_id: 7u32, local_idx: 1u32, name: "OP_WR_GET_BLOCK" })
     ops.push(SdkOpSpec { svc_id: 7u32, local_idx: 2u32, name: "OP_WR_IS_LOADED" })
     ops.push(SdkOpSpec { svc_id: 7u32, local_idx: 3u32, name: "OP_WR_RAYCAST" })
@@ -165,7 +166,10 @@ pub fn canonical_sdk_schema() -> SdkSchema {
     ops.push(SdkOpSpec { svc_id: 7u32, local_idx: 13u32, name: "OP_WR_PLAYER_DIM" })
     ops.push(SdkOpSpec { svc_id: 7u32, local_idx: 14u32, name: "OP_WR_PORT_QUERY_NEIGHBOR" })
     ops.push(SdkOpSpec { svc_id: 7u32, local_idx: 15u32, name: "OP_WR_PLAYER_SELECTED_SLOT" })
-    svcs.push(SdkServiceSpec { id: 8u32, name: "WorldWrite", side: .Server, cap_bit: 1u64 << 8u64, op_count: 22u32 })
+    ops.push(SdkOpSpec { svc_id: 7u32, local_idx: 16u32, name: "OP_WR_PLAYER_POSE" })
+    ops.push(SdkOpSpec { svc_id: 7u32, local_idx: 17u32, name: "OP_WR_PLAYER_UUID" })
+    ops.push(SdkOpSpec { svc_id: 7u32, local_idx: 18u32, name: "OP_WR_PLAYER_XP" })
+    svcs.push(SdkServiceSpec { id: 8u32, name: "WorldWrite", side: .Server, cap_bit: 1u64 << 8u64, op_count: 27u32 })
     ops.push(SdkOpSpec { svc_id: 8u32, local_idx: 1u32, name: "OP_WW_SET_BLOCK" })
     ops.push(SdkOpSpec { svc_id: 8u32, local_idx: 2u32, name: "OP_WW_FILL_BOX" })
     ops.push(SdkOpSpec { svc_id: 8u32, local_idx: 3u32, name: "OP_WW_SPAWN_ENTITY" })
@@ -188,6 +192,11 @@ pub fn canonical_sdk_schema() -> SdkSchema {
     ops.push(SdkOpSpec { svc_id: 8u32, local_idx: 20u32, name: "OP_WW_CHUNK_FORCE" })
     ops.push(SdkOpSpec { svc_id: 8u32, local_idx: 21u32, name: "OP_WW_COMPONENT_INTERN" })
     ops.push(SdkOpSpec { svc_id: 8u32, local_idx: 22u32, name: "OP_WW_SET_DAMAGE_OUT" })
+    ops.push(SdkOpSpec { svc_id: 8u32, local_idx: 23u32, name: "OP_WW_PLAYER_ADD_XP" })
+    ops.push(SdkOpSpec { svc_id: 8u32, local_idx: 24u32, name: "OP_WW_PLAYER_TELEPORT" })
+    ops.push(SdkOpSpec { svc_id: 8u32, local_idx: 25u32, name: "OP_WW_PLAYER_SET_MOVE" })
+    ops.push(SdkOpSpec { svc_id: 8u32, local_idx: 26u32, name: "OP_WW_ENTITY_DESPAWN" })
+    ops.push(SdkOpSpec { svc_id: 8u32, local_idx: 27u32, name: "OP_WW_REDSTONE_SET" })
     svcs.push(SdkServiceSpec { id: 9u32, name: "Save", side: .Common, cap_bit: 1u64 << 9u64, op_count: 5u32 })
     ops.push(SdkOpSpec { svc_id: 9u32, local_idx: 1u32, name: "OP_SAVE_SAVE_BLOB" })
     ops.push(SdkOpSpec { svc_id: 9u32, local_idx: 2u32, name: "OP_SAVE_LOAD_BLOB" })
@@ -264,6 +273,60 @@ priv fn sdk_push_hex4(mut out: std.bytes.Bytes, val: u32) {
     out.push_byte(hex[(val & 0xFu32).to_u64()])
 }
 
+priv fn sdk_fnv_byte(mut h: u64, b: u8) {
+    h = (h ^ b.to_u64()).wrapping_mul(0x0000_0100_0000_01B3u64)
+}
+
+priv fn sdk_fnv_u64(mut h: u64, v: u64) {
+    let i: u64 = 0u64
+    while i < 8u64 {
+        sdk_fnv_byte(mut h, ((v >> (i * 8u64)) & 0xFFu64).to_u8())
+        i += 1u64
+    }
+}
+
+priv fn sdk_fnv_str(mut h: u64, s: str) {
+    let raw: [u8] = s
+    sdk_fnv_u64(mut h, raw.len())
+    let i: u64 = 0u64
+    while i < raw.len() {
+        sdk_fnv_byte(mut h, raw[i])
+        i += 1u64
+    }
+}
+
+/// Computes a deterministic 64-bit FNV-1a fingerprint over every service and opcode in `schema`.
+///
+/// Any added, removed, renamed, reordered, or side-changed service/opcode changes this hash
+/// automatically so callers never rely solely on remembering to bump a version integer.
+pub fn sdk_schema_hash(schema: SdkSchema) -> u64 {
+    let h: u64 = 0xCBF2_9CE4_8422_2325u64
+    sdk_fnv_u64(mut h, schema.services.len())
+    let si: u64 = 0u64
+    while si < schema.services.len() {
+        sdk_fnv_u64(mut h, schema.services[si].id.to_u64())
+        sdk_fnv_str(mut h, schema.services[si].name)
+        let side_tag: u8 = match schema.services[si].side {
+            .Common => 0u8,
+            .Client => 1u8,
+            .Server => 2u8,
+        }
+        sdk_fnv_byte(mut h, side_tag)
+        sdk_fnv_u64(mut h, schema.services[si].cap_bit)
+        sdk_fnv_u64(mut h, schema.services[si].op_count.to_u64())
+        si += 1u64
+    }
+    sdk_fnv_u64(mut h, schema.ops.len())
+    let oi: u64 = 0u64
+    while oi < schema.ops.len() {
+        sdk_fnv_u64(mut h, schema.ops[oi].svc_id.to_u64())
+        sdk_fnv_u64(mut h, schema.ops[oi].local_idx.to_u64())
+        sdk_fnv_str(mut h, schema.ops[oi].name)
+        oi += 1u64
+    }
+    h
+}
+
 /// Emits `packages/sdk/opcodes_gen.blood` from a validated `SdkSchema`.
 pub fn emit_sdk_opcodes(schema: SdkSchema) -> str {
     let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(16384u64)
@@ -286,7 +349,9 @@ pub fn emit_sdk_opcodes(schema: SdkSchema) -> str {
     }
     out.push_str("\n/// Total number of canonical SDK v3 opcodes across all services.\npub const SDK_OP_COUNT: u32 = ")
     out.push_u64(schema.ops.len())
-    out.push_str("u32\n\n")
+    out.push_str("u32\n\n/// Deterministic 64-bit FNV-1a fingerprint of the canonical SDK v3 service and opcode schema.\npub const SDK_SCHEMA_HASH: u64 = 0x")
+    out.push_hex(sdk_schema_hash(schema), 16u64, std.enc.Case.Upper)
+    out.push_str("u64\n\n")
     out.push_str("/// Returns the service group ID encoded in the upper bits of `op` (`op >> 8`).\n")
     out.push_str("pub fn op_service_id(op: u32) -> u32 {\n    op >> 8u32\n}\n\n")
     out.push_str("/// Returns the local method index encoded in the low byte of `op` (`op & 0xFF`).\n")
@@ -316,10 +381,12 @@ pub fn emit_sdk_opcodes(schema: SdkSchema) -> str {
 test "canonical_sdk_schema_validates_and_emits_136_opcodes" {
     let schema: SdkSchema = canonical_sdk_schema()
     assert schema.services.len() == 11u64
-    assert validate_sdk_schema(schema) == .Ok(136u32)
+    assert validate_sdk_schema(schema) == .Ok(145u32)
+    assert sdk_schema_hash(schema) != 0u64
     let emitted: str = emit_sdk_opcodes(schema)
     assert emitted.contains("pub const OP_CORE_TICK: u32 = 0x0001u32")
     assert emitted.contains("pub const OP_GPU_MESH_BIND_TEX: u32 = 0x060Fu32")
     assert emitted.contains("pub const OP_DATA_READ_CLOT_SECTION: u32 = 0x0A05u32")
-    assert emitted.contains("pub const SDK_OP_COUNT: u32 = 136u32")
+    assert emitted.contains("pub const SDK_OP_COUNT: u32 = 145u32")
+    assert emitted.contains("pub const SDK_SCHEMA_HASH: u64 = 0x")
 }

@@ -729,7 +729,7 @@ priv fn push_bmod_shim_prelude(
     push_hex_u32(mut b, 0x4D56_5431u32)
     b.push_str("u32\n")
     b.push_str("/// Binary vtable ABI version matching `abi_vtable.ABI_VTABLE_VERSION` and `wire.ABI_VERSION`.\n")
-    b.push_str("pub const BMOD_ABI_VERSION: u32 = 1u32\n")
+    b.push_str("pub const BMOD_ABI_VERSION: u32 = 3u32\n")
     b.push_str("/// Exact byte size of `BmodHeader` (`88` bytes, zero implicit padding).\n")
     b.push_str("pub const BMOD_HEADER_SIZE: u32 = 88u32\n")
     b.push_str("/// Exact byte size of `BmodHeader` as `u64`.\n")

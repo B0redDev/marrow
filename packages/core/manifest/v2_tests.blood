@@ -561,7 +561,7 @@ test "emit_bmod_entry_shim matches dynload.c and abi_vtable contract" {
     assert shim.contains("@export(\"bmod_entry\")")
     assert shim.contains("pub fn bmod_entry(op: u64, a0: u64, a1: u64) -> i64")
     assert shim.contains("pub const BMOD_MAGIC: u32 = 0x4d565431u32")
-    assert shim.contains("pub const BMOD_ABI_VERSION: u32 = 1u32")
+    assert shim.contains("pub const BMOD_ABI_VERSION: u32 = 3u32")
     assert shim.contains("pub const BMOD_HEADER_SIZE: u32 = 88u32")
     assert shim.contains("pub const BMOD_VTABLE_SIZE: u32 = 152u32")
     assert shim.contains("pub const BMOD_HOOKS_MASK: u64 = 0x0000000000000044u64")

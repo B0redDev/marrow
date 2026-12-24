@@ -33,7 +33,7 @@ namespace abi_vtable
 pub const ABI_VTABLE_MAGIC: u32 = 0x4D56_5431u32
 
 /// Current binary vtable ABI version (`1`, matching `wire.ABI_VERSION`).
-pub const ABI_VTABLE_VERSION: u32 = 1u32
+pub const ABI_VTABLE_VERSION: u32 = 3u32
 
 /// Exported C symbol name resolved by `msys_dyn_load_slot` in every `.bmod` library.
 pub const BMOD_ENTRY_SYMBOL: str = "bmod_entry"

@@ -149,6 +149,8 @@ pub const OP_UI_GUI_SCREEN_ID: u32 = 0x0523u32
 pub const OP_UI_SET_CLIPBOARD: u32 = 0x0524u32
 /// Generated SDK vtable opcode for `OP_UI_SEND_CHAT`.
 pub const OP_UI_SEND_CHAT: u32 = 0x0525u32
+/// Generated SDK vtable opcode for `OP_UI_CLOSE_LOCAL_SCREEN`.
+pub const OP_UI_CLOSE_LOCAL_SCREEN: u32 = 0x0526u32
 /// Generated SDK vtable opcode for `OP_GPU_MESH_REGISTER`.
 pub const OP_GPU_MESH_REGISTER: u32 = 0x0601u32
 /// Generated SDK vtable opcode for `OP_GPU_MESH_DRAW_INSTANCED`.
@@ -211,6 +213,12 @@ pub const OP_WR_PLAYER_DIM: u32 = 0x070Du32
 pub const OP_WR_PORT_QUERY_NEIGHBOR: u32 = 0x070Eu32
 /// Generated SDK vtable opcode for `OP_WR_PLAYER_SELECTED_SLOT`.
 pub const OP_WR_PLAYER_SELECTED_SLOT: u32 = 0x070Fu32
+/// Generated SDK vtable opcode for `OP_WR_PLAYER_POSE`.
+pub const OP_WR_PLAYER_POSE: u32 = 0x0710u32
+/// Generated SDK vtable opcode for `OP_WR_PLAYER_UUID`.
+pub const OP_WR_PLAYER_UUID: u32 = 0x0711u32
+/// Generated SDK vtable opcode for `OP_WR_PLAYER_XP`.
+pub const OP_WR_PLAYER_XP: u32 = 0x0712u32
 /// Generated SDK vtable opcode for `OP_WW_SET_BLOCK`.
 pub const OP_WW_SET_BLOCK: u32 = 0x0801u32
 /// Generated SDK vtable opcode for `OP_WW_FILL_BOX`.
@@ -255,6 +263,16 @@ pub const OP_WW_CHUNK_FORCE: u32 = 0x0814u32
 pub const OP_WW_COMPONENT_INTERN: u32 = 0x0815u32
 /// Generated SDK vtable opcode for `OP_WW_SET_DAMAGE_OUT`.
 pub const OP_WW_SET_DAMAGE_OUT: u32 = 0x0816u32
+/// Generated SDK vtable opcode for `OP_WW_PLAYER_ADD_XP`.
+pub const OP_WW_PLAYER_ADD_XP: u32 = 0x0817u32
+/// Generated SDK vtable opcode for `OP_WW_PLAYER_TELEPORT`.
+pub const OP_WW_PLAYER_TELEPORT: u32 = 0x0818u32
+/// Generated SDK vtable opcode for `OP_WW_PLAYER_SET_MOVE`.
+pub const OP_WW_PLAYER_SET_MOVE: u32 = 0x0819u32
+/// Generated SDK vtable opcode for `OP_WW_ENTITY_DESPAWN`.
+pub const OP_WW_ENTITY_DESPAWN: u32 = 0x081Au32
+/// Generated SDK vtable opcode for `OP_WW_REDSTONE_SET`.
+pub const OP_WW_REDSTONE_SET: u32 = 0x081Bu32
 /// Generated SDK vtable opcode for `OP_SAVE_SAVE_BLOB`.
 pub const OP_SAVE_SAVE_BLOB: u32 = 0x0901u32
 /// Generated SDK vtable opcode for `OP_SAVE_LOAD_BLOB`.
@@ -277,7 +295,10 @@ pub const OP_DATA_CANONICAL_HASH: u32 = 0x0A04u32
 pub const OP_DATA_READ_CLOT_SECTION: u32 = 0x0A05u32
 
 /// Total number of canonical SDK v3 opcodes across all services.
-pub const SDK_OP_COUNT: u32 = 136u32
+pub const SDK_OP_COUNT: u32 = 145u32
+
+/// Deterministic 64-bit FNV-1a fingerprint of the canonical SDK v3 service and opcode schema.
+pub const SDK_SCHEMA_HASH: u64 = 0x7B63D32D936F3EDDu64
 
 /// Returns the service group ID encoded in the upper bits of `op` (`op >> 8`).
 pub fn op_service_id(op: u32) -> u32 {
@@ -297,10 +318,10 @@ pub fn op_count_for_service(svc_id: u32) -> u32 {
         2u32 => 3u32,
         3u32 => 4u32,
         4u32 => 4u32,
-        5u32 => 37u32,
+        5u32 => 38u32,
         6u32 => 16u32,
-        7u32 => 15u32,
-        8u32 => 22u32,
+        7u32 => 18u32,
+        8u32 => 27u32,
         9u32 => 5u32,
         10u32 => 5u32,
         _ => 0u32,

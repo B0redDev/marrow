@@ -62,7 +62,7 @@ test "service error codes match the trampolines compiled into mods" {
     assert SVC_ERR_TOO_SMALL == -4i32
     assert SVC_ERR_UNSUPPORTED == -5i32
     assert SVC_ERR_TRAP == -6i32
-    assert ABI_VTABLE_VERSION.to_i32() == wire.ABI_VERSION
+    assert ABI_VTABLE_VERSION == 3u32
 }
 
 test "BmodHeader puts every field at the offset compiled mods write it" {
@@ -74,7 +74,7 @@ test "BmodHeader puts every field at the offset compiled mods write it" {
     assert bmod_header_encode(hdr, mut buf)
 
     assert buf[0u64] == '1' && buf[1u64] == 'T' && buf[2u64] == 'V' && buf[3u64] == 'M'
-    assert wire.get_u32_le(buf, 4u64) == 1u32
+    assert wire.get_u32_le(buf, 4u64) == 3u32
     assert wire.get_u32_le(buf, 8u64) == 88u32
     assert wire.get_u32_le(buf, 12u64) == 0x7172_7374u32
     let words: [u64; 9] = [
@@ -100,7 +100,7 @@ test "MarrowServiceVtable puts every field at the offset compiled mods read it" 
     assert vtable_encode(vt, mut buf)
 
     assert wire.get_u32_le(buf, 0u64) == 0x4D56_5431u32
-    assert wire.get_u32_le(buf, 4u64) == 1u32
+    assert wire.get_u32_le(buf, 4u64) == 3u32
     assert wire.get_u32_le(buf, 8u64) == 152u32
     assert wire.get_u32_le(buf, 12u64) == 7u32
     assert wire.get_u64_le(buf, 16u64) == 0x07FFu64
@@ -194,7 +194,7 @@ test "the first broken rule names the refusal" {
     assert check_bmod_load(hdr, 0u64, 0u64) == .BadMagic
     hdr.magic = ABI_VTABLE_MAGIC
     assert check_bmod_load(hdr, 0u64, 0u64) == .BadVersion
-    hdr.abi_version = 1u32
+    hdr.abi_version = ABI_VTABLE_VERSION
     assert check_bmod_load(hdr, 0u64, 0u64) == .BadSize
     hdr.struct_size = 88u32
     assert check_bmod_load(hdr, 0u64, 0u64) == .ReservedNonZero

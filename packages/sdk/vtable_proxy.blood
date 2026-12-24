@@ -3341,6 +3341,24 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
             clamp_hotbar_slot(st.players[idx].selected_slot)
         })
     }
+    fn player_pose(player_id: u32) -> Option<(Vec3d, f32, f32)> {
+        std.sync.Shared.with_mutex<SimState, Option<(Vec3d, f32, f32)>>(s, |mut st: SimState| -> Option<(Vec3d, f32, f32)> {
+            let .Some(i) = find_player_idx(st, player_id) else { return .None }
+            .Some((st.players[i].pos, st.players[i].yaw, st.players[i].pitch))
+        })
+    }
+    fn player_uuid(player_id: u32) -> Option<(u64, u64)> {
+        std.sync.Shared.with_mutex<SimState, Option<(u64, u64)>>(s, |mut st: SimState| -> Option<(u64, u64)> {
+            let .Some(i) = find_player_idx(st, player_id) else { return .None }
+            .Some((st.players[i].uuid_hi, st.players[i].uuid_lo))
+        })
+    }
+    fn player_xp(player_id: u32) -> (i32, f32, i32) {
+        std.sync.Shared.with_mutex<SimState, (i32, f32, i32)>(s, |mut st: SimState| -> (i32, f32, i32) {
+            let .Some(i) = find_player_idx(st, player_id) else { return (0i32, 0.0f32, 0i32) }
+            (st.players[i].xp_level, st.players[i].xp_progress, st.players[i].xp_total)
+        })
+    }
 
     // --- 8: WorldWrite ---
     fn set_block(dim: i32, x: i32, y: i32, z: i32, state_id: u32) {
@@ -3737,6 +3755,14 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
             SimPortBus.sync_state(mut st.port_bus, key, owner, resource_hash, meta_id, amount)
         })
     }
+    fn close_local_screen() -> bool {
+        std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool {
+            st.gui_screen_open = false
+            st.gui_screen_id = 0u32
+            st.cursor_grabbed = true
+            true
+        })
+    }
     fn close_screen(_player_id: u32) -> bool {
         std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool {
             st.gui_screen_open = false
@@ -3791,6 +3817,72 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
             st.interned_components.insert(meta_id, copy_slice_to_vec(payload))
             st.interned_component_bytes += n
             true
+        })
+    }
+    fn player_add_xp(player_id: u32, delta_points: i32) -> i32 {
+        std.sync.Shared.with_mutex<SimState, i32>(s, |mut st: SimState| -> i32 {
+            let .Some(i) = find_player_idx(st, player_id) else { return 0i32 }
+            let sum: i64 = st.players[i].xp_total.to_i64() + delta_points.to_i64()
+            let clamped: i32 = if sum <= 0i64 { 0i32 } else if sum > SIM_I32_MAX_I64 { SIM_I32_MAX } else { sum.to_i32() }
+            let (lvl, prog, tot): (i32, f32, i32) = recompute_xp(clamped)
+            st.players[i].xp_level = lvl
+            st.players[i].xp_progress = prog
+            st.players[i].xp_total = tot
+            tot
+        })
+    }
+    fn player_teleport(player_id: u32, dim: i32, pos: Vec3d, yaw: f32, pitch: f32) -> bool {
+        if !std.f64.is_finite(pos.x) || !std.f64.is_finite(pos.y) || !std.f64.is_finite(pos.z)
+            || !std.f32.is_finite(yaw) || !std.f32.is_finite(pitch)
+        {
+            return false
+        }
+        std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool {
+            let .Some(i) = find_player_idx(st, player_id) else { return false }
+            st.players[i].dim = dim
+            st.players[i].pos = pos
+            st.players[i].yaw = yaw
+            st.players[i].pitch = pitch
+            true
+        })
+    }
+    fn player_set_move(
+        player_id: u32,
+        flags: u32,
+        fly_speed: f32,
+        walk_mult: f32,
+        step_h: f32,
+        vx: f32,
+        vy: f32,
+        vz: f32,
+    ) -> bool {
+        std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool {
+            let .Some(i) = find_player_idx(st, player_id) else { return false }
+            st.players[i].move_flags = flags
+            st.players[i].fly_speed = fly_speed
+            st.players[i].walk_mult = walk_mult
+            st.players[i].step_h = step_h
+            st.players[i].thrust_x = vx
+            st.players[i].thrust_y = vy
+            st.players[i].thrust_z = vz
+            true
+        })
+    }
+    fn entity_despawn(id: ai.EntityId) -> bool {
+        std.sync.Shared.with_mutex<SimState, bool>(s, |mut st: SimState| -> bool {
+            ai.EntityWorld.despawn(mut st.entities, id)
+        })
+    }
+    fn redstone_set(dim: i32, x: i32, y: i32, z: i32, power: u8) {
+        let p: u8 = if power > 15u8 { 15u8 } else { power }
+        std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
+            let di: u64 = ensure_dim_idx(mut st, dim)
+            let key: u64 = pack_block_pos(x, y, z)
+            if p == 0u8 {
+                let _ = st.dims[di].redstone.remove(key)
+            } else {
+                st.dims[di].redstone.insert(key, p)
+            }
         })
     }
 

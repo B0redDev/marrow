@@ -192,6 +192,10 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         return (b[i] & 0xFF) | ((b[i + 1] & 0xFF) << 8) | ((b[i + 2] & 0xFF) << 16) | ((b[i + 3] & 0xFF) << 24);
     }
 
+    private static long le64(byte[] b, int i) {
+        return (le32(b, i) & 0xFFFF_FFFFL) | ((le32(b, i + 4) & 0xFFFF_FFFFL) << 32);
+    }
+
     @Override
     public boolean onServerCommand(int opcode, int flags, byte[] payload, int offset, int length) {
         MinecraftServer srv = this.server;
@@ -258,6 +262,46 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
                     Entity target = lvl.getEntity(targetId);
                     if (target instanceof LivingEntity living) {
                         living.hurtServer(lvl, lvl.damageSources().generic(), amount);
+                        yield true;
+                    }
+                }
+                yield false;
+            }
+            case HostAbi.CMD_TELEPORT -> {
+                if (length < 40) {
+                    yield false;
+                }
+                double x = Double.longBitsToDouble(le64(payload, offset));
+                double y = Double.longBitsToDouble(le64(payload, offset + 8));
+                double z = Double.longBitsToDouble(le64(payload, offset + 16));
+                int dim = le32(payload, offset + 24);
+                float yaw = Float.intBitsToFloat(le32(payload, offset + 28));
+                float pitch = Float.intBitsToFloat(le32(payload, offset + 32));
+                int playerId = le32(payload, offset + 36);
+                if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                    || !Float.isFinite(yaw) || !Float.isFinite(pitch)) {
+                    yield false;
+                }
+                ServerLevel dst = levelForDim(dim);
+                if (dst == null) {
+                    yield false;
+                }
+                for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+                    if (playerId == 0 || sp.getId() == playerId) {
+                        yield sp.teleportTo(dst, x, y, z, java.util.Set.of(), yaw, pitch, false);
+                    }
+                }
+                yield false;
+            }
+            case HostAbi.CMD_ENTITY_DESPAWN -> {
+                if (length < 8) {
+                    yield false;
+                }
+                int entityId = le32(payload, offset);
+                for (ServerLevel lvl : srv.getAllLevels()) {
+                    Entity target = lvl.getEntity(entityId);
+                    if (target != null && !(target instanceof ServerPlayer)) {
+                        target.discard();
                         yield true;
                     }
                 }
