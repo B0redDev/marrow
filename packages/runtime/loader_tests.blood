@@ -7202,9 +7202,10 @@ test "world_read_player_selected_slot_dispatch_live_sim_and_zero_alloc" {
         sys.SysC.msys_mem_write(in_full, req_live)
         assert lt_zero_alloc_player_selected_slot(slot, in_full, in_low, in_zero, in_miss, out_addr, uh, bh)
 
-        // Default WorldRead.player_selected_slot body on RuntimeWorldRead returns 0.
+        // Direct RuntimeWorldRead.player_selected_slot matches vtable dispatch (used by fused packs).
         provide { RuntimeWorldRead(bh) } {
-            assert marrow.WorldRead.player_selected_slot(live_eid) == 0u32
+            assert marrow.WorldRead.player_selected_slot(live_eid) == 6u32
+            assert marrow.WorldRead.player_selected_slot(0u64) == 0u32
         }
 
         // Denied / quarantined slot returns SVC_ERR_DENIED.
