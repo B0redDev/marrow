@@ -79,7 +79,7 @@ Use the move to Minecraft `26.4.1` to remove five full problem classes before ex
   - Exit check: C11 strict check and `runtime` concurrency/ring tests pass with independent client and server instances.
 
 ### Phase 3: Evict Mod-Specific Hooks and Open Generic Contracts
-- [ ] **M3.1 Remove mod-specific constants from `VirtualPackV2`.**
+- [x] **M3.1 Remove mod-specific constants from `VirtualPackV2`.**
   - Delete hardcoded `enderio:*` and `mekanism:*` model/texture fallbacks from `VirtualPackV2.java`; move upstream-JAR asset normalization into `packages/agent/importer` at build time.
   - Exit check: `VirtualPackV2Test` and `importer` tests pass; zero mod namespaces remain in `VirtualPackV2.java`.
 - [ ] **M3.2 Replace `VanillaJeiTransferBridge` and add stateful recipe hook.**

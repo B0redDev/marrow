@@ -286,9 +286,6 @@ public final class VirtualPackV2 {
     private static final String LOADER_NEOFORGE_COMPOSITE = "neoforge:composite";
     private static final String LOADER_NEOFORGE_FLUID_CONTAINER = "neoforge:fluid_container";
     private static final String LOADER_NEOFORGE_SEPARATE_TRANSFORMS = "neoforge:separate_transforms";
-    private static final String LOADER_ENDERCORE_MODLOADED = "endercore:modloaded";
-    private static final String LOADER_ENDERIO_FACADES_ITEM = "enderio:facades_item";
-    private static final String PARENT_MEK_NOTHING = "mekanism:block/nothing";
     private static final String PARENT_BUILTIN_ENTITY = "builtin/entity";
     private static final String PARENT_MC_BUILTIN_ENTITY = "minecraft:builtin/entity";
     private static final String PARENT_ITEM_TEMPLATE_SKULL = "item/template_skull";
@@ -304,7 +301,6 @@ public final class VirtualPackV2 {
     private static final String PARENT_MC_ITEM_HANDHELD = "minecraft:item/handheld";
     private static final String PARENT_BLOCK_CUBE_ALL = "block/cube_all";
     private static final String PARENT_MC_BLOCK_CUBE_ALL = "minecraft:block/cube_all";
-    private static final String LOADER_ENDERIO_PAINTED_BLOCK = "enderio:painted_block";
     private static final double MIN_UV_COORD = 0.0;
     private static final double MAX_UV_COORD = 16.0;
     private static final int MAX_OVERRIDE_CHAIN_DEPTH = 32;
@@ -314,13 +310,10 @@ public final class VirtualPackV2 {
     private static final String PATH_MODEL_ITEM_BUCKET = "models/item/bucket.json";
     private static final String PATH_MODEL_BUILTIN_ENTITY = "models/builtin/entity.json";
     private static final String PFX_TEX_LIQUID = "textures/liquid/";
-    private static final String NS_ENDERIO = "enderio";
     private static final String TEX_MC_ITEM_BUCKET = "minecraft:item/bucket";
     private static final String TEX_MC_ITEM_STICK = "minecraft:item/stick";
     private static final String TEX_MC_BLOCK_STONE = "minecraft:block/stone";
     private static final String REL17_BUCKET_EMPTY = "textures/items/bucket_empty.png";
-    private static final String TEX_ENDERIO_CONDUIT_BINDER_BLOCK = "enderio:block/conduit_binder";
-    private static final String TEX_ENDERIO_CONDUIT_BINDER_ITEM = "enderio:item/conduit_binder";
     private static final byte[] SYNTH_NEOFORGE_BUCKET_MODEL = utf8(
         "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"minecraft:item/bucket\"}}"
     );
@@ -6012,10 +6005,6 @@ public final class VirtualPackV2 {
             for (int i = chain.size() - 1; i >= 0; i--) {
                 JsonObj nodeObj = chain.get(i).obj;
                 String parent = nodeObj.getString("parent");
-                String paintedParent = extractPaintedBlockParent(nodeObj, parent);
-                if (paintedParent != null) {
-                    parent = paintedParent;
-                }
                 String vSub = vanillaSubPath(parent);
                 if (vSub != null && isSafePath(vSub)) {
                     outModels.add(vSub);
@@ -6639,10 +6628,6 @@ public final class VirtualPackV2 {
         LinkedHashMap<String, String> mergedTex
     ) {
         String parent = obj.getString("parent");
-        String paintedParent = extractPaintedBlockParent(obj, parent);
-        if (paintedParent != null) {
-            parent = paintedParent;
-        }
         if (parent != null && !parent.isEmpty() && depth < MAX_LEGACY_MODEL_DEPTH && budget[0] > 0) {
             int colon = parent.indexOf(':');
             String pNs = colon < 0 ? NS_MINECRAFT : parent.substring(0, colon);
@@ -7319,8 +7304,7 @@ public final class VirtualPackV2 {
     }
 
     private static boolean isEmptyParentRef(String parent) {
-        return PARENT_MEK_NOTHING.equals(parent)
-            || PARENT_BUILTIN_ENTITY.equals(parent)
+        return PARENT_BUILTIN_ENTITY.equals(parent)
             || PARENT_ITEM_TEMPLATE_SKULL.equals(parent)
             || PARENT_MC_ITEM_TEMPLATE_SKULL.equals(parent);
     }
@@ -7459,12 +7443,9 @@ public final class VirtualPackV2 {
         // 2b. Recursively resolve and flatten composite, modloaded, separate_transforms,
         //     and facades_item models (depth <= 8).
         boolean isComposite = LOADER_NEOFORGE_COMPOSITE.equals(loader) && hasChildren;
-        boolean isModLoaded = LOADER_ENDERCORE_MODLOADED.equals(loader)
-            && (root.get("else") != null || root.get("model") != null || root.get("if") != null || hasChildren);
         boolean isSeparateTransforms = LOADER_NEOFORGE_SEPARATE_TRANSFORMS.equals(loader)
             && (root.get("base") != null || root.getObject("perspectives") != null || hasChildren);
-        boolean isFacadesItem = LOADER_ENDERIO_FACADES_ITEM.equals(loader);
-        if (isComposite || isModLoaded || isSeparateTransforms || isFacadesItem) {
+        if (isComposite || isSeparateTransforms) {
             Set<String> visiting = new HashSet<String>();
             visiting.add(namespace + ":" + path);
             JsonObj flattened = flattenCustomModel(snap, mcVersion, root, namespace, visiting);
@@ -7622,20 +7603,6 @@ public final class VirtualPackV2 {
         return false;
     }
 
-    private static String resolvePaintedBlockTarget(JsonObj obj) {
-        String sub = vanillaSubPath(obj.getString("reference"));
-        if (sub == null || !isSafePath(sub)) {
-            return null;
-        }
-        if (sub.endsWith("_trapdoor")) {
-            return "minecraft:block/" + sub + "_bottom";
-        }
-        if (sub.endsWith("_fence") || sub.endsWith("_wall")) {
-            return "minecraft:block/" + sub + "_post";
-        }
-        return "minecraft:block/" + sub;
-    }
-
     private static byte[] normalizeCustomLoaderModelFor26(
         PublishedSlots pub,
         String namespace,
@@ -7645,14 +7612,6 @@ public final class VirtualPackV2 {
         Set<String> outBlockAtlasItems
     ) {
         Slot[] snap = pub.slots;
-        if (LOADER_ENDERIO_PAINTED_BLOCK.equals(loader)) {
-            String target = resolvePaintedBlockTarget(root);
-            if (target != null) {
-                JsonObj out = new JsonObj();
-                out.put("parent", new JsonStr(target));
-                return serializeJson(out);
-            }
-        }
         String noData = root.getString("no_data");
         if (isSafeResourceRef(noData) && modelRefExistsInSnap(snap, noData)) {
             String selfId = namespace + ":" + rel.substring(0, rel.length() - SFX_JSON.length());
@@ -7834,10 +7793,7 @@ public final class VirtualPackV2 {
                 return false;
             }
             if (!fromFallback) {
-                String paintedParent = extractPaintedBlockParent(obj, parent);
-                if (paintedParent != null) {
-                    parent = paintedParent;
-                } else if (extractNoDataRedirect(snap, ns, sub, obj, parent) != null) {
+                if (extractNoDataRedirect(snap, ns, sub, obj, parent) != null) {
                     return false;
                 }
             }
@@ -7855,33 +7811,9 @@ public final class VirtualPackV2 {
         return true;
     }
 
-    private static String extractPaintedBlockParent(JsonObj obj, String parent) {
-        if (!LOADER_ENDERIO_PAINTED_BLOCK.equals(obj.getString("loader"))) {
-            return null;
-        }
-        boolean hasNoParent = parent == null || parent.isEmpty();
-        boolean isEmptyParent = isEmptyParentRef(parent) || PARENT_MC_BUILTIN_ENTITY.equals(parent);
-        boolean isNeoForgeBucketParent = PARENT_NEOFORGE_BUCKET.equals(parent);
-        boolean hasGeometryParent = !hasNoParent
-            && !isEmptyParent
-            && !isNeoForgeBucketParent
-            && !PARENT_BLOCK_BASE.equals(parent)
-            && !PARENT_MC_BLOCK_BASE.equals(parent);
-        if (isNeoForgeBucketParent || obj.getArray("elements") != null || hasGeometryParent) {
-            return null;
-        }
-        if (pickBestTexture(obj.getObject("textures")) != null) {
-            return null;
-        }
-        return resolvePaintedBlockTarget(obj);
-    }
-
     private static String extractNoDataRedirect(Slot[] snap, String ns, String sub, JsonObj obj, String parent) {
         String loader = obj.getString("loader");
         if (loader == null || !isNonMinecraftNamespaced(loader)) {
-            return null;
-        }
-        if (LOADER_ENDERIO_PAINTED_BLOCK.equals(loader) && resolvePaintedBlockTarget(obj) != null) {
             return null;
         }
         boolean hasNoParent = parent == null || parent.isEmpty();
@@ -7898,11 +7830,8 @@ public final class VirtualPackV2 {
         boolean hasChildren = obj.getObject("children") != null;
         if (LOADER_NEOFORGE_FLUID_CONTAINER.equals(loader)
             || (LOADER_NEOFORGE_COMPOSITE.equals(loader) && hasChildren)
-            || (LOADER_ENDERCORE_MODLOADED.equals(loader)
-                && (obj.get("else") != null || obj.get("model") != null || obj.get("if") != null || hasChildren))
             || (LOADER_NEOFORGE_SEPARATE_TRANSFORMS.equals(loader)
-                && (obj.get("base") != null || obj.getObject("perspectives") != null || hasChildren))
-            || LOADER_ENDERIO_FACADES_ITEM.equals(loader)) {
+                && (obj.get("base") != null || obj.getObject("perspectives") != null || hasChildren))) {
             return null;
         }
         if (pickBestTexture(obj.getObject("textures")) != null) {
@@ -7973,16 +7902,11 @@ public final class VirtualPackV2 {
                 return null;
             }
             if (!fromFallback) {
-                String paintedParent = extractPaintedBlockParent(obj, parent);
-                if (paintedParent != null) {
-                    parent = paintedParent;
-                } else {
-                    String noDataRedirect = extractNoDataRedirect(snap, ns, sub, obj, parent);
-                    if (noDataRedirect != null) {
-                        return resolveAcyclicOverrideTarget(
-                            snap, committed, noDataRedirect, normalizeResourceId(noDataRedirect), visited, depth + 1, budget
-                        );
-                    }
+                String noDataRedirect = extractNoDataRedirect(snap, ns, sub, obj, parent);
+                if (noDataRedirect != null) {
+                    return resolveAcyclicOverrideTarget(
+                        snap, committed, noDataRedirect, normalizeResourceId(noDataRedirect), visited, depth + 1, budget
+                    );
                 }
             }
             if (parent == null || parent.isEmpty()) {
@@ -8988,28 +8912,6 @@ public final class VirtualPackV2 {
         return null;
     }
 
-    private static String resolveFacadeFallbackTexture(Slot[] snap, JsonObj node) {
-        JsonObj texObj = node.getObject("textures");
-        if (texObj != null && !texObj.fields.isEmpty()) {
-            LinkedHashMap<String, String> map = extractTextures(texObj);
-            String particle = resolveConcreteTexture(map, "particle");
-            if (particle != null) {
-                return particle;
-            }
-            String best = pickBestTexture(texObj);
-            if (best != null) {
-                return best;
-            }
-        }
-        if (findCanonicalAssetKey(snap, NS_ENDERIO, PFX_TEX_BLOCK + "conduit_binder" + SFX_PNG) != null) {
-            return TEX_ENDERIO_CONDUIT_BINDER_BLOCK;
-        }
-        if (findCanonicalAssetKey(snap, NS_ENDERIO, PFX_TEX_ITEM + "conduit_binder" + SFX_PNG) != null) {
-            return TEX_ENDERIO_CONDUIT_BINDER_ITEM;
-        }
-        return TEX_ENDERIO_CONDUIT_BINDER_BLOCK;
-    }
-
     private static JsonObj flattenCustomModel(
         Slot[] snap,
         int mcVersion,
@@ -9071,38 +8973,6 @@ public final class VirtualPackV2 {
         if (LOADER_NEOFORGE_SEPARATE_TRANSFORMS.equals(loader)) {
             return resolveSeparateTransforms(snap, mcVersion, node, currentNs, visiting, depth);
         }
-        if (LOADER_ENDERIO_FACADES_ITEM.equals(loader)) {
-            ResolvedModel hit = resolveBranchVal(snap, mcVersion, node.get("base"), currentNs, visiting, depth + 1, true);
-            if (hit == null) {
-                hit = resolveBranchVal(snap, mcVersion, node.get("model"), currentNs, visiting, depth + 1, true);
-            }
-            if (hit != null) {
-                return hit;
-            }
-            LinkedHashMap<String, String> tex = new LinkedHashMap<String, String>();
-            tex.put("all", resolveFacadeFallbackTexture(snap, node));
-            return new ResolvedModel(PARENT_MC_BLOCK_CUBE_ALL, tex, Collections.<JsonObj>emptyList());
-        }
-        if (LOADER_ENDERCORE_MODLOADED.equals(loader)) {
-            // Optional compatibility mods (such as athena) are absent in standalone Marrow; prefer "else".
-            JsonVal branch = node.get("else");
-            if (branch == null) {
-                branch = node.get("model");
-            }
-            if (branch == null) {
-                branch = node.get("if");
-            }
-            if (branch instanceof JsonObj) {
-                return resolveModelNode(snap, mcVersion, (JsonObj) branch, currentNs, visiting, depth + 1);
-            }
-            if (branch instanceof JsonStr) {
-                return loadAndResolveRef(snap, mcVersion, ((JsonStr) branch).value, currentNs, visiting, depth + 1, false);
-            }
-            if (node.getObject("children") != null) {
-                return resolveCompositeChildren(snap, mcVersion, node, currentNs, visiting, depth);
-            }
-            return null;
-        }
         if (LOADER_NEOFORGE_COMPOSITE.equals(loader) && node.getObject("children") != null) {
             return resolveCompositeChildren(snap, mcVersion, node, currentNs, visiting, depth);
         }
@@ -9122,7 +8992,7 @@ public final class VirtualPackV2 {
         List<JsonObj> mergedElems = ownElems;
 
         if (parent != null && !parent.isEmpty()) {
-            if (PARENT_MEK_NOTHING.equals(parent) || PARENT_BUILTIN_ENTITY.equals(parent)) {
+            if (PARENT_BUILTIN_ENTITY.equals(parent)) {
                 return null;
             }
             if (PARENT_NEOFORGE_BUCKET.equals(parent)) {

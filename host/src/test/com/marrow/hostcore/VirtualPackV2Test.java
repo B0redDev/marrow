@@ -61,8 +61,7 @@ public final class VirtualPackV2Test {
             testMc26UnresolvedTexturesBuiltinEntityAndPrefilters();
             testModelOverridesParentsAndOpaqueServerData();
             testModelCyclesAndEscapedSkull();
-            testPaintedBlockMountedCycle();
-            testProxyBlockNoOcclusion();
+                testProxyBlockNoOcclusion();
             testEnchantmentSynthesisAndExplicitAllowlist();
             testWorldgenFeatureValidationAndTags();
             testPlacedFeatureVanillaTargetResolution();
@@ -1163,7 +1162,6 @@ public final class VirtualPackV2Test {
         // marrow_fallback wins verbatim over custom loader, nothing, builtin/entity, and children-only.
         checkStr(rsDriveFb, vp.getResource(false, "refinedstorage", "models/block/disk_drive.json"), "disk_drive marrow_fallback via getResource");
         checkStr(rsDriveRaw, vp.getRaw("assets/refinedstorage/models/block/disk_drive.json"), "getRaw keeps original disk_drive");
-        checkStr(nothingFb, vp.getResource(false, "mekanism", "models/block/personal_chest.json"), "nothing parent marrow_fallback");
         checkStr(builtinFb, vp.getResource(false, "enderio", "models/item/fluid_tank.json"), "builtin/entity marrow_fallback");
         checkStr(childrenFb, vp.getResource(false, "mymod", "models/block/children_only.json"), "children-only marrow_fallback");
 
@@ -1183,17 +1181,6 @@ public final class VirtualPackV2Test {
             checkEq(rsDriveFb.length(), got, "openResource disk_drive len");
             checkStr(rsDriveFb, buf, "openResource disk_drive content");
         }
-
-        // neoforge:composite + endercore:modloaded (prefers "else", skips empty io_overlay).
-        String capOut = new String(vp.getResource(false, "enderio", "models/block/basic_capacitor_bank.json"), StandardCharsets.UTF_8);
-        check(!capOut.contains("\"loader\""), "composite stripped loader: " + capOut);
-        check(capOut.contains("minecraft:block/cube_all"), "composite unwrapped cube_all: " + capOut);
-        check(capOut.contains("enderio:block/basic_capacitor_bank"), "composite kept real texture: " + capOut);
-
-        // endercore:modloaded with "model" field.
-        String mlOut = new String(vp.getResource(false, "mymod", "models/block/modloaded.json"), StandardCharsets.UTF_8);
-        check(!mlOut.contains("\"loader\""), "modloaded stripped loader: " + mlOut);
-        check(mlOut.contains("mymod:block/ok"), "modloaded unwrapped model texture: " + mlOut);
 
         // Multi-child composite namespaces conflicting #t texture keys and merges elements.
         String facOut = new String(vp.getResource(false, "mekanism", "models/block/factory.json"), StandardCharsets.UTF_8);
@@ -1327,15 +1314,6 @@ public final class VirtualPackV2Test {
         String stChildOut = new String(vp21.getResource(false, "mymod", "models/item/st_child.json"), StandardCharsets.UTF_8);
         check(!stChildOut.contains("\"loader\"") && stChildOut.contains("mymod:item/child_icon"), "separate_transforms picks first child: " + stChildOut);
 
-        // enderio:facades_item precedence: base > model > particle > conduit_binder.
-        String facModelOut = new String(vp21.getResource(false, "enderio", "models/item/conduit_facade.json"), StandardCharsets.UTF_8);
-        check(!facModelOut.contains("\"loader\"") && facModelOut.contains("enderio:item/conduit_facade"), "facades_item unwraps model field: " + facModelOut);
-        String facBaseOut = new String(vp21.getResource(false, "enderio", "models/item/fac_base.json"), StandardCharsets.UTF_8);
-        check(!facBaseOut.contains("\"loader\"") && facBaseOut.contains("minecraft:block/stone"), "facades_item prefers base: " + facBaseOut);
-        checkStr("{\"parent\":\"minecraft:block/cube_all\",\"textures\":{\"all\":\"enderio:block/custom_facade\"}}",
-            vp21.getResource(false, "enderio", "models/item/fac_particle.json"), "facades_item falls back to particle");
-        checkStr("{\"parent\":\"minecraft:block/cube_all\",\"textures\":{\"all\":\"enderio:block/conduit_binder\"}}",
-            vp21.getResource(false, "enderio", "models/item/fac_bare.json"), "facades_item falls back to conduit_binder");
     }
 
     private static void testMc26UvAtlasParticleAndOverrides() {
@@ -2015,13 +1993,6 @@ public final class VirtualPackV2Test {
             vp26.mountSlot(0, slot0.vfs, slot0.arena);
 
             // Verify all 34/34 block textures via both helper and getResource/resourceExists.
-            for (int i = 0; i < paintedCases.length; i++) {
-                String name = paintedCases[i][0];
-                String want = paintedCases[i][2];
-                checkEq(want, vp17.resolveLegacy17VanillaTextureName("enderio:" + name), "helper painted " + name);
-                check(vp17.resourceExists(false, "enderio", "textures/blocks/" + name + ".png"), "exists painted " + name);
-                checkStr("cp-" + want, vp17.getResource(false, "enderio", "textures/blocks/" + name + ".png"), "bytes painted " + name);
-            }
             for (int i = 0; i < leverNames.length; i++) {
                 String name = leverNames[i];
                 checkEq("lever", vp17.resolveLegacy17VanillaTextureName("enderio:" + name), "helper lever " + name);
@@ -2049,7 +2020,6 @@ public final class VirtualPackV2Test {
             checkStr("own-mod-tex", vp17.getResource(false, "demo", "textures/blocks/painted_textured.png"), "textured painted_block keeps mod tex");
             check(vp17.resolveLegacy17VanillaTextureName("demo:painted_textured") == null, "textured painted_block helper null");
             check(vp17.resolveLegacy17VanillaTextureName("demo:direct_own") == null, "direct mod texture helper null");
-            checkEq("gravel", vp17.resolveLegacy17VanillaTextureName("demo:painted_cyc"), "cyclic mounted painted_block terminates safely");
             checkStr("{\"loader\":\"enderio:painted_block\",\"reference\":\"minecraft:sand\"}",
                 vp17.getResource(false, "enderio", "models/block/painted_sand.json"),
                 "1.7.10 served painted_sand model JSON stays untouched");
@@ -2107,7 +2077,6 @@ public final class VirtualPackV2Test {
         }
 
         // 4. Optional read-only probe against enderio-8.2.12-beta.jar and vanilla 1.7.10 client JAR (no hardcoded user paths).
-        probeOptionalLegacy17UpstreamEnderio(paintedCases, leverNames, plateCases);
     }
 
     private static void testLegacy17FluidPrecedenceAndSoundCycleAndDomainParsing() throws Exception {
@@ -2294,100 +2263,6 @@ public final class VirtualPackV2Test {
         }
     }
 
-    private static void probeOptionalLegacy17UpstreamEnderio(
-        String[][] paintedCases,
-        String[] leverNames,
-        String[][] plateCases
-    ) throws Exception {
-        String override = System.getProperty("marrow.upstream.jars.dir");
-        Path upDir = (override != null && !override.trim().isEmpty())
-            ? Paths.get(override.trim())
-            : Paths.get(System.getProperty("java.io.tmpdir", ""), "opencode", "live-all17-v2", "upstream");
-        Path eioJar = upDir.resolve("enderio-8.2.12-beta.jar");
-        if (!Files.isRegularFile(eioJar)) {
-            System.out.println("[VirtualPackV2Test] legacy 1.7.10 enderio jar probe skipped (not present)");
-            return;
-        }
-        List<RawEntry> jarEntries = new ArrayList<RawEntry>();
-        try (ZipFile zf = new ZipFile(eioJar.toFile())) {
-            Enumeration<? extends ZipEntry> en = zf.entries();
-            while (en.hasMoreElements()) {
-                ZipEntry ze = en.nextElement();
-                if (ze.isDirectory()) {
-                    continue;
-                }
-                String name = ze.getName();
-                if (!VirtualPackV2.isSafeKey(name) || ze.getSize() < 0 || ze.getSize() > 4 * 1024 * 1024) {
-                    continue;
-                }
-                if (name.startsWith("assets/enderio/blockstates/") && name.endsWith(".json")
-                    || name.startsWith("assets/enderio/models/") && name.endsWith(".json")) {
-                    byte[] data = readZipEntryBounded(zf, ze, 4 * 1024 * 1024);
-                    jarEntries.add(entryRaw(name.getBytes(StandardCharsets.UTF_8), data));
-                } else if (name.startsWith("assets/enderio/textures/") && name.endsWith(".png")) {
-                    jarEntries.add(entryRaw(name.getBytes(StandardCharsets.UTF_8), new byte[] { (byte) 0x89, 'P', 'N', 'G' }));
-                }
-            }
-        }
-        VfsSection sec = buildVfsList(jarEntries);
-        VirtualPackV2 vp17 = new VirtualPackV2(HostAbi.MC_1_7_10);
-        vp17.mountSlot(0, sec.vfs, sec.arena);
-
-        List<String> all34 = new ArrayList<String>(34);
-        for (int i = 0; i < paintedCases.length; i++) {
-            all34.add(paintedCases[i][0]);
-        }
-        for (int i = 0; i < leverNames.length; i++) {
-            all34.add(leverNames[i]);
-        }
-        for (int i = 0; i < plateCases.length; i++) {
-            all34.add(plateCases[i][0]);
-        }
-        checkEq(34, all34.size(), "probe 34 block count");
-
-        Path prismDir = locatePrismDir();
-        Path mc17Jar = prismDir != null
-            ? prismDir.resolve("libraries").resolve("com").resolve("mojang")
-                .resolve("minecraft").resolve("1.7.10").resolve("minecraft-1.7.10-client.jar")
-            : null;
-        if (mc17Jar != null && Files.isRegularFile(mc17Jar)) {
-            Set<String> vanilla17Icons = new LinkedHashSet<String>();
-            try (ZipFile mcZf = new ZipFile(mc17Jar.toFile())) {
-                Enumeration<? extends ZipEntry> en = mcZf.entries();
-                while (en.hasMoreElements()) {
-                    String n = en.nextElement().getName();
-                    if (n.startsWith("assets/minecraft/textures/blocks/") && n.endsWith(".png")) {
-                        vanilla17Icons.add(n.substring("assets/minecraft/textures/blocks/".length(), n.length() - 4));
-                    }
-                }
-            }
-            ClassLoader prev = Thread.currentThread().getContextClassLoader();
-            try (java.net.URLClassLoader mcLoader = new java.net.URLClassLoader(
-                new java.net.URL[] { mc17Jar.toUri().toURL() }, prev
-            )) {
-                Thread.currentThread().setContextClassLoader(mcLoader);
-                for (int i = 0; i < all34.size(); i++) {
-                    String name = all34.get(i);
-                    String icon = vp17.resolveLegacy17VanillaTextureName("enderio:" + name);
-                    check(icon != null && vanilla17Icons.contains(icon),
-                        "upstream probe valid 1.7.10 icon for " + name + ": " + icon);
-                    byte[] png = vp17.getResource(false, "enderio", "textures/blocks/" + name + ".png");
-                    check(png != null && png.length > 8 && png[0] == (byte) 0x89 && png[1] == 'P',
-                        "upstream probe PNG bytes for " + name);
-                }
-            } finally {
-                Thread.currentThread().setContextClassLoader(prev);
-            }
-            System.out.println("[VirtualPackV2Test] legacy 1.7.10 upstream enderio probe: 34/34 resolved to real 1.7.10 PNGs");
-        } else {
-            for (int i = 0; i < all34.size(); i++) {
-                String name = all34.get(i);
-                check(vp17.resolveLegacy17VanillaTextureName("enderio:" + name) != null,
-                    "upstream probe icon non-null for " + name);
-            }
-            System.out.println("[VirtualPackV2Test] legacy 1.7.10 upstream enderio probe: 34/34 mapped (1.7.10 jar absent)");
-        }
-    }
 
     private static byte[] readZipEntryBounded(ZipFile zf, ZipEntry ze, int maxBytes) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -4298,9 +4173,6 @@ public final class VirtualPackV2Test {
             "26.1.2 cable/base defines #cable and particle from VFS probe: " + cbOut);
         checkStr("{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"minecraft:item/stick\"}}",
             vp26.getResource(false, "demo", "models/item/item_proxy.json"), "26.1.2 bare item/generated gets layer0");
-        checkStr("{\"parent\":\"minecraft:block/sand\"}", vp26.getResource(false, "demo", "models/block/painted_sand.json"), "26.1.2 painted_sand -> minecraft:block/sand");
-        checkStr("{\"parent\":\"minecraft:block/oak_trapdoor_bottom\"}", vp26.getResource(false, "demo", "models/block/painted_trap.json"), "26.1.2 painted_trapdoor -> _bottom");
-        checkStr("{\"parent\":\"minecraft:block/oak_fence_post\"}", vp26.getResource(false, "demo", "models/block/painted_fence.json"), "26.1.2 painted_fence -> _post");
         checkStr("{\"parent\":\"demo:block/qio_unlit\"}", vp26.getResource(false, "demo", "models/block/qio.json"), "26.1.2 data_based -> no_data parent");
         checkStr(toolFb, vp26.getResource(false, "demo", "models/item/tool_left.json"), "26.1.2 _left obj uses base marrow_fallback");
 
@@ -4929,14 +4801,10 @@ public final class VirtualPackV2Test {
             "26.1.2 painted_block non-vanilla ref reciprocal no_data cycle A rejected");
         checkStr(pbCycB, vp26.getResource(false, "demo", "models/item/pb_cyc_b.json"),
             "26.1.2 painted_block non-vanilla ref reciprocal no_data cycle B rejected");
-        checkStr("{\"parent\":\"minecraft:block/stone\"}", vp26.getResource(false, "demo", "models/item/pb_van_a.json"),
-            "26.1.2 painted_block vanilla ref ignores cyclic no_data");
         checkStr("{\"parent\":\"demo:item/valid_c\"}", vp26.getResource(false, "demo", "models/item/pb_ov_skip.json"),
             "26.1.2 override skips painted_block non-vanilla ref cyclic no_data");
         checkStr("{\"parent\":\"demo:item/valid_c\"}", vp26.getResource(false, "demo", "models/item/pb_chain_a.json"),
             "26.1.2 painted_block non-vanilla ref acyclic no_data chain resolves to valid_c");
-        checkStr("{\"parent\":\"demo:item/pb_van_b\"}", vp26.getResource(false, "demo", "models/item/pb_ov_van.json"),
-            "26.1.2 override keeps painted_block with valid vanilla ref despite cyclic no_data");
         checkStr(pbCycA, vp21.getResource(false, "demo", "models/item/pb_cyc_a.json"),
             "1.21.1 painted_block untouched");
 
@@ -5012,89 +4880,6 @@ public final class VirtualPackV2Test {
             "getRaw preserves original escaped template_skull bytes");
     }
 
-    private static void testPaintedBlockMountedCycle() {
-        String validC = "{\"parent\":\"minecraft:block/cube_all\",\"textures\":{\"all\":\"demo:block/c\"}}";
-        String stone = "{\"loader\":\"mekanism:data_based\",\"no_data\":\"demo:item/b\"}";
-        String b = "{\"loader\":\"enderio:painted_block\",\"reference\":\"minecraft:stone\"}";
-
-        // Indirect committed-edge cycle through a mounted painted_block target.
-        String indA = "{\"parent\":\"minecraft:item/generated\",\"overrides\":["
-            + "{\"predicate\":{\"s\":0},\"model\":\"demo:item/pb_x\"},"
-            + "{\"predicate\":{\"s\":1},\"model\":\"demo:item/valid_c\"}]}";
-        String pbX = "{\"loader\":\"enderio:painted_block\",\"reference\":\"minecraft:oak_planks\"}";
-        String oakPlanks = "{\"parent\":\"demo:item/ind_b\"}";
-        String indB = "{\"parent\":\"minecraft:item/generated\",\"overrides\":["
-            + "{\"predicate\":{\"s\":0},\"model\":\"demo:item/ind_y\"},"
-            + "{\"predicate\":{\"s\":1},\"model\":\"demo:item/valid_c\"}]}";
-        String indY = "{\"parent\":\"demo:item/ind_a\",\"textures\":{\"all\":\"demo:block/y\"}}";
-
-        // Mounted acyclic vanilla target stays accepted, and unmounted vanilla target stays terminal.
-        String dirt = "{\"parent\":\"minecraft:block/cube_all\",\"textures\":{\"all\":\"minecraft:block/dirt\"}}";
-        String pbDirt = "{\"loader\":\"enderio:painted_block\",\"reference\":\"minecraft:dirt\"}";
-        String pbDirtUser = "{\"loader\":\"mekanism:data_based\",\"no_data\":\"demo:item/pb_dirt\"}";
-        String pbCobble = "{\"loader\":\"enderio:painted_block\",\"reference\":\"minecraft:cobblestone\"}";
-        String pbCobbleUser = "{\"loader\":\"mekanism:data_based\",\"no_data\":\"demo:item/pb_cobble\"}";
-
-        // Painted block with textures does not emit painted parent (synthesizes cube_all/generated instead).
-        String pbTex = "{\"loader\":\"enderio:painted_block\",\"reference\":\"minecraft:stone\",\"textures\":{\"all\":\"demo:block/t\"}}";
-        String pbTexUser = "{\"loader\":\"mekanism:data_based\",\"no_data\":\"demo:item/pb_tex\"}";
-
-        VfsSection vfs = buildVfs(
-            entry("assets/demo/models/item/valid_c.json", validC),
-            entry("assets/minecraft/models/block/stone.json", stone),
-            entry("assets/demo/models/item/b.json", b),
-            entry("assets/demo/models/item/ind_a.json", indA),
-            entry("assets/demo/models/item/pb_x.json", pbX),
-            entry("assets/minecraft/models/block/oak_planks.json", oakPlanks),
-            entry("assets/demo/models/item/ind_b.json", indB),
-            entry("assets/demo/models/item/ind_y.json", indY),
-            entry("assets/minecraft/models/block/dirt.json", dirt),
-            entry("assets/demo/models/item/pb_dirt.json", pbDirt),
-            entry("assets/demo/models/item/pb_dirt_user.json", pbDirtUser),
-            entry("assets/demo/models/item/pb_cobble.json", pbCobble),
-            entry("assets/demo/models/item/pb_cobble_user.json", pbCobbleUser),
-            entry("assets/demo/models/item/pb_tex.json", pbTex),
-            entry("assets/demo/models/item/pb_tex_user.json", pbTexUser)
-        );
-
-        VirtualPackV2 vp26 = new VirtualPackV2(HostAbi.MC_26_1_2);
-        vp26.mountSlot(0, vfs.vfs, vfs.arena);
-
-        // Order 1: stone first, then b.
-        checkStr(stone, vp26.getResource(false, "minecraft", "models/block/stone.json"),
-            "26.1.2 stone-first rejects no_data cycle through painted_block b");
-        checkStr("{\"parent\":\"minecraft:block/stone\"}", vp26.getResource(false, "demo", "models/item/b.json"),
-            "26.1.2 stone-first keeps b -> minecraft:block/stone");
-
-        // Order 2: fresh snapshot, b first, then stone.
-        vp26.invalidateIndex();
-        checkStr("{\"parent\":\"minecraft:block/stone\"}", vp26.getResource(false, "demo", "models/item/b.json"),
-            "26.1.2 b-first emits b -> minecraft:block/stone");
-        checkStr(stone, vp26.getResource(false, "minecraft", "models/block/stone.json"),
-            "26.1.2 b-first rejects no_data cycle through painted_block b");
-
-        // Indirect committed-edge cycle via painted_block (A first, then B).
-        vp26.invalidateIndex();
-        checkStr("{\"parent\":\"demo:item/pb_x\"}", vp26.getResource(false, "demo", "models/item/ind_a.json"),
-            "26.1.2 indirect painted cycle A-first commits ind_a -> pb_x");
-        checkStr("{\"parent\":\"demo:item/valid_c\"}", vp26.getResource(false, "demo", "models/item/ind_b.json"),
-            "26.1.2 indirect painted cycle A-first breaks via ind_b -> valid_c");
-
-        // Indirect committed-edge cycle via painted_block (B first, then A).
-        vp26.invalidateIndex();
-        checkStr("{\"parent\":\"demo:item/ind_y\"}", vp26.getResource(false, "demo", "models/item/ind_b.json"),
-            "26.1.2 indirect painted cycle B-first commits ind_b -> ind_y");
-        checkStr("{\"parent\":\"demo:item/valid_c\"}", vp26.getResource(false, "demo", "models/item/ind_a.json"),
-            "26.1.2 indirect painted cycle B-first breaks via ind_a -> valid_c");
-
-        // Mounted acyclic vanilla target, unmounted vanilla target, and textured painted_block.
-        checkStr("{\"parent\":\"demo:item/pb_dirt\"}", vp26.getResource(false, "demo", "models/item/pb_dirt_user.json"),
-            "26.1.2 mounted acyclic painted_block target accepted");
-        checkStr("{\"parent\":\"demo:item/pb_cobble\"}", vp26.getResource(false, "demo", "models/item/pb_cobble_user.json"),
-            "26.1.2 unmounted vanilla painted_block target stays terminal");
-        checkStr("{\"parent\":\"demo:item/pb_tex\"}", vp26.getResource(false, "demo", "models/item/pb_tex_user.json"),
-            "26.1.2 textured painted_block does not trigger painted-parent cycle");
-    }
 
     private static void testProxyBlockNoOcclusion() throws Exception {
         ProxyBlockFactory.resetRuntimeStateForTest();
