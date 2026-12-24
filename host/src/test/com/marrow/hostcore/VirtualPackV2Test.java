@@ -73,6 +73,7 @@ public final class VirtualPackV2Test {
             testUnloadedServerDataReasonsAndReport();
             testMc264AdvancementNormalizationAndDeferral();
             testMc264BlockstateAdaptation();
+            testMc264EmptyAnimationFrames();
 
             testChunkIngestHeaderAndLayout(backend);
             testChunkIngestRoundTripAllModes(backend);
@@ -6485,6 +6486,30 @@ public final class VirtualPackV2Test {
             "unloaded reason records untranslatable condition");
         check(unloaded.get("data/demo/advancement/empty_loc.json").contains("untranslatable"),
             "unloaded reason records empty location list");
+    }
+
+    private static void testMc264EmptyAnimationFrames() {
+        String empty = "{\"animation\":{\"interpolate\":true,\"frametime\":6,\"frames\":[]}}";
+        String listed = "{\"animation\":{\"frames\":[1,0]}}";
+        String plain = "{\"animation\":{\"frametime\":2}}";
+        VfsSection vfs = buildVfs(
+            entry("assets/demo/textures/item/empty.png.mcmeta", empty),
+            entry("assets/demo/textures/item/listed.png.mcmeta", listed),
+            entry("assets/demo/textures/item/plain.png.mcmeta", plain)
+        );
+        byte[] clot = buildClotImageWithMcnt(vfs.vfs, vfs.count, vfs.arena, buildMinimalMcnt("demo:item"));
+
+        VirtualPackV2 vp264 = new VirtualPackV2(HostAbi.MC_26_4_1);
+        vp264.mountClotImage(0, clot, true);
+        checkStr("{\"animation\":{\"interpolate\":true,\"frametime\":6}}",
+            vp264.getResource(false, "demo", "textures/item/empty.png.mcmeta"), "26.4.1 empty frames dropped");
+        checkStr(listed, vp264.getResource(false, "demo", "textures/item/listed.png.mcmeta"), "26.4.1 listed frames kept");
+        checkStr(plain, vp264.getResource(false, "demo", "textures/item/plain.png.mcmeta"), "26.4.1 mcmeta without frames kept");
+        checkStr(empty, vp264.getRaw("assets/demo/textures/item/empty.png.mcmeta"), "getRaw keeps the original mcmeta");
+
+        VirtualPackV2 vp26 = new VirtualPackV2(HostAbi.MC_26_1_2);
+        vp26.mountClotImage(0, clot, true);
+        checkStr(empty, vp26.getResource(false, "demo", "textures/item/empty.png.mcmeta"), "26.1.2 mcmeta untouched");
     }
 
     private static void testMc264BlockstateAdaptation() {
