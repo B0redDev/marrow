@@ -66,7 +66,7 @@ jobs:
           TAG: ${{ steps.ver.outputs.tag }}
         run: |
           set -euo pipefail
-          cl="site/content/docs/changelog.md"
+          cl="CHANGELOG.md"
           if [ ! -f "$cl" ]; then
             echo "::error::Missing $cl. Every release requires curated changelog notes (VERSIONING.md 9.1)."
             exit 1
@@ -413,9 +413,9 @@ jobs:
               sub(/\r$/, "", line)
               print line
             }
-          ' site/content/docs/changelog.md | sed -e '/./,$!d' -e :a -e '/^\n*$/{$d;N;ba' -e '}' > "$notes"
+          ' CHANGELOG.md | sed -e '/./,$!d' -e :a -e '/^\n*$/{$d;N;ba' -e '}' > "$notes"
           if [ ! -s "$notes" ]; then
-            echo "::error::Refusing to publish $TAG without changelog notes from site/content/docs/changelog.md."
+            echo "::error::Refusing to publish $TAG without changelog notes from CHANGELOG.md."
             exit 1
           fi
           flags=(--title "${TAG}" --notes-file "$notes")

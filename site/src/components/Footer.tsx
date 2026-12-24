@@ -17,7 +17,7 @@ export function Footer() {
           <Link href="/shaders/">Shaders</Link>
           <Link href="/submit/">Submit</Link>
           <Link href="/docs/">Docs</Link>
-          <Link href="/docs/changelog/">Changelog</Link>
+          <Link href="/changelog/">Changelog</Link>
           <Link href="/api/">API</Link>
           <Link href="/playground/">Playground</Link>
           <a href="https://discord.gg/Pjcg2AEC5M" target="_blank" rel="noopener noreferrer">

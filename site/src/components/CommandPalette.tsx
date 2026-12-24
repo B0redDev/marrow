@@ -73,7 +73,7 @@ function getBaseIndex(): BaseSearchIndex {
   const navItems: IndexedItem[] = [
     makeItem({ id: "go-home", label: "Home", group: "Pages", hint: "/", action: { kind: "route", to: "/" } }),
     makeItem({ id: "go-download", label: "Download", group: "Pages", hint: "/download/", keywords: "install launcher cli agent versions releases minecraft 26.4.1", action: { kind: "route", to: "/download/" } }),
-    makeItem({ id: "go-changelog", label: "Changelog", group: "Docs", hint: "/docs/changelog/", keywords: "release notes versions history what changed", action: { kind: "route", to: "/docs/changelog/" } }),
+    makeItem({ id: "go-changelog", label: "Changelog", group: "Pages", hint: "/changelog/", keywords: "release notes versions history what changed", action: { kind: "route", to: "/changelog/" } }),
     makeItem({ id: "go-mods", label: "Mods", group: "Pages", hint: "/mods/", keywords: "catalog install", action: { kind: "route", to: "/mods/" } }),
     makeItem({ id: "go-packs", label: "Packs", group: "Pages", hint: "/packs/", keywords: "modpacks play", action: { kind: "route", to: "/packs/" } }),
     makeItem({ id: "go-shaders", label: "Shaders", group: "Pages", hint: "/shaders/", keywords: "bloodstream looks", action: { kind: "route", to: "/shaders/" } }),

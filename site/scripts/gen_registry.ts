@@ -164,72 +164,103 @@ const runtime: any =
     ? JSON.parse(readFileSync(join(REGISTRY_DIR, "runtime.json"), "utf8"))
     : SEED_RUNTIME;
 
-interface ParsedHighlight {
-  title: string;
-  body: string;
+interface ChangelogGroup {
+  heading: string;
+  items: string[];
 }
 
-interface ParsedChangelogEntry {
+interface ChangelogSection {
+  heading: string;
+  items: string[];
+  groups: ChangelogGroup[];
+}
+
+interface ChangelogEntry {
+  id: string;
+  legacyAnchor: string;
   date: string;
-  anchor: string;
-  highlights: ParsedHighlight[];
+  tag: string | null;
+  title: string;
+  intro: string[];
+  sections: ChangelogSection[];
+  compareUrl: string | null;
 }
 
-function cleanHighlightBody(raw: string): string {
-  return raw
-    // Drop trailing parenthesized PR/commit citation groups, e.g. ([#117](...), [`abc1234`](...))
-    .replace(/\s*\((?:\[[^\]]+\]\([^)]+\)(?:,\s*)?)+\)\s*$/, "")
-    // Unwrap any remaining inline Markdown links [label](url) -> label
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .trim();
+function slugify(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
-function parseChangelogHighlights(changelogPath: string): Record<string, ParsedChangelogEntry> {
-  if (!existsSync(changelogPath)) return {};
+function parseChangelog(changelogPath: string): ChangelogEntry[] {
+  if (!existsSync(changelogPath)) return [];
   const lines = readFileSync(changelogPath, "utf8").replace(/\r\n/g, "\n").split("\n");
-  const out: Record<string, ParsedChangelogEntry> = {};
-  let curTag: string | null = null;
-  let inHighlights = false;
+  const entries: ChangelogEntry[] = [];
+  let cur: ChangelogEntry | null = null;
+  let sec: ChangelogSection | null = null;
+  let grp: ChangelogGroup | null = null;
 
-  for (const line of lines) {
-    const h2 = line.match(/^##\s+(\d{4}-\d{2}-\d{2})\s+(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:\s|:|$)/);
+  for (const rawLine of lines) {
+    const line = rawLine.trimEnd();
+    const h2 = line.match(/^##\s+(\d{4}-\d{2}-\d{2})\s+(.+)$/);
     if (h2) {
       const date = h2[1];
-      const tag = h2[2];
-      const slug = `${date}-${tag}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-      curTag = tag;
-      inHighlights = false;
-      out[tag] = { date, anchor: slug, highlights: [] };
+      const title = h2[2].trim();
+      const tagMatch = title.match(/^(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:\s|:|$)/);
+      const tag = tagMatch ? tagMatch[1] : null;
+      const legacyAnchor = slugify(`${date}-${title}`);
+      cur = {
+        id: tag ?? legacyAnchor,
+        legacyAnchor,
+        date,
+        tag,
+        title,
+        intro: [],
+        sections: [],
+        compareUrl: null,
+      };
+      entries.push(cur);
+      sec = null;
+      grp = null;
       continue;
     }
-    if (line.startsWith("## ")) {
-      curTag = null;
-      inHighlights = false;
+    if (!cur) continue;
+
+    const h3 = line.match(/^###\s+(.+)$/);
+    if (h3) {
+      sec = { heading: h3[1].trim(), items: [], groups: [] };
+      cur.sections.push(sec);
+      grp = null;
       continue;
     }
-    if (!curTag) continue;
-    if (/^###\s+Highlights\s*$/i.test(line)) {
-      inHighlights = true;
+
+    const h4 = line.match(/^####\s+(.+)$/);
+    if (h4 && sec) {
+      grp = { heading: h4[1].trim(), items: [] };
+      sec.groups.push(grp);
       continue;
     }
-    if (line.startsWith("### ")) {
-      inHighlights = false;
+
+    const cmp = line.match(/^\*\*Full Changelog\*\*:\s*(https:\/\/\S+)\s*$/i);
+    if (cmp) {
+      cur.compareUrl = cmp[1];
       continue;
     }
-    if (inHighlights && line.startsWith("- ")) {
-      const m = line.match(/^-\s+\*\*([^*]+)\*\*:\s*(.+)$/);
-      if (m && out[curTag].highlights.length < 5) {
-        out[curTag].highlights.push({
-          title: m[1].trim(),
-          body: cleanHighlightBody(m[2]),
-        });
-      }
+
+    if (line.startsWith("- ") && sec) {
+      const text = line.slice(2).trim();
+      if (grp) grp.items.push(text);
+      else sec.items.push(text);
+      continue;
+    }
+
+    const trimmed = line.trim();
+    if (trimmed && !sec && !trimmed.startsWith("#")) {
+      cur.intro.push(trimmed);
     }
   }
-  return out;
+  return entries;
 }
 
-const releaseHighlights = parseChangelogHighlights(join(SITE_DIR, "content", "docs", "changelog.md"));
+const changelogEntries = parseChangelog(resolve(SITE_DIR, "..", "CHANGELOG.md"));
 
 const index = {
   schema: 1,
@@ -303,7 +334,7 @@ const genTs = [
   `export const REGISTRY_PACKS = ${JSON.stringify(packs)} as const;`,
   `export const REGISTRY_SHADERS = ${JSON.stringify(shaders)} as const;`,
   `export const REGISTRY_RUNTIME = ${JSON.stringify(runtime)} as const;`,
-  `export const RELEASE_HIGHLIGHTS = ${JSON.stringify(releaseHighlights)} as const;`,
+  `export const CHANGELOG_ENTRIES = ${JSON.stringify(changelogEntries)} as const;`,
   "",
 ].join("\n");
 writeFileSync(GEN_TS_PATH, genTs, "utf8");

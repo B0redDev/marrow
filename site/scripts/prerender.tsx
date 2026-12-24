@@ -210,6 +210,13 @@ const ROUTES: RouteSpec[] = [
     noSitemap: true,
   },
   {
+    url: "/changelog",
+    outFile: "changelog/index.html",
+    title: "Changelog | Marrow",
+    description: "New releases and updates to Marrow, newest first.",
+    ogImage: DEFAULT_OG_IMAGE,
+  },
+  {
     url: "/download",
     outFile: "download/index.html",
     title: "Download | Marrow",
@@ -368,7 +375,7 @@ Derived directly from \`tests/bench/receipts/*.json\`.
 ## Routes
 - ${ORIGIN}/
 - ${ORIGIN}/download/ (launcher status, CLI/agent quickstart, releases, and Minecraft compatibility)
-- ${ORIGIN}/docs/changelog/ (release notes)
+- ${ORIGIN}/changelog/ (release notes)
 - ${ORIGIN}/docs/ (all guides in one file: ${ORIGIN}/docs/llms-full.txt)
 - ${ORIGIN}/api/
 - ${ORIGIN}/playground/
@@ -836,6 +843,12 @@ async function main() {
   await Bun.write(join(DIST_DIR, "llms.txt"), buildLlmsTxt());
   await Bun.write(join(DIST_DIR, "sitemap.xml"), buildSitemap());
   const injectedDocs = await injectDocsTopNav(join(DIST_DIR, "docs"), renderTopNav);
+  // Redirect legacy /docs/changelog/ to standalone /changelog/, preserving any #anchor.
+  await Bun.write(
+    join(DIST_DIR, "docs", "changelog", "index.html"),
+    `<!doctype html><title>Moved</title><link rel="canonical" href="${ORIGIN}/changelog/"><meta http-equiv="refresh" content="0;url=/changelog/"><script>location.replace("/changelog/"+(location.hash||""))</script><a href="/changelog/">Changelog moved to /changelog/.</a>\n`
+  );
+
   for (const [alias, slug] of Object.entries(DOC_ALIASES)) {
     const to = `/docs/${slug}/`;
     await Bun.write(

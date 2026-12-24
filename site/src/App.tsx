@@ -6,6 +6,7 @@ import { RouterProvider, useRoute } from "./lib/router";
 import { StoreProvider, useStore } from "./lib/store";
 // Synchronous in SSR; wrapped behind React.lazy on the client via vite.config.ts.
 import { ApiPage } from "./pages/ApiPage";
+import { ChangelogPage } from "./pages/ChangelogPage";
 import { DownloadPage } from "./pages/DownloadPage";
 import { HomePage } from "./pages/HomePage";
 import { ModsPage } from "./pages/ModsPage";
@@ -69,6 +70,7 @@ function PageSwitch() {
       const sh = SHADER_BY_ID[cleanPath.slice("/shaders/".length)];
       title = sh ? `${sh.name} | Marrow` : "Not Found | Marrow";
     } else if (cleanPath === "/download") title = "Download | Marrow";
+    else if (cleanPath === "/changelog") title = "Changelog | Marrow";
     else if (cleanPath === "/submit") title = "Submit | Marrow";
     else if (cleanPath === "/api") title = "API Reference | Marrow";
     else if (cleanPath === "/playground") title = "Playground | Marrow";
@@ -84,6 +86,7 @@ function PageSwitch() {
   if (cleanPath === "/shaders") return <ShadersPage />;
   if (cleanPath.startsWith("/shaders/")) return <ShadersPage slug={cleanPath.slice("/shaders/".length)} />;
   if (cleanPath === "/download") return <DownloadPage />;
+  if (cleanPath === "/changelog") return <ChangelogPage />;
   if (cleanPath === "/submit") return <SubmitPage />;
   if (cleanPath === "/api") {
     return (

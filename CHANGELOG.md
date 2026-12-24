@@ -1,8 +1,6 @@
----
-title: Changelog
-description: What changed in Marrow, newest first.
-layout: changelog
----
+# Changelog
+
+What changed in Marrow, newest first.
 
 ## 2026-12-24 v0.3.3
 

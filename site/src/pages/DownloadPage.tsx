@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { LogoMark } from "../components/LogoMark";
 import { PxArrowRight, PxChevronRight, PxDownload } from "../components/PixelIcons";
 import { CopyButton } from "../components/Primitives";
@@ -8,9 +8,9 @@ import {
   RELEASE_LIST,
   RELEASES_PAGE_URL,
   RUNTIME_JDK,
-  RUNTIME_LTS_MC,
   RUNTIME_MC,
   VERSIONING_SPEC_URL,
+  formatReleaseDate,
   releaseAssets,
   type RuntimeRelease,
 } from "../data/releaseData";
@@ -27,10 +27,10 @@ const QUICK_TABS: readonly { id: QuickTab; label: string }[] = [
   { id: "agent", label: "Agent" },
 ];
 
-const OS_OPTIONS: readonly { id: OsId; label: string; arch: string; shell: string }[] = [
-  { id: "win", label: "Windows", arch: "Windows x64", shell: "PowerShell" },
-  { id: "mac", label: "macOS", arch: "macOS arm64", shell: "Terminal" },
-  { id: "linux", label: "Linux", arch: "Linux x64", shell: "Terminal" },
+const OS_OPTIONS: readonly { id: OsId; label: string }[] = [
+  { id: "win", label: "Windows" },
+  { id: "mac", label: "macOS" },
+  { id: "linux", label: "Linux" },
 ];
 
 const AGENT_OPTIONS: readonly { id: AgentSub; label: string }[] = [
@@ -80,17 +80,6 @@ function moveIdx(key: string, idx: number, len: number): number | null {
   return null;
 }
 
-/** Renders inline `code` spans inside plain-text changelog highlights without raw HTML. */
-function renderInlineCode(text: string): ReactNode {
-  const parts = text.split(/(`[^`]+`)/g);
-  return parts.map((part, i) => {
-    if (part.length >= 2 && part.startsWith("`") && part.endsWith("`")) {
-      return <code key={i}>{part.slice(1, -1)}</code>;
-    }
-    return <Fragment key={i}>{part}</Fragment>;
-  });
-}
-
 function ReleaseRow({
   rel,
   isLatest,
@@ -108,11 +97,12 @@ function ReleaseRow({
   const assets = useMemo(() => releaseAssets(rel.tag), [rel.tag]);
   const pin = pinnedCmd(os, rel.tag);
   const isStable = rel.channel === "stable";
+  const sdkHref = os === "win" ? assets.sdkZip : assets.sdkTgz;
 
-  const osDownloads: readonly { id: OsId; label: string; href: string }[] = [
-    { id: "win", label: "Windows x64", href: assets.win },
-    { id: "mac", label: "macOS arm64", href: assets.mac },
-    { id: "linux", label: "Linux x64", href: assets.linux },
+  const osDownloads: readonly { id: OsId; label: string; title: string; href: string }[] = [
+    { id: "win", label: "Windows", title: `Download ${rel.tag} for Windows x64 (.zip)`, href: assets.win },
+    { id: "mac", label: "macOS", title: `Download ${rel.tag} for macOS arm64 (.tar.gz)`, href: assets.mac },
+    { id: "linux", label: "Linux", title: `Download ${rel.tag} for Linux x64 (.tar.gz)`, href: assets.linux },
   ];
 
   return (
@@ -133,11 +123,8 @@ function ReleaseRow({
             <span className="dl-badge" data-tone="warn">{rel.channel}</span>
           ) : null}
         </span>
-        <span className="dl-rel-cell">{rel.mc}</span>
-        <span className="dl-rel-cell dl-col-jdk">{rel.jdk}</span>
-        <span className="dl-rel-cell dl-col-blood">{rel.blood}</span>
-        <span className="dl-rel-cell dl-col-abi">v{rel.marrowAbi}</span>
-        <span className="dl-rel-date">{rel.released || "Unscheduled"}</span>
+        <span className="dl-rel-mc">MC {rel.mc}</span>
+        <span className="dl-rel-date">{formatReleaseDate(rel.released)}</span>
         <span className="dl-rel-chev" aria-hidden="true">
           <PxChevronRight size={10} />
         </span>
@@ -145,7 +132,7 @@ function ReleaseRow({
 
       {open && (
         <div id={panelId} className="dl-rel-body">
-          <div className="dl-rel-downloads">
+          <div className="dl-rel-actions">
             <div className="dl-os-btns">
               {osDownloads.map((d) => {
                 const primary = isLatest && d.id === os;
@@ -153,6 +140,7 @@ function ReleaseRow({
                   <a
                     key={d.id}
                     href={d.href}
+                    title={d.title}
                     className={primary ? "mc-btn mc-btn-sm mc-btn-primary" : "mc-btn mc-btn-sm"}
                     rel="noopener noreferrer"
                   >
@@ -162,56 +150,28 @@ function ReleaseRow({
                 );
               })}
             </div>
-            <div className="dl-extra-files" aria-label={`Additional ${rel.tag} files`}>
-              <a href={assets.agentJar} rel="noopener noreferrer">marrow-agent-core.jar</a>
-              <a href={assets.bridgeJar} rel="noopener noreferrer">marrow-bridge-core.jar</a>
-              <a href={assets.sdkTgz} rel="noopener noreferrer">SDK (.tar.gz)</a>
-              <a href={assets.sdkZip} rel="noopener noreferrer">SDK (.zip)</a>
-              <a href={assets.releaseJson} rel="noopener noreferrer">release.json</a>
-              <a href={assets.sums} rel="noopener noreferrer">SHA256SUMS</a>
-            </div>
+            <Link href={rel.changelogHref} className="dl-more-link">
+              <span>Release notes</span>
+              <PxArrowRight size={10} />
+            </Link>
           </div>
 
           <div className="dl-pin-row">
-            <span className="dl-pin-label">Pin</span>
             <code className="dl-pin-cmd">{pin}</code>
             <CopyButton text={pin} ariaLabel={`Copy pinned install command for ${rel.tag}`} iconOnly />
           </div>
 
-          {rel.highlights.length > 0 && (
-            <div className="dl-hl-block">
-              <h3 className="dl-sub-label">Highlights</h3>
-              <ul className="dl-highlights">
-                {rel.highlights.map((h) => (
-                  <li key={h.title}>
-                    <strong>{h.title}:</strong> {renderInlineCode(h.body)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
           <div className="dl-rel-foot">
-            <div className="dl-rel-meta">
-              <span>Host {rel.host}</span>
-              <span>JDK {rel.jdk}</span>
-              <span>Blood {rel.blood}</span>
-              <span>ABI v{rel.marrowAbi}</span>
-              {rel.sdkSchemaHash && (
-                <span className="dl-mono-meta" title="SDK schema hash">
-                  SDK {rel.sdkSchemaHash}
-                </span>
-              )}
+            <div className="dl-extra-files" aria-label={`More ${rel.tag} files`}>
+              <a href={assets.agentJar} rel="noopener noreferrer">Agent JAR</a>
+              <a href={assets.bridgeJar} rel="noopener noreferrer">Bridge JAR</a>
+              <a href={sdkHref} rel="noopener noreferrer">SDK</a>
+              <a href={assets.sums} rel="noopener noreferrer">SHA256SUMS</a>
+              <a href={rel.url} target="_blank" rel="noopener noreferrer">GitHub</a>
             </div>
-            <div className="dl-rel-links">
-              <Link href={rel.changelogHref} className="dl-more-link">
-                <span>Release notes</span>
-                <PxArrowRight size={10} />
-              </Link>
-              <a href={rel.url} target="_blank" rel="noopener noreferrer" className="dl-quiet-link">
-                GitHub
-              </a>
-            </div>
+            <span className="dl-rel-meta">
+              JDK {rel.jdk} · Blood {rel.blood} · ABI v{rel.marrowAbi}
+            </span>
           </div>
         </div>
       )}
@@ -226,8 +186,7 @@ export function DownloadPage() {
   const [agentSub, setAgentSub] = useState<AgentSub>("prompt");
   const [openTag, setOpenTag] = useState<string | null>(LATEST_STABLE?.tag ?? null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const osRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const agentRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const subRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     const ua = navigator.userAgent.toLowerCase();
@@ -237,29 +196,12 @@ export function DownloadPage() {
   }, []);
 
   const mc = LATEST_STABLE?.mc ?? RUNTIME_MC;
-  const activeOs = OS_OPTIONS.find((o) => o.id === os) ?? OS_OPTIONS[0];
   const cmd = useMemo(() => quickCmd(tab, os, agentSub, mc), [tab, os, agentSub, mc]);
   const cmdHtml = useMemo(() => {
     if (tab === "agent" && agentSub === "prompt") return null;
     if (tab === "agent" && agentSub === "mcp") return highlightCode(cmd, "json");
     return highlightCode(cmd, "shell");
   }, [tab, agentSub, cmd]);
-
-  const codeLabel =
-    tab === "agent"
-      ? agentSub === "mcp"
-        ? "mcp.json"
-        : "Paste into your coding agent"
-      : activeOs.shell;
-
-  const qsLead =
-    tab === "play"
-      ? "Install the latest stable release and attach it to a vanilla PrismLauncher instance."
-      : tab === "build"
-        ? "Install the CLI and SDK, scaffold a mod, test in memory, and fuse a .clot pack."
-        : agentSub === "mcp"
-          ? "Connect a coding agent over stdio MCP to inspect UI trees, drive input, and take screenshots."
-          : "Hand this prompt to your coding agent to install Marrow and load the SDK v3 guide.";
 
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     const next = moveIdx(e.key, idx, QUICK_TABS.length);
@@ -269,67 +211,47 @@ export function DownloadPage() {
     tabRefs.current[next]?.focus();
   };
 
-  const onOsKey = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    const next = moveIdx(e.key, idx, OS_OPTIONS.length);
+  const subItems = tab === "agent" ? AGENT_OPTIONS : OS_OPTIONS;
+  const onSubKey = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    const next = moveIdx(e.key, idx, subItems.length);
     if (next === null) return;
     e.preventDefault();
-    setOs(OS_OPTIONS[next].id);
-    osRefs.current[next]?.focus();
-  };
-
-  const onAgentKey = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    const next = moveIdx(e.key, idx, AGENT_OPTIONS.length);
-    if (next === null) return;
-    e.preventDefault();
-    setAgentSub(AGENT_OPTIONS[next].id);
-    agentRefs.current[next]?.focus();
+    if (tab === "agent") setAgentSub(AGENT_OPTIONS[next].id);
+    else setOs(OS_OPTIONS[next].id);
+    subRefs.current[next]?.focus();
   };
 
   return (
     <div className="cat-shell">
-      <div className="wrap cat-page dl-page">
-        <div className="cat-head">
+      <div className="cat-page dl-page">
+        <header className="cat-head dl-head">
           <div>
             <h1 className="cat-title">Download</h1>
             <p className="cat-sub">
               {LATEST_STABLE
-                ? `Latest stable ${LATEST_STABLE.tag} · Minecraft ${LATEST_STABLE.mc} · JDK ${LATEST_STABLE.jdk}`
-                : `Minecraft ${RUNTIME_MC} · JDK ${RUNTIME_JDK}`}
+                ? `${LATEST_STABLE.tag} · Minecraft ${LATEST_STABLE.mc}`
+                : `Minecraft ${RUNTIME_MC}`}
             </p>
           </div>
-          <Link href="/docs/changelog/" className="mc-btn mc-btn-sm">
+          <Link href="/changelog/" className="mc-btn mc-btn-sm">
             Changelog
           </Link>
-        </div>
+        </header>
 
-        {/* 1. Launcher (placeholder until standalone Blood launcher ships) */}
+        {/* 1. Launcher (coming soon) */}
         <section className="mc-panel dl-launcher" aria-labelledby={`${uid}-launcher-h`}>
           <div className="mc-well dl-launcher-slot" aria-hidden="true">
-            <LogoMark size={32} />
+            <LogoMark size={26} />
           </div>
           <div className="dl-launcher-copy">
             <h2 id={`${uid}-launcher-h`} className="dl-launcher-title">
               Marrow Launcher
             </h2>
-            <p className="dl-launcher-desc">
-              One-click installs for mods, packs, and shaders with pinned versions per instance. Use the CLI with
-              PrismLauncher until it ships.
-            </p>
-            <div className="dl-launcher-meta">
-              <span>Windows</span>
-              <span className="dl-sep" aria-hidden="true" />
-              <span>macOS</span>
-              <span className="dl-sep" aria-hidden="true" />
-              <span>Linux</span>
-              <span className="dl-sep" aria-hidden="true" />
-              <span>Built in Blood</span>
-            </div>
+            <p className="dl-launcher-desc">Desktop app for mods, packs, and shaders.</p>
           </div>
-          <div className="dl-launcher-cta">
-            <button type="button" className="mc-btn" disabled>
-              Coming soon
-            </button>
-          </div>
+          <button type="button" className="mc-btn mc-btn-sm dl-launcher-btn" disabled>
+            Coming soon
+          </button>
         </section>
 
         {/* 2. CLI & Agent quickstart */}
@@ -366,63 +288,39 @@ export function DownloadPage() {
             aria-labelledby={`${uid}-tab-${tab}`}
             className="mc-panel dl-qs-panel"
           >
-            <div className="dl-qs-bar">
-              <p className="dl-qs-lead">{qsLead}</p>
-              {tab === "agent" ? (
-                <div className="dl-seg" role="tablist" aria-label="Agent format">
-                  {AGENT_OPTIONS.map((opt, idx) => {
-                    const selected = agentSub === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        ref={(el) => {
-                          agentRefs.current[idx] = el;
-                        }}
-                        type="button"
-                        role="tab"
-                        className="dl-seg-btn"
-                        tabIndex={selected ? 0 : -1}
-                        aria-selected={selected}
-                        data-active={selected || undefined}
-                        onClick={() => setAgentSub(opt.id)}
-                        onKeyDown={(e) => onAgentKey(e, idx)}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="dl-seg" role="tablist" aria-label="Operating system">
-                  {OS_OPTIONS.map((opt, idx) => {
-                    const selected = os === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        ref={(el) => {
-                          osRefs.current[idx] = el;
-                        }}
-                        type="button"
-                        role="tab"
-                        className="dl-seg-btn"
-                        tabIndex={selected ? 0 : -1}
-                        aria-selected={selected}
-                        data-active={selected || undefined}
-                        onClick={() => setOs(opt.id)}
-                        onKeyDown={(e) => onOsKey(e, idx)}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
             <div className="mc-well dl-code">
               <div className="dl-code-bar">
-                <span className="dl-code-label">{codeLabel}</span>
-                <CopyButton text={cmd} ariaLabel={`Copy ${codeLabel}`} />
+                <div
+                  className="dl-inline-tabs"
+                  role="tablist"
+                  aria-label={tab === "agent" ? "Agent format" : "Operating system"}
+                >
+                  {subItems.map((opt, idx) => {
+                    const selected = tab === "agent" ? agentSub === opt.id : os === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        ref={(el) => {
+                          subRefs.current[idx] = el;
+                        }}
+                        type="button"
+                        role="tab"
+                        className="dl-inline-tab"
+                        tabIndex={selected ? 0 : -1}
+                        aria-selected={selected}
+                        data-active={selected || undefined}
+                        onClick={() => {
+                          if (tab === "agent") setAgentSub(opt.id as AgentSub);
+                          else setOs(opt.id as OsId);
+                        }}
+                        onKeyDown={(e) => onSubKey(e, idx)}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <CopyButton text={cmd} ariaLabel="Copy snippet" />
               </div>
               <pre className={cmdHtml === null ? "dl-code-pre is-wrap" : "dl-code-pre"}>
                 {cmdHtml === null ? <code>{cmd}</code> : <code dangerouslySetInnerHTML={{ __html: cmdHtml }} />}
@@ -432,10 +330,7 @@ export function DownloadPage() {
             <div className="dl-qs-foot">
               {tab === "play" && (
                 <>
-                  <span className="dl-qs-note">
-                    SHA-256 verified. Needs JDK {RUNTIME_JDK} and PrismLauncher. Installs into{" "}
-                    <code>runtimes/&lt;version&gt;/</code> so older instances never break.
-                  </span>
+                  <span className="dl-qs-note">Requires JDK {RUNTIME_JDK} and PrismLauncher.</span>
                   <Link href="/docs/quickstart/" className="dl-more-link">
                     <span>Quickstart</span>
                     <PxArrowRight size={10} />
@@ -445,8 +340,7 @@ export function DownloadPage() {
               {tab === "build" && (
                 <>
                   <span className="dl-qs-note">
-                    Needs JDK {RUNTIME_JDK}, Blood, and git. Set <code>MARROW_CHANNEL=nightly</code> to build{" "}
-                    <code>main</code> from source.
+                    Requires JDK {RUNTIME_JDK}, Blood, and git. Nightly: <code>MARROW_CHANNEL=nightly</code>.
                   </span>
                   <Link href="/docs/first-mod/" className="dl-more-link">
                     <span>First mod</span>
@@ -457,11 +351,8 @@ export function DownloadPage() {
               {tab === "agent" && (
                 <>
                   <span className="dl-qs-note dl-qs-inline-links">
-                    <span>Context files:</span>
                     <a href="/llms.txt">llms.txt</a>
-                    <span className="dl-sep" aria-hidden="true" />
                     <a href="/docs/llms-full.txt">llms-full.txt</a>
-                    <span className="dl-sep" aria-hidden="true" />
                     <a href="/registry/v1/runtime.json">runtime.json</a>
                   </span>
                   <Link href="/docs/agents/" className="dl-more-link">
@@ -474,124 +365,91 @@ export function DownloadPage() {
           </div>
         </section>
 
-        {/* 3. Releases & release notes */}
+        {/* 3. Versions */}
         <section className="dl-sec" id="versions" aria-labelledby={`${uid}-rel-h`}>
-          <div className="dl-sec-head">
-            <div className="dl-sec-title-row">
-              <h2 id={`${uid}-rel-h`} className="dl-sec-title">
-                Releases
-              </h2>
-              <Link href="/docs/changelog/" className="dl-more-link">
-                <span>Full changelog</span>
-                <PxArrowRight size={10} />
-              </Link>
-            </div>
-            <p className="dl-sec-sub">
-              Direct archives hold the CLI and native runtime. The installer above also fetches the host JARs and SDK.
-            </p>
+          <div className="dl-sec-title-row">
+            <h2 id={`${uid}-rel-h`} className="dl-sec-title">
+              Versions
+            </h2>
+            <Link href="/changelog/" className="dl-more-link">
+              <span>All release notes</span>
+              <PxArrowRight size={10} />
+            </Link>
           </div>
 
           <div className="mc-panel dl-table-panel">
-            <div className="mc-well dl-rel-well">
+            <div className="mc-well">
               {RELEASE_LIST.length === 0 ? (
                 <div className="dl-empty">
-                  <span>No published releases listed yet.</span>
+                  <span>No published releases yet.</span>
                   <a href={RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer" className="dl-more-link">
-                    <span>View on GitHub</span>
+                    <span>GitHub</span>
                     <PxArrowRight size={10} />
                   </a>
                 </div>
               ) : (
-                <>
-                  <div className="dl-rel-cols" aria-hidden="true">
-                    <span>Version</span>
-                    <span>Minecraft</span>
-                    <span className="dl-col-jdk">JDK</span>
-                    <span className="dl-col-blood">Blood</span>
-                    <span className="dl-col-abi">ABI</span>
-                    <span className="dl-rel-date">Released</span>
-                    <span />
-                  </div>
-                  {RELEASE_LIST.map((rel) => (
-                    <ReleaseRow
-                      key={rel.tag}
-                      rel={rel}
-                      isLatest={LATEST_STABLE?.tag === rel.tag}
-                      open={openTag === rel.tag}
-                      onToggle={() => setOpenTag((cur) => (cur === rel.tag ? null : rel.tag))}
-                      os={os}
-                    />
-                  ))}
-                </>
+                RELEASE_LIST.map((rel) => (
+                  <ReleaseRow
+                    key={rel.tag}
+                    rel={rel}
+                    isLatest={LATEST_STABLE?.tag === rel.tag}
+                    open={openTag === rel.tag}
+                    onToggle={() => setOpenTag((cur) => (cur === rel.tag ? null : rel.tag))}
+                    os={os}
+                  />
+                ))
               )}
             </div>
           </div>
         </section>
 
-        {/* 4. Minecraft compatibility matrix */}
+        {/* 4. Minecraft support */}
         <section className="dl-sec" id="compatibility" aria-labelledby={`${uid}-mc-h`}>
-          <div className="dl-sec-head">
-            <div className="dl-sec-title-row">
-              <h2 id={`${uid}-mc-h`} className="dl-sec-title">
-                Minecraft support
-              </h2>
-              <a href={VERSIONING_SPEC_URL} target="_blank" rel="noopener noreferrer" className="dl-more-link">
-                <span>Versioning policy</span>
-                <PxArrowRight size={10} />
-              </a>
-            </div>
-            <p className="dl-sec-sub">
-              {RUNTIME_LTS_MC
-                ? "Marrow tracks the latest stable drop plus one LTS drop for fixes. Instances stay pinned until you update."
-                : "Marrow tracks the latest stable drop plus one LTS drop for fixes (first LTS starts at 27.1). Instances stay pinned until you update."}
-            </p>
+          <div className="dl-sec-title-row">
+            <h2 id={`${uid}-mc-h`} className="dl-sec-title">
+              Minecraft support
+            </h2>
+            <a href={VERSIONING_SPEC_URL} target="_blank" rel="noopener noreferrer" className="dl-more-link">
+              <span>Versioning</span>
+              <PxArrowRight size={10} />
+            </a>
           </div>
 
           <div className="mc-panel dl-table-panel">
-            <div className="mc-well dl-compat-well">
-              <table className="dl-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Minecraft</th>
-                    <th scope="col">Track</th>
-                    <th scope="col">Marrow</th>
-                    <th scope="col">Java</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {MC_SUPPORT_ROWS.map((row) => (
-                    <tr key={row.mc} data-archived={row.track === "Archived" || undefined}>
-                      <td className="dl-td-mc">{row.mc}</td>
-                      <td>
-                        <span className="dl-track">
-                          <span
-                            className="mc-dot"
-                            data-tone={row.tone === "ok" ? undefined : row.tone}
-                            aria-hidden="true"
-                          />
-                          <span>{row.track}</span>
-                        </span>
-                      </td>
-                      <td className="dl-td-num">{row.marrow}</td>
-                      <td className="dl-td-num">{row.java}</td>
-                      <td className="dl-td-note">
-                        {row.note}
-                        {row.href && row.linkLabel && (
-                          <>
-                            {" "}
-                            <a href={row.href} target="_blank" rel="noopener noreferrer">
-                              {row.linkLabel}
-                            </a>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="mc-well">
+              {MC_SUPPORT_ROWS.map((row) => (
+                <div
+                  key={row.mc}
+                  className="dl-mc-row"
+                  data-archived={row.track === "Archived" || undefined}
+                >
+                  <span className="dl-mc-ver">{row.mc}</span>
+                  <span className="dl-track">
+                    <span
+                      className="mc-dot"
+                      data-tone={row.tone === "ok" ? undefined : row.tone}
+                      aria-hidden="true"
+                    />
+                    <span>{row.track}</span>
+                  </span>
+                  <span className="dl-mc-meta">{row.meta}</span>
+                  <span className="dl-mc-end">
+                    {row.href ? (
+                      <a href={row.href} target="_blank" rel="noopener noreferrer" className="dl-more-link">
+                        <span>{row.endLabel}</span>
+                        <PxArrowRight size={10} />
+                      </a>
+                    ) : (
+                      row.endLabel
+                    )}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
+          <p className="dl-footnote">
+            Tracks the latest Minecraft drop plus one LTS for fixes. Instances stay pinned until you update.
+          </p>
         </section>
       </div>
     </div>

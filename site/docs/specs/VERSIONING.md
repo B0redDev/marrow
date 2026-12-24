@@ -188,7 +188,7 @@ Every version mismatch must fail closed with one plain, human-readable message s
 ## 9. Atomic Release Pipeline (`.github/workflows/release.yml`)
 
 Every `v*` tag push runs `.github/workflows/release.yml`:
-1. **Verify version and changelog (fail-closed):** Confirms tag `vX.Y.Z` matches `wire.MARROW_VERSION` and `VersionPolicy.MARROW_VERSION`, and extracts and validates the mandatory `## YYYY-MM-DD vX.Y.Z` entry from `site/content/docs/changelog.md` (Section 9.1). Fails fast if missing, empty, or malformed.
+1. **Verify version and changelog (fail-closed):** Confirms tag `vX.Y.Z` matches `wire.MARROW_VERSION` and `VersionPolicy.MARROW_VERSION`, and extracts and validates the mandatory `## YYYY-MM-DD vX.Y.Z` entry from `CHANGELOG.md` (Section 9.1). Fails fast if missing, empty, or malformed.
 2. **Build host JARs (with `com.marrow.mc264` bundled):** Downloads the official Mojang `26.4.1` `client.jar` (verified against SHA-1 `c51ee711a01fe08367403248f57ab6be85b372ac`) and compile-only libraries from Mojang's version manifest into a scratch directory (never committed or redistributed), runs `host/src/build-core.sh` with `MARROW_MC264_CP`, validates both JARs, and confirms `com/marrow/mc264/Mc264Adapter.class` is inside `marrow-agent-core.jar`.
 3. **Build native CLI + runtime (`--opt=2`):** Matrix across `linux-x86_64`, `macos-arm64`, and `windows-x86_64` using the pinned Blood toolchain (`0.0.19`). Packages `marrow-<tag>-<target>.{tar.gz,zip}` containing `bin/marrow(.exe)` and `lib/<runtime-lib>`.
 4. **Package SDK and metadata:** Produces `marrow-sdk-<tag>.tar.gz`, `marrow-agent-core.jar`, `marrow-bridge-core.jar`, `release.json`, and `SHA256SUMS`.
@@ -197,10 +197,10 @@ Every `v*` tag push runs `.github/workflows/release.yml`:
 
 ### 9.1 Mandatory Release Changelogs (Hard Rule)
 
-Every release (stable, beta, or rc) MUST have curated, human-readable changelog notes written in `site/content/docs/changelog.md` before tagging and uploaded to the GitHub Release body. Never publish a release with empty notes, a one-line boilerplate string, or a raw `git log` dump.
+Every release (stable, beta, or rc) MUST have curated, human-readable changelog notes written in `CHANGELOG.md` before tagging and uploaded to the GitHub Release body. Never publish a release with empty notes, a one-line boilerplate string, or a raw `git log` dump.
 
-Format (modeled on OpenCode's release changelogs; single source of truth for both `marrowmc.com/docs/changelog` and GitHub Releases):
-- **Heading in `site/content/docs/changelog.md`:** `## YYYY-MM-DD vX.Y.Z` (newest first, matching Bloodline's changelog timeline).
+Format (modeled on OpenCode's release changelogs; single source of truth for both `marrowmc.com/changelog` and GitHub Releases):
+- **Heading in `CHANGELOG.md`:** `## YYYY-MM-DD vX.Y.Z` (newest first, rendered on standalone `/changelog/`).
 - **Heading levels inside the entry:** Use `###` for `Highlights`, `Breaking changes`, and area sections, and `####` for `Improvements` and `Bug fixes`. Never use `#` or `##` inside the release body.
 - **`### Highlights`:** 2 to 5 user-visible changes worth telling people about, ordered by user impact (omit if nothing qualifies; never pad). Write each bullet as `- **Title Case Title**: One or two plain sentences in second person about what you can now do and why it matters. ([#123](...))`. Name exact commands, flags, or APIs; avoid vague words like "better". Every highlight must also appear in a detailed section below.
 - **Area sections (omit empty ones and purely internal/CI/test-only noise):** `### Breaking changes` (when applicable), `### Core & Runtime`, `### SDK`, `### Host`, `### Renderer`, `### CLI & Installers`, `### Site & Docs`. Group `#### Improvements` and `#### Bug fixes` separately inside each area.

@@ -1,9 +1,26 @@
-import { REGISTRY_RUNTIME, RELEASE_HIGHLIGHTS } from "../generated/registry";
+import { CHANGELOG_ENTRIES, REGISTRY_RUNTIME } from "../generated/registry";
 import { CATALOG_MC_VERSION } from "./catalogSeed";
 
-export interface ReleaseHighlight {
+export interface ChangelogGroup {
+  readonly heading: string;
+  readonly items: readonly string[];
+}
+
+export interface ChangelogSection {
+  readonly heading: string;
+  readonly items: readonly string[];
+  readonly groups: readonly ChangelogGroup[];
+}
+
+export interface ChangelogEntry {
+  readonly id: string;
+  readonly legacyAnchor: string;
+  readonly date: string;
+  readonly tag: string | null;
   readonly title: string;
-  readonly body: string;
+  readonly intro: readonly string[];
+  readonly sections: readonly ChangelogSection[];
+  readonly compareUrl: string | null;
 }
 
 export interface RuntimeRelease {
@@ -15,11 +32,9 @@ export interface RuntimeRelease {
   readonly blood: string;
   readonly jdk: number;
   readonly marrowAbi: number;
-  readonly sdkSchemaHash: string;
   readonly released: string;
   readonly url: string;
   readonly changelogHref: string;
-  readonly highlights: readonly ReleaseHighlight[];
 }
 
 export interface ReleaseAssets {
@@ -30,7 +45,6 @@ export interface ReleaseAssets {
   readonly bridgeJar: string;
   readonly sdkTgz: string;
   readonly sdkZip: string;
-  readonly releaseJson: string;
   readonly sums: string;
 }
 
@@ -38,22 +52,29 @@ export interface McSupportRow {
   readonly mc: string;
   readonly track: "Latest" | "LTS" | "Archived";
   readonly tone: "ok" | "warn" | "muted";
-  readonly marrow: string;
-  readonly java: string;
-  readonly note: string;
+  readonly meta: string;
+  readonly endLabel: string;
   readonly href?: string;
-  readonly linkLabel?: string;
 }
 
 const ARCHIVE_BRANCH_URL = "https://github.com/MarrowMC/marrow/tree/archive/legacy-multi-version";
 export const VERSIONING_SPEC_URL = "https://github.com/MarrowMC/marrow/blob/main/site/docs/specs/VERSIONING.md";
 export const RELEASES_PAGE_URL = "https://github.com/MarrowMC/marrow/releases";
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+export function formatReleaseDate(iso: string): string {
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return iso;
+  const month = MONTHS[Number.parseInt(m[2], 10) - 1];
+  const day = Number.parseInt(m[3], 10);
+  return month ? `${month} ${day}, ${m[1]}` : iso;
+}
+
 function parseSemverKey(v: string): [number, number, number, number, string] {
   const clean = v.replace(/^v/, "");
   const [core, pre = ""] = clean.split("-", 2);
   const parts = core.split(".").map((n) => Number.parseInt(n, 10) || 0);
-  // Stable releases sort ahead of prereleases with the same major.minor.patch.
   return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, pre ? 0 : 1, pre];
 }
 
@@ -68,26 +89,21 @@ function compareSemverDesc(a: string, b: string): number {
 
 const rawRuntime = REGISTRY_RUNTIME as unknown as {
   mc?: string;
-  lwjgl?: string;
   jdk?: number;
   blood?: string;
   marrow_abi?: number;
-  sdk_schema_hash?: string;
   latest?: { stable?: string | null };
   tracks?: { latest?: string | null; lts?: string | null };
   releases?: readonly Record<string, unknown>[];
 };
 
-const rawHighlights = RELEASE_HIGHLIGHTS as unknown as Record<
-  string,
-  { date?: string; anchor?: string; highlights?: readonly ReleaseHighlight[] } | undefined
->;
+export const CHANGELOG_LIST: readonly ChangelogEntry[] = CHANGELOG_ENTRIES as unknown as readonly ChangelogEntry[];
+const CHANGELOG_TAGS = new Set(CHANGELOG_LIST.map((e) => e.tag).filter((t): t is string => Boolean(t)));
 
 export const RUNTIME_MC = rawRuntime.tracks?.latest || rawRuntime.mc || CATALOG_MC_VERSION;
 export const RUNTIME_LTS_MC = rawRuntime.tracks?.lts || null;
 export const RUNTIME_JDK = typeof rawRuntime.jdk === "number" ? rawRuntime.jdk : 25;
-export const RUNTIME_LWJGL = rawRuntime.lwjgl || "3.4.3-mojang";
-export const RUNTIME_BLOOD = rawRuntime.blood || "0.0.19";
+export const RUNTIME_BLOOD = rawRuntime.blood || "0.0.22";
 
 export const RELEASE_LIST: readonly RuntimeRelease[] = (rawRuntime.releases ?? [])
   .filter((r) => typeof r?.tag === "string" && typeof r?.version === "string")
@@ -95,11 +111,6 @@ export const RELEASE_LIST: readonly RuntimeRelease[] = (rawRuntime.releases ?? [
     const tag = String(r.tag);
     const version = String(r.version);
     const released = typeof r.released === "string" ? r.released : "";
-    const hl = rawHighlights[tag];
-    const fallbackAnchor = released
-      ? `${released}-${tag}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
-      : "";
-    const anchor = hl?.anchor || fallbackAnchor;
     return {
       tag,
       version,
@@ -109,11 +120,9 @@ export const RELEASE_LIST: readonly RuntimeRelease[] = (rawRuntime.releases ?? [
       blood: typeof r.blood === "string" ? r.blood : RUNTIME_BLOOD,
       jdk: typeof r.jdk === "number" ? r.jdk : RUNTIME_JDK,
       marrowAbi: typeof r.marrow_abi === "number" ? r.marrow_abi : (rawRuntime.marrow_abi ?? 3),
-      sdkSchemaHash: typeof r.sdk_schema_hash === "string" ? r.sdk_schema_hash : (rawRuntime.sdk_schema_hash ?? ""),
       released,
       url: typeof r.url === "string" ? r.url : `${RELEASES_PAGE_URL}/tag/${encodeURIComponent(tag)}`,
-      changelogHref: anchor ? `/docs/changelog/#${anchor}` : "/docs/changelog/",
-      highlights: hl?.highlights ?? [],
+      changelogHref: CHANGELOG_TAGS.has(tag) ? `/changelog/#${encodeURIComponent(tag)}` : "/changelog/",
     };
   })
   .sort((a, b) => compareSemverDesc(a.version, b.version));
@@ -135,7 +144,6 @@ export function releaseAssets(tag: string): ReleaseAssets {
     bridgeJar: `${base}/marrow-bridge-core.jar`,
     sdkTgz: `${base}/marrow-sdk-${tag}.tar.gz`,
     sdkZip: `${base}/marrow-sdk-${tag}.zip`,
-    releaseJson: `${base}/release.json`,
     sums: `${base}/SHA256SUMS`,
   };
 }
@@ -145,9 +153,8 @@ export const MC_SUPPORT_ROWS: readonly McSupportRow[] = [
     mc: RUNTIME_MC,
     track: "Latest",
     tone: "ok",
-    marrow: LATEST_STABLE ? `${LATEST_STABLE.tag} (0.3.x)` : "0.3.x",
-    java: `JDK ${RUNTIME_JDK}`,
-    note: `Active, all new features. LWJGL ${RUNTIME_LWJGL}.`,
+    meta: `JDK ${RUNTIME_JDK}`,
+    endLabel: LATEST_STABLE ? LATEST_STABLE.tag : "Active",
   },
   ...(RUNTIME_LTS_MC
     ? [
@@ -155,40 +162,17 @@ export const MC_SUPPORT_ROWS: readonly McSupportRow[] = [
           mc: RUNTIME_LTS_MC,
           track: "LTS" as const,
           tone: "warn" as const,
-          marrow: "LTS branch",
-          java: `JDK ${RUNTIME_JDK}`,
-          note: "Crash, dupe, and security fixes only.",
+          meta: `JDK ${RUNTIME_JDK}`,
+          endLabel: "Fixes only",
         },
       ]
     : []),
   {
-    mc: "26.1.2",
+    mc: "26.1.2, 1.21.1, 1.7.10",
     track: "Archived",
     tone: "muted",
-    marrow: "Pre-v3",
-    java: "JDK 25",
-    note: "Frozen on",
+    meta: "Pre-v3",
+    endLabel: "Legacy branch",
     href: ARCHIVE_BRANCH_URL,
-    linkLabel: "archive/legacy-multi-version",
-  },
-  {
-    mc: "1.21.1",
-    track: "Archived",
-    tone: "muted",
-    marrow: "Pre-v3",
-    java: "JDK 21",
-    note: "Frozen on",
-    href: ARCHIVE_BRANCH_URL,
-    linkLabel: "archive/legacy-multi-version",
-  },
-  {
-    mc: "1.7.10",
-    track: "Archived",
-    tone: "muted",
-    marrow: "Pre-v3",
-    java: "Java 8",
-    note: "Frozen on",
-    href: ARCHIVE_BRANCH_URL,
-    linkLabel: "archive/legacy-multi-version",
   },
 ];

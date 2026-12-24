@@ -83,4 +83,3 @@ css: /docs/marrow.css
 - [Scripting, video & MCP](agents.md)
 - [Bundling & kits](sharing-and-kits.md)
 - [Architecture](architecture.md)
-- [Changelog](changelog.md)
