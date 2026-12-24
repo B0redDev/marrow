@@ -18,6 +18,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.RotatingSectionStorage;
 import net.minecraft.client.multiplayer.ClientChunkCache;
@@ -37,6 +38,18 @@ import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.state.level.SectionUpdateRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FrostedIceBlock;
+import net.minecraft.world.level.block.HoneyBlock;
+import net.minecraft.world.level.block.IceBlock;
+import net.minecraft.world.level.block.NetherPortalBlock;
+import net.minecraft.world.level.block.SlimeBlock;
+import net.minecraft.world.level.block.StainedGlassBlock;
+import net.minecraft.world.level.block.StainedGlassPaneBlock;
+import net.minecraft.world.level.block.TintedGlassBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.joml.Matrix4f;
 
@@ -48,6 +61,18 @@ import org.joml.Matrix4f;
  */
 final class BloodstreamShadowPass {
     static final int MAX_CASCADES = 4;
+    // O(palette) check via LevelChunkSection.maybeHas so water-only sections skip the colorShadow pass.
+    private static final Predicate<BlockState> IS_COLOR_SHADOW_CASTER = st -> {
+        Block b = st.getBlock();
+        return b instanceof StainedGlassBlock
+            || b instanceof StainedGlassPaneBlock
+            || b instanceof TintedGlassBlock
+            || b instanceof IceBlock
+            || b instanceof FrostedIceBlock
+            || b instanceof SlimeBlock
+            || b instanceof HoneyBlock
+            || b instanceof NetherPortalBlock;
+    };
     static final float COLOR_SHADOW_RADIUS = 56.0f;
     private static final float SECTION_BOUND_RADIUS = 14.2f; // sqrt(3) * 8 + small margin
     private static final double SUN_DIR_CACHE_EPS_SQ = 0.0005 * 0.0005;
@@ -181,6 +206,7 @@ final class BloodstreamShadowPass {
         GpuDevice device,
         CommandEncoder encoder,
         BloodstreamTargets targets,
+        ClientLevel level,
         LevelRenderer levelRenderer,
         BloodstreamStatePacket state,
         int dimension,
@@ -376,7 +402,7 @@ final class BloodstreamShadowPass {
 
         // Cull ONLY the dirty cascades (plus optional colored translucent shadow frustum).
         if (storage != null && dispatcher != null && (buildMask != 0 || renderColorShadow)) {
-            cullDirtySections(storage, dispatcher, buildMask, camX, camY, camZ);
+            cullDirtySections(level, storage, dispatcher, buildMask, camX, camY, camZ);
         }
 
         // Commit cache metadata for every newly built cascade c >= 1.
@@ -575,6 +601,20 @@ final class BloodstreamShadowPass {
             return;
         }
         LevelRenderState lrs = mc.gameRenderer.gameRenderState().levelRenderState;
+        if (lrs == null || lrs.cameraRenderState == null || lrs.cameraRenderState.pos == null) {
+            return;
+        }
+        // LevelExtractor.extract runs before LevelRenderer.render repositions ViewArea to
+        // SectionPos.of(cameraRenderState.pos). Skip enqueueing on any frame where the camera
+        // crossed into a new section (or teleported), otherwise compileSections() calls
+        // viewArea.getRenderSection(node) after eviction and throws NullPointerException.
+        int camSx = SectionPos.blockToSectionCoord(camX);
+        int camSz = SectionPos.blockToSectionCoord(camZ);
+        int lrsSx = SectionPos.blockToSectionCoord(lrs.cameraRenderState.pos.x);
+        int lrsSz = SectionPos.blockToSectionCoord(lrs.cameraRenderState.pos.z);
+        if (center.x() != camSx || center.z() != camSz || center.x() != lrsSx || center.z() != lrsSz) {
+            return;
+        }
         List<SectionUpdateRenderState> updates = lrs.sectionUpdateRenderStates;
 
         int maxR = Math.min(storage.radius(), Math.max(2, (int) Math.ceil(Math.min(lastMaxRadius, 128.0f) / 16.0f)));
@@ -624,7 +664,7 @@ final class BloodstreamShadowPass {
                 continue;
             }
             long node = sec.getSectionNode();
-            if (containsNode(updates, node)) {
+            if (node != SectionPos.asLong(sx, sy, sz) || storage.getValue(node) != sec || containsNode(updates, node)) {
                 continue;
             }
             if (regionCache == null) {
@@ -716,6 +756,7 @@ final class BloodstreamShadowPass {
     }
 
     private void cullDirtySections(
+        ClientLevel level,
         RotatingSectionStorage<RenderSection> storage,
         SectionRenderDispatcher dispatcher,
         int buildMask,
@@ -771,6 +812,7 @@ final class BloodstreamShadowPass {
         final float slabZLim = outerZ + SECTION_BOUND_RADIUS + (float) Z_SNAP_METERS;
         final float ryMinAll = (float) ((minSy << 4) + 8.0 - camY);
         final float ryMaxAll = (float) ((maxSy << 4) + 8.0 - camY);
+        final ClientChunkCache chunkSource = (renderColorShadow && level != null) ? level.getChunkSource() : null;
 
         dispatcher.lock();
         try {
@@ -788,6 +830,8 @@ final class BloodstreamShadowPass {
                     }
                     int syLo = Math.max(minSy, SectionPos.blockToSectionCoord(camY + ryRangeScratch[0]) - 1);
                     int syHi = Math.min(maxSy, SectionPos.blockToSectionCoord(camY + ryRangeScratch[1]) + 1);
+                    LevelChunk colChunk = null;
+                    boolean colChunkFetched = false;
 
                     for (int sy = syLo; sy <= syHi; sy++) {
                         RenderSection sec = storage.getValue(sx, sy, sz);
@@ -821,6 +865,23 @@ final class BloodstreamShadowPass {
                             && Math.abs(px + colorOffX) <= colorLim
                             && Math.abs(py + colorOffY) <= colorLim
                             && Math.abs(pz + colorOffZ) <= colorZLim;
+                        if (inColor && chunkSource != null) {
+                            if (!colChunkFetched) {
+                                colChunk = chunkSource.getChunk(sx, sz, ChunkStatus.FULL, false);
+                                colChunkFetched = true;
+                            }
+                            if (colChunk != null) {
+                                int secIdx = level.getSectionIndexFromSectionY(sy);
+                                if (secIdx >= 0 && secIdx < colChunk.getSectionsCount()) {
+                                    LevelChunkSection lcs = colChunk.getSection(secIdx);
+                                    if (lcs == null || lcs.hasOnlyAir() || !lcs.maybeHas(IS_COLOR_SHADOW_CASTER)) {
+                                        inColor = false;
+                                    }
+                                } else {
+                                    inColor = false;
+                                }
+                            }
+                        }
                         if (mask == 0 && !inColor) {
                             continue;
                         }
