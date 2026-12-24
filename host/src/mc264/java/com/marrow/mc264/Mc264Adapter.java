@@ -128,10 +128,12 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
             }
         });
         runtime.setServerCommandListener(this);
+        runtime.setPackSourceWrapper(sources -> MarrowPackResources.wrapSources(sources, runtime.getVirtualPack()));
         active = this;
     }
 
     public void uninstall() {
+        runtime.setPackSourceWrapper(null);
         runtime.setServerCommandListener(null);
         runtime.setClientCommandListener(null);
         worldBridge.close();

@@ -920,6 +920,13 @@ public final class HostCoreRuntime {
     }
 
     /** Sets the listener receiving validated inventory mutations and server-domain commands. */
+    private volatile java.util.function.UnaryOperator<Object[]> packSourceWrapper;
+
+    /** Installs a version-specific {@code PackRepository} source wrapper invoked by {@link MarrowBridge#wrapPackSources}. */
+    public void setPackSourceWrapper(java.util.function.UnaryOperator<Object[]> wrapper) {
+        this.packSourceWrapper = wrapper;
+    }
+
     public void setServerCommandListener(ServerCommandListener listener) {
         this.serverCommandListener = listener;
     }
@@ -6989,6 +6996,12 @@ public final class HostCoreRuntime {
 
         BridgeAdapter(HostCoreRuntime rt) {
             this.rt = rt;
+        }
+
+        @Override
+        public Object[] wrapPackSources(Object[] sources, int tag) {
+            java.util.function.UnaryOperator<Object[]> w = rt.packSourceWrapper;
+            return w != null ? w.apply(sources) : sources;
         }
 
         void install() {

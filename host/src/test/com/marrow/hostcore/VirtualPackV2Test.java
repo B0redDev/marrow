@@ -5975,7 +5975,7 @@ public final class VirtualPackV2Test {
         checkEq(104, VirtualPackV2.packFormatForMc(HostAbi.MC_26_4_1), "26.4.1 pack_format");
         VirtualPackV2 vp264Meta = new VirtualPackV2(HostAbi.MC_26_4_1, "Marrow 26.4.1");
         checkStr(
-            "{\"pack\":{\"pack_format\":104,\"supported_formats\":{\"min_inclusive\":15,\"max_inclusive\":104},\"min_format\":15,\"max_format\":104,\"description\":\"Marrow 26.4.1\"}}",
+            "{\"pack\":{\"pack_format\":104,\"supported_formats\":{\"min_inclusive\":15,\"max_inclusive\":129},\"min_format\":15,\"max_format\":129,\"description\":\"Marrow 26.4.1\"}}",
             vp264Meta.getPackMcmeta(),
             "26.4.1 canonical pack.mcmeta"
         );

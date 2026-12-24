@@ -538,7 +538,9 @@ public final class VirtualPackV2 {
         StringBuilder sb = new StringBuilder(160 + description.length());
         sb.append("{\"pack\":{\"pack_format\":").append(fmt);
         if (mcVersion != HostAbi.MC_1_7_10) {
-            int maxFmt = fmt > PACK_MCMETA_MAX_FORMAT ? fmt : PACK_MCMETA_MAX_FORMAT;
+            int maxFmt = mcVersion == HostAbi.MC_26_4_1
+                ? Math.max(fmt, 129)
+                : (fmt > PACK_MCMETA_MAX_FORMAT ? fmt : PACK_MCMETA_MAX_FORMAT);
             sb.append(",\"supported_formats\":{\"min_inclusive\":")
                 .append(PACK_MCMETA_MIN_FORMAT)
                 .append(",\"max_inclusive\":")
