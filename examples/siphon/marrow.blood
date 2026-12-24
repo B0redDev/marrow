@@ -3,7 +3,7 @@ Mod {
     name: "Siphon"
     version: "0.1.0"
     side: .Both
-    mc: ["1.7.10", "1.21.1", "26.1.2"]
+    mc: ["26.4.1"]
     caps: [.Gen, .Machine, .Render, .Hud, .Net, .Input, .WorldRead, .WorldWrite]
     hooks: [.Init, .Shutdown, .ServerTick, .ClientTick, .ChunkGen, .Hud2d, .NetS2c, .BlockPlace, .BlockBreak, .BlockInteract]
     deps: []

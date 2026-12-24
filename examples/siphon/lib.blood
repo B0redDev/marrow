@@ -898,10 +898,8 @@ test "siphon_manifest_parses_cleanly" {
     assert parsed.name == "Siphon"
     assert parsed.version == "0.1.0"
     assert parsed.side == manifest.Side.Both
-    assert parsed.mc.len() == 3u64
-    assert parsed.mc[0u64] == "1.7.10"
-    assert parsed.mc[1u64] == "1.21.1"
-    assert parsed.mc[2u64] == "26.1.2"
+    assert parsed.mc.len() == 1u64
+    assert parsed.mc[0u64] == "26.4.1"
     let expected_caps: u64 = manifest.CAP_GEN
         | manifest.CAP_MACHINE
         | manifest.CAP_RENDER

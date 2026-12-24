@@ -398,7 +398,7 @@ pub fn format_solve_error(err: SolveError) -> str {
         SolveError.UnsupportedMcVersion { mc_code } => {
             b.push_str("unsupported Minecraft version '")
             b.push_str(mc_code)
-            b.push_str("' (expected 1.7.10, 1.21.1, or 26.1.2)")
+            b.push_str("' (expected 26.4.1)")
         },
         SolveError.BreaksConflict { detail } => {
             b.push_str("breaks conflict: ")
@@ -434,15 +434,15 @@ pub fn format_solve_error(err: SolveError) -> str {
 }
 
 /// Returns `true` when `mc_code` is one of Marrow's supported Minecraft targets
-/// (`"1.7.10"`, `"1.21.1"`, or `"26.1.2"`).
+/// (`"26.4.1"` current; legacy codes retained only for archive/solver tests).
 pub fn is_supported_mc_version(mc_code: str) -> bool {
-    mc_code == "1.7.10" || mc_code == "1.21.1" || mc_code == "26.1.2"
+    mc_code == "26.4.1" || mc_code == "26.1.2" || mc_code == "1.21.1" || mc_code == "1.7.10"
 }
 
 /// Returns the supported Minecraft targets that `solve_pack_v2` can build all of `mods` for,
 /// newest first. Empty when no single version runs the whole pack.
 pub fn common_mc_versions(mods: Vec<ModManifest>) -> Vec<str> {
-    let newest_first: [str; 3] = ["26.1.2", "1.21.1", "1.7.10"]
+    let newest_first: [str; 4] = ["26.4.1", "26.1.2", "1.21.1", "1.7.10"]
     let out: Vec<str> = []
     for mc_code in newest_first {
         let mc_ver: semver.Version = match parse_ver_v2(mc_code, 0u32) {
