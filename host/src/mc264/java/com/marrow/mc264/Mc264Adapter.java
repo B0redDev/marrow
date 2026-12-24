@@ -333,6 +333,33 @@ public final class Mc264Adapter {
         ad.runtime.onWorldLoad(worldDir);
     }
 
+    /**
+     * Resolves vanilla and modded block IDs at {@code positions} in {@code level} and publishes
+     * them into the agent's {@code GET /state} snapshot via {@code agent.world_probe_json}.
+     */
+    public boolean publishWorldProbe(ServerLevel level, java.util.List<net.minecraft.core.BlockPos> positions) {
+        if (level == null || positions == null) {
+            return false;
+        }
+        StringBuilder sb = new StringBuilder(64 + positions.size() * 64);
+        sb.append("{\"blocks\":[");
+        for (int i = 0; i < positions.size(); i++) {
+            net.minecraft.core.BlockPos p = positions.get(i);
+            if (i > 0) {
+                sb.append(',');
+            }
+            BlockState st = level.getBlockState(p);
+            Identifier key = BuiltInRegistries.BLOCK.getKey(st.getBlock());
+            sb.append("{\"pos\":[")
+              .append(p.getX()).append(',').append(p.getY()).append(',').append(p.getZ())
+              .append("],\"block\":\"")
+              .append(key != null ? key.toString() : "minecraft:air")
+              .append("\"}");
+        }
+        sb.append("]}");
+        return runtime.setConfig("agent.world_probe_json", sb.toString()) == 0;
+    }
+
     public static void onServerTick(MinecraftServer srv) {
         Mc264Adapter ad = active;
         if (ad == null) {

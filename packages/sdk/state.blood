@@ -206,3 +206,139 @@ test "state_claim_persists_isolates_types_and_drops" {
     }
     std.sync.Shared.release_mutex<SimState>(move sim)
 }
+
+/// Typed block-interaction, placement, break, or neighbor-change event snapshot.
+@derive(Copy, Eq)
+pub struct BlockEvent {
+    /// Dimension identifier (`0` Overworld, `-1` Nether, `1` End, or custom hash).
+    pub dim: i32
+    /// Block X coordinate.
+    pub x: i32
+    /// Block Y coordinate.
+    pub y: i32
+    /// Block Z coordinate.
+    pub z: i32
+    /// Interacted block face (`0..5`).
+    pub face: u8
+    /// Interaction hand (`0` main hand, `1` offhand).
+    pub hand: u8
+    /// Acting player entity ID (`0` when absent).
+    pub player_id: u32
+    /// Target block state or wire definition ID (`0` when absent).
+    pub block_state_id: u32
+    /// True when the acting player is sneaking.
+    pub sneaking: bool
+    /// Raw event flag bitmask.
+    pub flags: u32
+}
+
+/// Reads the active hook's `EventContext` as a typed `BlockEvent`.
+pub fn current_block_event() -> BlockEvent needs { Core } {
+    let ev: EventContext = Core.event_context()
+    BlockEvent {
+        dim: ev.dim
+        x: ev.x
+        y: ev.y
+        z: ev.z
+        face: ev.face
+        hand: ev.hand
+        player_id: ev.player_id
+        block_state_id: ev.block_state_id
+        sneaking: (ev.flags & 1u32) != 0u32
+        flags: ev.flags
+    }
+}
+
+/// Typed slash-command execution event snapshot.
+pub struct CommandEvent {
+    /// Acting player entity ID (`0` for console/command block).
+    pub sender_id: u32
+    /// Raw command text submitted to the server.
+    pub text: str
+}
+
+/// Reads the active `HOOK_COMMAND_EXEC` invocation as a typed `CommandEvent`.
+pub fn current_command_event() -> CommandEvent needs { Core } {
+    let ev: EventContext = Core.event_context()
+    CommandEvent {
+        sender_id: ev.player_id
+        text: Core.command_text()
+    }
+}
+
+/// Typed combat-damage event snapshot.
+@derive(Copy, Eq)
+pub struct CombatEvent {
+    /// Attacker entity ID (`0` when environmental).
+    pub attacker_id: u64
+    /// Victim entity ID.
+    pub target_id: u64
+    /// Weapon or damage-source `xxh64` hash.
+    pub weapon_hash: u64
+    /// Incoming raw damage amount.
+    pub amount: f32
+    /// Combat modifier flags.
+    pub flags: u32
+}
+
+/// Reads the active `HOOK_COMBAT_DAMAGE` invocation as a typed `CombatEvent`.
+pub fn current_combat_event() -> CombatEvent needs { Core } {
+    let info: CombatEventInfo = Core.combat_info()
+    CombatEvent {
+        attacker_id: info.attacker_id
+        target_id: info.target_id
+        weapon_hash: info.weapon_hash
+        amount: info.damage_in
+        flags: info.flags
+    }
+}
+
+/// Input crafting grid passed to stateful / remainder-producing mod recipe evaluators.
+pub struct CraftInput {
+    /// Recipe serializer or recipe ID `xxh64` hash.
+    pub recipe_hash: u64
+    /// Grid width in slots (for example `2` or `3`).
+    pub width: u8
+    /// Grid height in slots (for example `2` or `3`).
+    pub height: u8
+    /// Row-major input slot stacks (`width * height` entries).
+    pub slots: Vec<StackHandle>
+}
+
+/// Output of a stateful crafting recipe evaluation, including per-slot remainders.
+pub struct CraftOutput {
+    /// Crafted output stack (`stack_handle_empty()` when the recipe does not match).
+    pub result: StackHandle
+    /// Optional per-slot remainder stacks matching `CraftInput.slots` length (empty for none).
+    pub remainders: Vec<StackHandle>
+}
+
+/// Returns a non-matching empty `CraftOutput`.
+pub fn craft_output_none() -> CraftOutput {
+    CraftOutput {
+        result: stack_handle_empty()
+        remainders: Vec.new<StackHandle>()
+    }
+}
+
+/// Computes a canonical 64-bit namespaced `PortBus` resource-domain identifier
+/// (for example `port_domain_id("mymod:mana")`).
+pub fn port_domain_id(namespaced_id: str) -> u64 {
+    channel_hash(namespaced_id)
+}
+
+test "typed_events_and_craft_output_helpers" {
+    let sim = std.sync.Shared.new_mutex<SimState>(SimState.new())
+    provide { SimHost(sim) } {
+        let be: BlockEvent = current_block_event()
+        assert be.dim == 0i32 && !be.sneaking
+        let ce: CommandEvent = current_command_event()
+        assert ce.sender_id == 0u32 && ce.text.is_empty()
+        let dmg: CombatEvent = current_combat_event()
+        assert dmg.amount == 0.0f32
+    }
+    let none_out: CraftOutput = craft_output_none()
+    assert stack_handle_is_empty(none_out.result) && none_out.remainders.is_empty()
+    assert port_domain_id("marrow:item") != port_domain_id("mymod:mana")
+    std.sync.Shared.release_mutex<SimState>(move sim)
+}

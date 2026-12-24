@@ -9084,6 +9084,8 @@ priv fn apply_config_inner(
         return 0i32
     } else if key == CFG_HOST_DIAG {
         return if agent.set_host_diag_json(mut core.agent, val) { 0i32 } else { -2i32 }
+    } else if key == "agent.world_probe_json" {
+        return if agent.set_world_probe_json(mut core.agent, val) { 0i32 } else { -2i32 }
     } else if key == "fog.rgba" {
         let .Some(rgba) = parse_hex_rgba(val) else {
             return -2i32
