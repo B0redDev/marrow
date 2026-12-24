@@ -99,14 +99,14 @@ export function HomePage() {
         <div className="wrap">
           <div className="sec-head" style={{ maxWidth: "none" }}>
             <div className="sec-head-row">
-              <h2 className="sec-title">Regular shaderpacks work here too</h2>
+              <h2 className="sec-title">Native HDR shaders and shaderpacks</h2>
               <Link href="/shaders/" className="text-link">
                 <span>Browse shaders</span>
                 <PxArrowRight size={10} />
               </Link>
             </div>
             <p className="sec-sub">
-              Bloodstream loads standard GLSL shaderpack zips alongside 30 built-in presets. Drag the slider to compare Marrow against Iris on the same scene.
+              Bloodstream runs a native Renderpearl HDR engine on Minecraft 26.4.1 with 14 original Signature Shaders, 30 classic presets, and live GLSL shaderpack .zip support on Vulkan. Drag the slider to compare against vanilla or Iris 1.12.5.
             </p>
           </div>
           <ShaderWipeBeat />
@@ -222,18 +222,18 @@ export function HomePage() {
 
           <div className="sec-head" style={{ marginTop: 56 }}>
             <h3 className="sec-title" style={{ fontSize: "clamp(19px, 2vw, 24px)" }}>
-              Frame rate on Minecraft 1.21.1 (archived build)
+              Frame rate on Minecraft 26.4.1
             </h3>
             <p className="sec-sub">
-              On our archived OpenGL 1.21.1 build, Marrow with Vessel beat stock Minecraft and trailed Sodium and Iris. Current releases target Minecraft 26.4.1 only on Vulkan and Metal; 26.4.1 benchmarks are pending.
+              Measured on an RTX 5070 Ti over Vulkan with strictly interleaved 3-trial runs across unshaded baselines, identical .zip shaderpacks against Iris 1.12.5, and native Bloodstream v2 HDR. Earlier 1.21.1 OpenGL runs remain under Unshaded for reference.
             </p>
           </div>
           <LiveBenchBeat />
 
           <div className="home-stats-note">
-            <span>3-trial interleaved receipts are pending.</span>
-            <Link href="/docs/architecture/" className="text-link">
-              <span>Architecture</span>
+            <span>Full 26.4.1 Vulkan receipts (including RD 24, multi-scene, and swap times) live in tests/bench/receipts/. macOS Metal 3 shader benchmarks are pending.</span>
+            <Link href="/docs/coming-from-sodium-iris/#si-bench" className="text-link">
+              <span>Full results &amp; parity</span>
               <PxArrowRight size={10} />
             </Link>
           </div>

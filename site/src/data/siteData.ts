@@ -12,20 +12,72 @@ export const VANILLA_LOOK: CompareLook = {
   id: "vanilla",
   name: "Vanilla",
   short: "Vanilla",
-  src: "/media/standalone-sunset-vanilla.webp",
+  src: "/media/bs-v2-van-s1-day.webp",
 };
 
-// Built-in 28-float UBO post-process grading presets (plus a separate .zip PassGraph compiler in packages/core/glsl).
+// Featured Bloodstream v2 Signature Shaders captured from the same Minecraft 26.4.1 Vulkan camera (S1_water, time=1200).
 export const COMPARE_LOOKS: CompareLook[] = [
-  { id: "comp", name: "Complementary Reimagined", short: "Complementary Reimagined", src: "/media/standalone-sunset-comp.webp" },
-  { id: "unbound", name: "Complementary Unbound", short: "Complementary Unbound", src: "/media/standalone-sunset-unbound.webp" },
-  { id: "bsl", name: "BSL", short: "BSL", src: "/media/standalone-sunset-bsl.webp" },
-  { id: "solas", name: "Solas", short: "Solas", src: "/media/standalone-sunset-solas.webp" },
+  { id: "solstice", name: "Solstice", short: "Solstice", src: "/media/bs-v2-solstice.webp" },
+  { id: "aetherblock", name: "Aetherblock", short: "Aetherblock", src: "/media/bs-v2-aetherblock.webp" },
+  { id: "sumi-e", name: "Sumi-e", short: "Sumi-e", src: "/media/bs-v2-sumi-e.webp" },
+  { id: "ashen-hollow", name: "Ashen Hollow", short: "Ashen Hollow", src: "/media/bs-v2-ashen-hollow.webp" },
+  { id: "prism", name: "Prism", short: "Prism", src: "/media/bs-v2-prism.webp" },
 ];
 
 export const LOOK_BY_ID = Object.fromEntries(
   COMPARE_LOOKS.map((l) => [l.id, l])
 ) as Record<string, CompareLook>;
+
+export interface ZipComparePack {
+  id: string;
+  name: string;
+  short: string;
+  irisSrc: string;
+  marrowSrc: string;
+  passes: string;
+  parity: string;
+}
+
+// Live Minecraft 26.4.1 Vulkan .zip shaderpack captures on the same S1_water camera:
+// Iris 1.12.5 + Sodium 0.9.4 (left) vs Marrow + Vessel + Bloodstream BSZP v1 (right).
+export const ZIP_COMPARE_PACKS: readonly ZipComparePack[] = [
+  {
+    id: "compr",
+    name: "Complementary Reimagined r5.10.1",
+    short: "Comp. Reimagined",
+    irisSrc: "/media/bs-264-compr-iris.webp",
+    marrowSrc: "/media/bs-264-compr-marrow.webp",
+    passes: "28/29 (4-MRT)",
+    parity: "MAE 0.0111, PSNR 33.1 dB",
+  },
+  {
+    id: "compu",
+    name: "Complementary Unbound r5.10.1",
+    short: "Comp. Unbound",
+    irisSrc: "/media/bs-264-compu-iris.webp",
+    marrowSrc: "/media/bs-264-compu-marrow.webp",
+    passes: "28/29 (4-MRT)",
+    parity: "MAE 0.0405",
+  },
+  {
+    id: "bsl",
+    name: "BSL v10.1.10",
+    short: "BSL 10.1.10",
+    irisSrc: "/media/bs-264-bsl-iris.webp",
+    marrowSrc: "/media/bs-264-bsl-marrow.webp",
+    passes: "28/28",
+    parity: "SSIM 0.923, MAE 0.0408",
+  },
+  {
+    id: "makeup",
+    name: "MakeUp-UltraFast 9.6b",
+    short: "MakeUp 9.6b",
+    irisSrc: "/media/bs-264-makeup-iris.webp",
+    marrowSrc: "/media/bs-264-makeup-marrow.webp",
+    passes: "25/25",
+    parity: "MAE 0.0344, PSNR 25.0 dB",
+  },
+];
 
 // Counts verified against cli/main.blood (registered_cli_subcommands), cli/cmd_new_check.blood (package_tier),
 // packages/core/wire/lib.blood (HOOK_ACTIVE_COUNT), packages/sdk (16-service SDK v3 opcodes),
@@ -40,7 +92,9 @@ export const SITE_COUNTS = {
   hostCoreSuites: 21,
   crossLangWireChecks: 952,
   clotSections: 16,
+  signatureShaders: 14,
   gradingPresets: 30,
+  builtinShaders: 44,
   modPorts: 5,
   conventionalTags: 314,
 } as const;
@@ -218,9 +272,9 @@ export const CLOT_SECTIONS: ClotSection[] = [
     lookup: "O(log N)",
     offsetHex: "0x08A640",
     bytes: 98304,
-    elems: "30 presets",
-    desc: "SoA shader blob table sorted by xxh64(id) holding Bloodstream preset parameters and GLSL 330 templates.",
-    record: "hashes[N] + PresetDesc[30] + template slices",
+    elems: "44 shaders",
+    desc: "SoA shader blob table sorted by xxh64(id) holding compiled shader blobs and Bloodstream preset data.",
+    record: "hashes[N] + 28-byte entries + blob slices",
   },
   {
     id: 9,
@@ -307,67 +361,64 @@ export const CLOT_SECTIONS: ClotSection[] = [
   },
 ];
 
-// Canonical 7 topological PassKind phases from packages/core/glsl/pass_graph.blood.
+// External OptiFine/Iris .zip shaderpacks tested on the Minecraft 26.4.1 Vulkan BSZP v1 runner.
 export interface GlslVerifiedPack {
   id: string;
   name: string;
-  shadowResPx: number;
-  summary: string;
-  highlights: readonly string[];
+  passes: string;
+  parity: string;
   status: string;
 }
 
-// External OptiFine/Iris shaderpacks: 1,200/1,200 pass pairs (2,400/2,400 stages) pass
-// glslangValidator -l across 5 packs x 3 dimensions at GLSL 330/410 Core. Live shaded
-// benchmarks are recorded in M4_SHADED_BENCH (commit aada413c).
 export const GLSL_VERIFIED_PACKS: readonly GlslVerifiedPack[] = [
   {
-    id: "bsl",
-    name: "BSL 10.1.1",
-    shadowResPx: 2048,
-    summary: "28 passes compiled and linked at GLSL 330/410 Core with 2048 px shadows and volumetric clouds on vanilla 1.21.1 (0 GL errors, 63.8 median FPS on Apple M4, MAE 0.0372 vs Iris).",
-    highlights: [
-      "28 passes linked with 0 GL/GLSL errors",
-      "Volumetric clouds and 2048 px shadows match Iris (MAE 0.0372)",
-      "#line-accurate #include expansion",
-    ],
-    status: "63.8 FPS on 1.21.1 (M4)",
+    id: "comp-reimagined",
+    name: "Complementary Reimagined r5.10.1",
+    passes: "28/29 (4-MRT)",
+    parity: "MAE 0.0111, PSNR 33.1 dB",
+    status: "Live on 26.4.1 Vulkan",
   },
   {
-    id: "comp-reimagined",
-    name: "Complementary Reimagined 5.9.3",
-    shadowResPx: 2048,
-    summary: "All gbuffers_* and shadow stages run live on vanilla 1.21.1 with lit terrain, 3D voxel clouds, and water reflections (0 GL/GLSL errors).",
-    highlights: [
-      "0 GL/GLSL errors on vanilla 1.21.1",
-      "Lit terrain side faces, water sheet, and 3D clouds",
-      "Conditional DRAWBUFFERS and RENDERTARGETS",
-    ],
-    status: "26.4.1 MRHI in progress",
+    id: "comp-unbound",
+    name: "Complementary Unbound r5.10.1",
+    passes: "28/29 (4-MRT)",
+    parity: "MAE 0.0405",
+    status: "Live on 26.4.1 Vulkan",
+  },
+  {
+    id: "bsl",
+    name: "BSL v10.1.10",
+    passes: "28/28",
+    parity: "SSIM 0.923, MAE 0.0408",
+    status: "Live on 26.4.1 Vulkan",
   },
   {
     id: "makeup-ultrafast",
     name: "MakeUp-UltraFast 9.6b",
-    shadowResPx: 840,
-    summary: "25 passes compiled and linked at GLSL 330/410 Core on vanilla 1.21.1 (0 GL errors, 82.7 median FPS on Apple M4, MAE 0.0424 vs Iris).",
-    highlights: [
-      "25 passes linked with 0 GL/GLSL errors",
-      "Clouds, shadows, and waves match Iris (MAE 0.0424)",
-      "Custom RPN uniform evaluation",
-    ],
-    status: "82.7 FPS on 1.21.1 (M4)",
+    passes: "25/25",
+    parity: "MAE 0.0344, PSNR 25.0 dB",
+    status: "Live on 26.4.1 Vulkan",
+  },
+  {
+    id: "mellow",
+    name: "Mellow 3.5.1",
+    passes: "Fail closed",
+    parity: "n/a",
+    status: "Vanilla fallback (sampler3D)",
   },
   {
     id: "bliss",
     name: "Bliss 2.1.2",
-    shadowResPx: 2048,
-    summary: "All gbuffers_* and shadow stages run live on vanilla 1.21.1 across both cold start and hot pack switches (0.0086 cold/hot MAE, 0 GL/GLSL errors).",
-    highlights: [
-      "0 GL/GLSL errors on vanilla 1.21.1",
-      "Cold-start and hot-switch parity (MAE 0.0086)",
-      "Phase-scoped texture overrides",
-    ],
-    status: "26.4.1 MRHI in progress",
+    passes: "Fail closed",
+    parity: "n/a",
+    status: "Vanilla fallback (highp builtin overload)",
+  },
+  {
+    id: "photon",
+    name: "photon v1.4",
+    passes: "Fail closed",
+    parity: "n/a",
+    status: "Vanilla fallback (struct varyings)",
   },
 ];
 
