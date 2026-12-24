@@ -1110,6 +1110,7 @@ public final class HostCoreAgent {
         private static volatile CoreClassTransformer activeTransformer;
         private static volatile ClassFileTransformer activeAdapterTransformer;
         private static volatile ClassFileTransformer activeDefaultAttributesTransformer;
+        private static volatile ClassFileTransformer activeBundleTransformer;
         private static volatile com.marrow.bridge.MarrowBridge.DefaultAttributesWrapper activeDefaultAttributesWrapper;
         private static volatile com.marrow.bridge.MarrowBridge.DefaultAttributesWrapper activePreviousDefaultAttributesWrapper;
         private static volatile com.marrow.bridge.MarrowBridge.CustomPayloadCodecMapWrapper activeCustomPayloadCodecMapWrapper;
@@ -1241,6 +1242,7 @@ public final class HostCoreAgent {
             ClassFileTransformer registeredAdapterTx = null;
             CoreClassTransformer registeredCoreTx = null;
             ClassFileTransformer registeredDefaultAttrsTx = null;
+            ClassFileTransformer registeredBundleTx = null;
             com.marrow.bridge.MarrowBridge.DefaultAttributesWrapper installedDefaultAttrsWrapper = null;
             com.marrow.bridge.MarrowBridge.DefaultAttributesWrapper previousDefaultAttrsWrapper = null;
             com.marrow.bridge.MarrowBridge.CustomPayloadCodecMapWrapper installedCodecMapWrapper = null;
@@ -1380,20 +1382,28 @@ public final class HostCoreAgent {
                         throw new IllegalStateException("Failed to register MetalBackendAgent on macOS", e);
                     }
                 }
+                if (ded) {
+                    registeredBundleTx = ServerBundle.open(inst, diag264);
+                    if (registeredBundleTx != null) {
+                        diag264.info("SERVER_BUNDLE", "Opened the bundled server jar for the 26.4.1 adapter");
+                    }
+                }
                 // 3. Now load and install Mc264Adapter.
                 Object ad264 = null;
                 try {
                     Class<?> adCls = Class.forName(
                         "com.marrow.mc264.Mc264Adapter", true, HostCoreAgent.class.getClassLoader());
-                    ad264 = adCls.getConstructor(HostCoreRuntime.class).newInstance(runtime);
-                    adCls.getMethod("install").invoke(ad264);
-                    final Object installedAd = ad264;
-                    final java.lang.reflect.Method uninstallFn = adCls.getMethod("uninstall");
+                    HostAdapter installedAd = (HostAdapter) adCls.getConstructor(HostCoreRuntime.class).newInstance(runtime);
+                    installedAd.install();
+                    ad264 = installedAd;
                     adapterCleanup = () -> {
                         try {
-                            uninstallFn.invoke(installedAd);
-                        } catch (ReflectiveOperationException e) {
-                            diag264.warn("MC264_UNINSTALL_FAIL", "Mc264Adapter.uninstall failed: " + e);
+                            installedAd.uninstall();
+                        } catch (Throwable t) {
+                            if (t instanceof VirtualMachineError vme) {
+                                throw vme;
+                            }
+                            diag264.warn("MC264_UNINSTALL_FAIL", "Mc264Adapter.uninstall failed: " + t);
                         }
                     };
                 } catch (ClassNotFoundException e) {
@@ -1455,6 +1465,7 @@ public final class HostCoreAgent {
             activeTransformer = transformer;
             activeAdapterTransformer = adapterTransformer;
             activeDefaultAttributesTransformer = registeredDefaultAttrsTx;
+            activeBundleTransformer = registeredBundleTx;
             activeDefaultAttributesWrapper = installedDefaultAttrsWrapper;
             activePreviousDefaultAttributesWrapper = previousDefaultAttrsWrapper;
             activeCustomPayloadCodecMapWrapper = installedCodecMapWrapper;
@@ -1488,6 +1499,7 @@ public final class HostCoreAgent {
                     removeTransformerSafely(inst, registeredAdapterTx);
                     removeTransformerSafely(inst, registeredCoreTx);
                     removeTransformerSafely(inst, registeredDefaultAttrsTx);
+                    removeTransformerSafely(inst, registeredBundleTx);
                     restoreDefaultAttributesWrapperIfOwned(
                         installedDefaultAttrsWrapper, previousDefaultAttrsWrapper
                     );
@@ -1629,6 +1641,7 @@ public final class HostCoreAgent {
                 activeTransformer = null;
                 activeAdapterTransformer = null;
                 activeDefaultAttributesTransformer = null;
+                activeBundleTransformer = null;
                 activeDefaultAttributesWrapper = null;
                 activePreviousDefaultAttributesWrapper = null;
                 activeCustomPayloadCodecMapWrapper = null;
@@ -1650,6 +1663,7 @@ public final class HostCoreAgent {
             ClassFileTransformer adapterTx = activeAdapterTransformer;
             CoreClassTransformer coreTx = activeTransformer;
             ClassFileTransformer defaultAttrsTx = activeDefaultAttributesTransformer;
+            ClassFileTransformer bundleTx = activeBundleTransformer;
             com.marrow.bridge.MarrowBridge.DefaultAttributesWrapper installedWrapper =
                 activeDefaultAttributesWrapper;
             com.marrow.bridge.MarrowBridge.DefaultAttributesWrapper previousWrapper =
@@ -1664,6 +1678,7 @@ public final class HostCoreAgent {
             activeTransformer = null;
             activeAdapterTransformer = null;
             activeDefaultAttributesTransformer = null;
+            activeBundleTransformer = null;
             activeDefaultAttributesWrapper = null;
             activePreviousDefaultAttributesWrapper = null;
             activeCustomPayloadCodecMapWrapper = null;
@@ -1690,6 +1705,9 @@ public final class HostCoreAgent {
                 }
                 if (defaultAttrsTx != null) {
                     inst.removeTransformer(defaultAttrsTx);
+                }
+                if (bundleTx != null) {
+                    inst.removeTransformer(bundleTx);
                 }
             }
             restoreDefaultAttributesWrapperIfOwned(installedWrapper, previousWrapper);
