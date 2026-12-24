@@ -1305,28 +1305,6 @@ pub layer BmodCoreLayer(ctx: VtableCallCtx): Core needs { VtableInvoker } {
         }
         decode_event_context(out[0u64..n]) ?? event_context_empty()
     }
-    fn gui_screen_open() -> bool {
-        if !bmod_can_call(ctx, abi_vtable.SVC_CORE) {
-            return false
-        }
-        bmod_call_bool(ctx, abi_vtable.SVC_CORE, OP_CORE_GUI_SCREEN_OPEN, "")
-    }
-    fn gui_screen_id() -> u32 {
-        if !bmod_can_call(ctx, abi_vtable.SVC_CORE) {
-            return 0u32
-        }
-        bmod_call_u32(ctx, abi_vtable.SVC_CORE, OP_CORE_GUI_SCREEN_ID, "")
-    }
-    fn camera_pose() -> CameraPose {
-        if !bmod_can_call(ctx, abi_vtable.SVC_CORE) {
-            return camera_pose_empty()
-        }
-        let out: [u8; 48] = [0u8; 48]
-        let .Some(n) = bmod_call_fixed(ctx, abi_vtable.SVC_CORE, OP_CORE_CAMERA_POSE, "", mut out) else {
-            return camera_pose_empty()
-        }
-        decode_camera_pose(out[0u64..n]) ?? camera_pose_empty()
-    }
     fn command_text() -> str {
         if !bmod_can_call(ctx, abi_vtable.SVC_CORE) {
             return ""
@@ -1350,26 +1328,6 @@ pub layer BmodCoreLayer(ctx: VtableCallCtx): Core needs { VtableInvoker } {
             return combat_event_info_empty()
         }
         decode_combat_event_info(out[0u64..n]) ?? combat_event_info_empty()
-    }
-    fn set_clipboard(text: str) -> bool {
-        if !bmod_can_call(ctx, abi_vtable.SVC_CORE) {
-            return false
-        }
-        let raw: [u8] = text
-        if raw.len() > CLIPBOARD_MAX_BYTES || !std.bytes.is_valid_utf8(raw) {
-            return false
-        }
-        bmod_call_bool_str(ctx, abi_vtable.SVC_CORE, OP_CORE_SET_CLIPBOARD, text)
-    }
-    fn send_chat(text: str) -> bool {
-        if !bmod_can_call(ctx, abi_vtable.SVC_CORE) {
-            return false
-        }
-        let raw: [u8] = text
-        if raw.len() == 0u64 || raw.len() > CHAT_MAX_BYTES || sdk_has_ctrl_byte(raw) || !std.bytes.is_valid_utf8(raw) {
-            return false
-        }
-        bmod_call_bool_str(ctx, abi_vtable.SVC_CORE, OP_CORE_SEND_CHAT, text)
     }
     fn suppress_vanilla_drops() {
         if !bmod_can_call(ctx, abi_vtable.SVC_CORE) {
@@ -2012,6 +1970,38 @@ pub layer BmodUiLayer(ctx: VtableCallCtx): Ui needs { VtableInvoker } {
         }
         bmod_call_void(ctx, abi_vtable.SVC_UI, OP_UI_SET_FOCUS, req)
     }
+    fn gui_screen_open() -> bool {
+        if !bmod_can_call(ctx, abi_vtable.SVC_UI) {
+            return false
+        }
+        bmod_call_bool(ctx, abi_vtable.SVC_UI, OP_UI_GUI_SCREEN_OPEN, "")
+    }
+    fn gui_screen_id() -> u32 {
+        if !bmod_can_call(ctx, abi_vtable.SVC_UI) {
+            return 0u32
+        }
+        bmod_call_u32(ctx, abi_vtable.SVC_UI, OP_UI_GUI_SCREEN_ID, "")
+    }
+    fn set_clipboard(text: str) -> bool {
+        if !bmod_can_call(ctx, abi_vtable.SVC_UI) {
+            return false
+        }
+        let raw: [u8] = text
+        if raw.len() > CLIPBOARD_MAX_BYTES || !std.bytes.is_valid_utf8(raw) {
+            return false
+        }
+        bmod_call_bool_str(ctx, abi_vtable.SVC_UI, OP_UI_SET_CLIPBOARD, text)
+    }
+    fn send_chat(text: str) -> bool {
+        if !bmod_can_call(ctx, abi_vtable.SVC_UI) {
+            return false
+        }
+        let raw: [u8] = text
+        if raw.len() == 0u64 || raw.len() > CHAT_MAX_BYTES || sdk_has_ctrl_byte(raw) || !std.bytes.is_valid_utf8(raw) {
+            return false
+        }
+        bmod_call_bool_str(ctx, abi_vtable.SVC_UI, OP_UI_SEND_CHAT, text)
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2206,6 +2196,16 @@ pub layer BmodGpuLayer(ctx: VtableCallCtx): Gpu needs { VtableInvoker } {
             return 0u32
         }
         bmod_call_u32(ctx, abi_vtable.SVC_GPU, OP_GPU_TERRAIN_HOST_PASS, req)
+    }
+    fn camera_pose() -> CameraPose {
+        if !bmod_can_call(ctx, abi_vtable.SVC_GPU) {
+            return camera_pose_empty()
+        }
+        let out: [u8; 48] = [0u8; 48]
+        let .Some(n) = bmod_call_fixed(ctx, abi_vtable.SVC_GPU, OP_GPU_CAMERA_POSE, "", mut out) else {
+            return camera_pose_empty()
+        }
+        decode_camera_pose(out[0u64..n]) ?? camera_pose_empty()
     }
 }
 

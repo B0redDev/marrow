@@ -934,14 +934,14 @@ test "vtable_dispatch_roundtrip_via_all_11_bmod_layers" {
                 marrow.Core.state_handle_set(0xCAFE_BABE_0000_0001u64)
                 assert marrow.Core.state_handle_get() == 0xCAFE_BABE_0000_0001u64
                 assert marrow.Core.event_context() == expected_ev
-                assert marrow.Core.gui_screen_open()
-                assert marrow.Core.gui_screen_id() == 19u32
-                let cp: marrow.CameraPose = marrow.Core.camera_pose()
+                assert marrow.Ui.gui_screen_open()
+                assert marrow.Ui.gui_screen_id() == 19u32
+                let cp: marrow.CameraPose = marrow.Gpu.camera_pose()
                 assert cp.x == 12.5f64 && cp.y == 64.25f64 && cp.z == -7.75f64
                 assert cp.yaw == 90.5f32 && cp.pitch == -12.25f32 && cp.partial_tick == 0.75f32
                 assert cp.dim == -1i32 && cp.pad == 0u64
-                assert marrow.Core.set_clipboard("clip")
-                assert marrow.Core.send_chat("hello")
+                assert marrow.Ui.set_clipboard("clip")
+                assert marrow.Ui.send_chat("hello")
                 marrow.Core.suppress_vanilla_drops()
 
                 // 1: Input (8)
@@ -1377,7 +1377,7 @@ test "vtable_core_wall_time_constant_while_monotonic_advances" {
         let seen: std.sync.Shared<std.sync.Mutex<Vec<u32>>> = std.sync.Shared.new_mutex<Vec<u32>>(Vec.new<u32>())
         defer std.sync.Shared.release_mutex<Vec<u32>>(move seen)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 let w0: u64 = marrow.Core.wall_time_ns()
                 let m0: u64 = marrow.Core.monotonic_ns()
                 assert w0 == 999_000u64 && m0 > 0u64
@@ -1859,12 +1859,12 @@ test "loader_find_free_slot_skips_builtins_and_post_init_mmap_clot" {
 
 @budget(max_heap_allocs: 0)
 priv fn lt_zero_alloc_core_queries(slot: u32, out_addr: u64, bh: u64) -> bool needs { sys.SysC } {
-    let caps: u64 = abi_vtable.SVC_BIT_CORE
+    let caps: u64 = abi_vtable.SVC_BIT_CORE | abi_vtable.SVC_BIT_UI | abi_vtable.SVC_BIT_GPU
     let flags: u32 = BMOD_SLOT_FLAG_ACTIVE
     let r_ev: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, flags, 0u64, slot, marrow.OP_CORE_EVENT_CONTEXT, 0u64, 0u32, out_addr, 64u32, 0u64, bh)
-    let r_open: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, flags, 0u64, slot, marrow.OP_CORE_GUI_SCREEN_OPEN, 0u64, 0u32, out_addr, 64u32, 0u64, bh)
-    let r_id: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, flags, 0u64, slot, marrow.OP_CORE_GUI_SCREEN_ID, 0u64, 0u32, out_addr, 64u32, 0u64, bh)
-    let r_cam: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, flags, 0u64, slot, marrow.OP_CORE_CAMERA_POSE, 0u64, 0u32, out_addr, 64u32, 0u64, bh)
+    let r_open: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, flags, 0u64, slot, marrow.OP_UI_GUI_SCREEN_OPEN, 0u64, 0u32, out_addr, 64u32, 0u64, bh)
+    let r_id: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, flags, 0u64, slot, marrow.OP_UI_GUI_SCREEN_ID, 0u64, 0u32, out_addr, 64u32, 0u64, bh)
+    let r_cam: i32 = svc_dispatch_with_handles(abi_vtable.SVC_GPU, caps, flags, 0u64, slot, marrow.OP_GPU_CAMERA_POSE, 0u64, 0u32, out_addr, 64u32, 0u64, bh)
     r_ev == 64i32 && r_open == 1i32 && r_id == 4i32 && r_cam == 48i32
 }
 
@@ -1905,41 +1905,41 @@ test "mrt_svc_dispatch_core_event_context_gui_screen_and_camera_pose" {
 
         let slot: u32 = BUILTIN_MOD_COUNT + 2u32
         defer RtC.mrt_slot_caps_set(slot, 0u64, 0u32)
-        // Denied when SVC_BIT_CORE is missing.
-        RtC.mrt_slot_caps_set(slot, abi_vtable.SVC_BIT_UI, BMOD_SLOT_FLAG_ACTIVE)
+        // Denied when the owning service capability bit is missing.
+        RtC.mrt_slot_caps_set(slot, abi_vtable.SVC_BIT_NET, BMOD_SLOT_FLAG_ACTIVE)
         assert mrt_svc_dispatch(abi_vtable.SVC_CORE, 0u64, slot, marrow.OP_CORE_EVENT_CONTEXT, 0u64, 0u32, out_addr, 64u32) == abi_vtable.SVC_ERR_DENIED
-        assert mrt_svc_dispatch(abi_vtable.SVC_CORE, 0u64, slot, marrow.OP_CORE_GUI_SCREEN_OPEN, 0u64, 0u32, out_addr, 1u32) == abi_vtable.SVC_ERR_DENIED
-        assert mrt_svc_dispatch(abi_vtable.SVC_CORE, 0u64, slot, marrow.OP_CORE_GUI_SCREEN_ID, 0u64, 0u32, out_addr, 4u32) == abi_vtable.SVC_ERR_DENIED
-        assert mrt_svc_dispatch(abi_vtable.SVC_CORE, 0u64, slot, marrow.OP_CORE_CAMERA_POSE, 0u64, 0u32, out_addr, 48u32) == abi_vtable.SVC_ERR_DENIED
+        assert mrt_svc_dispatch(abi_vtable.SVC_UI, 0u64, slot, marrow.OP_UI_GUI_SCREEN_OPEN, 0u64, 0u32, out_addr, 1u32) == abi_vtable.SVC_ERR_DENIED
+        assert mrt_svc_dispatch(abi_vtable.SVC_UI, 0u64, slot, marrow.OP_UI_GUI_SCREEN_ID, 0u64, 0u32, out_addr, 4u32) == abi_vtable.SVC_ERR_DENIED
+        assert mrt_svc_dispatch(abi_vtable.SVC_GPU, 0u64, slot, marrow.OP_GPU_CAMERA_POSE, 0u64, 0u32, out_addr, 48u32) == abi_vtable.SVC_ERR_DENIED
 
-        // Core-only slot (zero extra capability bits).
-        RtC.mrt_slot_caps_set(slot, abi_vtable.SVC_BIT_CORE, BMOD_SLOT_FLAG_ACTIVE)
+        // Core + Ui + Gpu slot (client screen/camera ops require Ui/Gpu, not Core).
+        RtC.mrt_slot_caps_set(slot, abi_vtable.SVC_BIT_CORE | abi_vtable.SVC_BIT_UI | abi_vtable.SVC_BIT_GPU, BMOD_SLOT_FLAG_ACTIVE)
 
         // Reject unexpected input bytes and undersized output buffers.
         assert mrt_svc_dispatch(abi_vtable.SVC_CORE, 0u64, slot, marrow.OP_CORE_EVENT_CONTEXT, in_addr, 1u32, out_addr, 64u32) == abi_vtable.SVC_ERR_BAD_ARG
-        assert mrt_svc_dispatch(abi_vtable.SVC_CORE, 0u64, slot, marrow.OP_CORE_GUI_SCREEN_OPEN, in_addr, 1u32, out_addr, 1u32) == abi_vtable.SVC_ERR_BAD_ARG
-        assert mrt_svc_dispatch(abi_vtable.SVC_CORE, 0u64, slot, marrow.OP_CORE_GUI_SCREEN_ID, in_addr, 1u32, out_addr, 4u32) == abi_vtable.SVC_ERR_BAD_ARG
-        assert mrt_svc_dispatch(abi_vtable.SVC_CORE, 0u64, slot, marrow.OP_CORE_CAMERA_POSE, in_addr, 1u32, out_addr, 48u32) == abi_vtable.SVC_ERR_BAD_ARG
+        assert mrt_svc_dispatch(abi_vtable.SVC_UI, 0u64, slot, marrow.OP_UI_GUI_SCREEN_OPEN, in_addr, 1u32, out_addr, 1u32) == abi_vtable.SVC_ERR_BAD_ARG
+        assert mrt_svc_dispatch(abi_vtable.SVC_UI, 0u64, slot, marrow.OP_UI_GUI_SCREEN_ID, in_addr, 1u32, out_addr, 4u32) == abi_vtable.SVC_ERR_BAD_ARG
+        assert mrt_svc_dispatch(abi_vtable.SVC_GPU, 0u64, slot, marrow.OP_GPU_CAMERA_POSE, in_addr, 1u32, out_addr, 48u32) == abi_vtable.SVC_ERR_BAD_ARG
         assert mrt_svc_dispatch(abi_vtable.SVC_CORE, 0u64, slot, marrow.OP_CORE_EVENT_CONTEXT, 0u64, 0u32, out_addr, 63u32) == abi_vtable.SVC_ERR_TOO_SMALL
-        assert mrt_svc_dispatch(abi_vtable.SVC_CORE, 0u64, slot, marrow.OP_CORE_GUI_SCREEN_OPEN, 0u64, 0u32, 0u64, 0u32) == abi_vtable.SVC_ERR_TOO_SMALL
-        assert mrt_svc_dispatch(abi_vtable.SVC_CORE, 0u64, slot, marrow.OP_CORE_GUI_SCREEN_ID, 0u64, 0u32, out_addr, 3u32) == abi_vtable.SVC_ERR_TOO_SMALL
-        assert mrt_svc_dispatch(abi_vtable.SVC_CORE, 0u64, slot, marrow.OP_CORE_CAMERA_POSE, 0u64, 0u32, out_addr, 47u32) == abi_vtable.SVC_ERR_TOO_SMALL
+        assert mrt_svc_dispatch(abi_vtable.SVC_UI, 0u64, slot, marrow.OP_UI_GUI_SCREEN_OPEN, 0u64, 0u32, 0u64, 0u32) == abi_vtable.SVC_ERR_TOO_SMALL
+        assert mrt_svc_dispatch(abi_vtable.SVC_UI, 0u64, slot, marrow.OP_UI_GUI_SCREEN_ID, 0u64, 0u32, out_addr, 3u32) == abi_vtable.SVC_ERR_TOO_SMALL
+        assert mrt_svc_dispatch(abi_vtable.SVC_GPU, 0u64, slot, marrow.OP_GPU_CAMERA_POSE, 0u64, 0u32, out_addr, 47u32) == abi_vtable.SVC_ERR_TOO_SMALL
 
         // Clean defaults with frame_addr == 0.
         let vctx: marrow.VtableCallCtx = marrow.VtableCallCtx {
             vtable_addr: 0x1000_0000u64
             host_ctx: 0u64
             mod_slot: slot
-            granted_caps: abi_vtable.SVC_BIT_CORE
+            granted_caps: abi_vtable.SVC_BIT_CORE | abi_vtable.SVC_BIT_UI | abi_vtable.SVC_BIT_GPU
         }
         let seen: std.sync.Shared<std.sync.Mutex<Vec<u32>>> = std.sync.Shared.new_mutex<Vec<u32>>(Vec.new<u32>())
         defer std.sync.Shared.release_mutex<Vec<u32>>(move seen)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.event_context() == marrow.event_context_empty()
-                assert !marrow.Core.gui_screen_open()
-                assert marrow.Core.gui_screen_id() == 0u32
-                assert marrow.Core.camera_pose() == marrow.camera_pose_empty()
+                assert !marrow.Ui.gui_screen_open()
+                assert marrow.Ui.gui_screen_id() == 0u32
+                assert marrow.Gpu.camera_pose() == marrow.camera_pose_empty()
             }
         }
 
@@ -1972,7 +1972,7 @@ test "mrt_svc_dispatch_core_event_context_gui_screen_and_camera_pose" {
         assert lt_zero_alloc_core_queries(slot, out_addr, bh)
 
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 let fb_ev: marrow.EventContext = marrow.Core.event_context()
                 assert fb_ev.hook_id == 0u16
                 assert fb_ev.dim == -1i32
@@ -1984,9 +1984,9 @@ test "mrt_svc_dispatch_core_event_context_gui_screen_and_camera_pose" {
                 assert fb_ev.block_state_id == 314u32
                 assert fb_ev.block_hash == 0x7777_8888_9999_AAAAu64
                 assert fb_ev.item_hash == 0xABCD_EF01_2345_6789u64
-                assert marrow.Core.gui_screen_open()
-                assert marrow.Core.gui_screen_id() == 0u32
-                let cp_fb: marrow.CameraPose = marrow.Core.camera_pose()
+                assert marrow.Ui.gui_screen_open()
+                assert marrow.Ui.gui_screen_id() == 0u32
+                let cp_fb: marrow.CameraPose = marrow.Gpu.camera_pose()
                 assert cp_fb.x == 1.5f64 && cp_fb.y == 2.5f64 && cp_fb.z == 3.5f64
                 assert cp_fb.yaw == -45.0f32 && cp_fb.pitch == 30.0f32
                 assert cp_fb.partial_tick == 0.375f32 && cp_fb.dim == -1i32 && cp_fb.pad == 0u64
@@ -2001,11 +2001,11 @@ test "mrt_svc_dispatch_core_event_context_gui_screen_and_camera_pose" {
         b2.active_screen_id = 55u32
         std.hot.box_put<HostBridge>(bh, move b2)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.event_context().face == 2u8
-                assert marrow.Core.gui_screen_open()
-                assert marrow.Core.gui_screen_id() == 55u32
-                assert marrow.Core.camera_pose().partial_tick == 0.0f32
+                assert marrow.Ui.gui_screen_open()
+                assert marrow.Ui.gui_screen_id() == 55u32
+                assert marrow.Gpu.camera_pose().partial_tick == 0.0f32
             }
         }
 
@@ -2035,11 +2035,11 @@ test "mrt_svc_dispatch_core_event_context_gui_screen_and_camera_pose" {
         b3.partial_tick = 0.875f32
         std.hot.box_put<HostBridge>(bh, move b3)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.event_context() == explicit_ev
-                assert !marrow.Core.gui_screen_open()
-                assert marrow.Core.gui_screen_id() == 0u32
-                assert marrow.Core.camera_pose().partial_tick == 0.875f32
+                assert !marrow.Ui.gui_screen_open()
+                assert marrow.Ui.gui_screen_id() == 0u32
+                assert marrow.Gpu.camera_pose().partial_tick == 0.875f32
             }
         }
 
@@ -2048,9 +2048,9 @@ test "mrt_svc_dispatch_core_event_context_gui_screen_and_camera_pose" {
         b4.screen_open = true
         std.hot.box_put<HostBridge>(bh, move b4)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
-                assert marrow.Core.gui_screen_open()
-                assert marrow.Core.gui_screen_id() == 0u32
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
+                assert marrow.Ui.gui_screen_open()
+                assert marrow.Ui.gui_screen_id() == 0u32
             }
         }
     }
@@ -2359,7 +2359,7 @@ test "mrt_svc_dispatch_read_clot_section_port_sync_state_and_close_screen" {
         let slot_b: u32 = BUILTIN_MOD_COUNT + 1u32
         defer RtC.mrt_slot_caps_set(slot_a, 0u64, 0u32)
         defer RtC.mrt_slot_caps_set(slot_b, 0u64, 0u32)
-        let full_caps: u64 = abi_vtable.SVC_BIT_CORE | abi_vtable.SVC_BIT_WORLD_READ | abi_vtable.SVC_BIT_WORLD_WRITE | abi_vtable.SVC_BIT_DATA
+        let full_caps: u64 = abi_vtable.SVC_BIT_CORE | abi_vtable.SVC_BIT_UI | abi_vtable.SVC_BIT_WORLD_READ | abi_vtable.SVC_BIT_WORLD_WRITE | abi_vtable.SVC_BIT_DATA
 
         // Capability denial and argument/buffer-size validation.
         RtC.mrt_slot_caps_set(slot_a, abi_vtable.SVC_BIT_CORE, BMOD_SLOT_FLAG_ACTIVE)
@@ -2566,10 +2566,10 @@ test "mrt_svc_dispatch_read_clot_section_port_sync_state_and_close_screen" {
         // TOO_SMALL must not clear screen state or push a command.
         assert lt_raw_mrt_call(abi_vtable.SVC_WORLD_WRITE, slot_a, marrow.OP_WW_CLOSE_SCREEN, [0u8, 0u8, 0u8, 0u8], mut empty_out) == abi_vtable.SVC_ERR_TOO_SMALL
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(ctx_a), marrow.BmodWorldWriteLayer(ctx_a) } {
-                assert marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 42u32
+            provide { marrow.BmodCoreLayer(ctx_a), marrow.BmodUiLayer(ctx_a), marrow.BmodWorldWriteLayer(ctx_a) } {
+                assert marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 42u32
                 assert marrow.WorldWrite.close_screen(0u32)
-                assert !marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
+                assert !marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 0u32
             }
         }
         let b3: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -4226,8 +4226,8 @@ priv fn lt_zero_alloc_hot_vtable_dispatch(
     let r_get: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, flags, 0u64, slot_diff, marrow.OP_CORE_STATE_HANDLE_GET, 0u64, 0u32, out_addr, 8u32, uh, bh)
     let r_dt: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, flags, 0u64, slot_diff, marrow.OP_CORE_DT, 0u64, 0u32, out_addr, 4u32, uh, bh)
     let r_tick: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, flags, 0u64, slot_diff, marrow.OP_CORE_TICK, 0u64, 0u32, out_addr, 8u32, uh, bh)
-    let r_cam: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, flags, 0u64, slot_diff, marrow.OP_CORE_CAMERA_POSE, 0u64, 0u32, out_addr, 48u32, uh, bh)
-    let r_open: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, flags, 0u64, slot_diff, marrow.OP_CORE_GUI_SCREEN_OPEN, 0u64, 0u32, out_addr, 1u32, uh, bh)
+    let r_cam: i32 = svc_dispatch_with_handles(abi_vtable.SVC_GPU, caps, flags, 0u64, slot_diff, marrow.OP_GPU_CAMERA_POSE, 0u64, 0u32, out_addr, 48u32, uh, bh)
+    let r_open: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, flags, 0u64, slot_diff, marrow.OP_UI_GUI_SCREEN_OPEN, 0u64, 0u32, out_addr, 1u32, uh, bh)
     // WorldRead / WorldWrite hot fixed-size calls (12 B and 40 B via svc_read_in_stack).
     let r_loaded: i32 = svc_dispatch_with_handles(abi_vtable.SVC_WORLD_READ, caps, flags, 0u64, slot_diff, marrow.OP_WR_IS_LOADED, in_chunk, 12u32, out_addr, 1u32, uh, bh)
     let r_sync: i32 = svc_dispatch_with_handles(abi_vtable.SVC_WORLD_WRITE, caps, flags, 0u64, slot_diff, marrow.OP_WW_PORT_SYNC_STATE, in_sync, 48u32, out_addr, 1u32, uh, bh)
@@ -4561,7 +4561,7 @@ test "v38_core_command_cancel_and_damage_out_dispatch" {
 
         // 1. Offline mode (frame_addr == 0): default empty, then SimState round-trip.
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
                 marrow.Core.cancel_event()
                 marrow.WorldWrite.set_damage_out(9.25f32)
@@ -4577,7 +4577,7 @@ test "v38_core_command_cancel_and_damage_out_dispatch" {
         std.hot.box_put<HostBridge>(bh, move b0)
 
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
                 assert marrow.Core.command_text() == "ember color #FF6A00"
                 marrow.WorldWrite.set_damage_out(-4.0f32)
             }
@@ -4590,7 +4590,7 @@ test "v38_core_command_cancel_and_damage_out_dispatch" {
         std.hot.box_put<HostBridge>(bh, move b1)
 
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
             }
         }
@@ -4598,7 +4598,7 @@ test "v38_core_command_cancel_and_damage_out_dispatch" {
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, live_cmd.len().to_u32())
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, live_cmd)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
                 assert marrow.Core.command_text() == "ember wisp"
                 marrow.Core.cancel_event()
                 marrow.WorldWrite.set_damage_out(18.75f32)
@@ -4625,7 +4625,7 @@ test "v38_core_command_cancel_and_damage_out_dispatch" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, full_buf.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (wire.STATUS_MAX_BYTES + 16u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 let got_clamped: str = marrow.Core.command_text()
                 assert got_clamped.len() == wire.STATUS_MAX_BYTES - 2u64
             }
@@ -4636,7 +4636,7 @@ test "v38_core_command_cancel_and_damage_out_dispatch" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, bad_utf8)
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, 3u32)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
             }
         }
@@ -5036,7 +5036,7 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_ff.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 1u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
             }
         }
@@ -5046,7 +5046,7 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_e2.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, max_n.to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
             }
         }
@@ -5054,7 +5054,7 @@ test "op_core_command_text_utf8_truncation_matrix" {
         // 763 ASCII + 0xE2 with raw_len=766 (truncated) -> 763.
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 2u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 let got_763: str = marrow.Core.command_text()
                 assert got_763.len() == max_n - 1u64
             }
@@ -5065,7 +5065,7 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_sur.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 1u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
             }
         }
@@ -5075,7 +5075,7 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_e282.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 1u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 let got_762: str = marrow.Core.command_text()
                 assert got_762.len() == max_n - 2u64
             }
@@ -5086,14 +5086,14 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_f0.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 1u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 let got_761: str = marrow.Core.command_text()
                 assert got_761.len() == max_n - 3u64
             }
         }
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, max_n.to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
             }
         }
@@ -5103,14 +5103,14 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_ok.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, max_n.to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 let got_764: str = marrow.Core.command_text()
                 assert got_764.len() == max_n
             }
         }
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 16u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 let got_764_t: str = marrow.Core.command_text()
                 assert got_764_t.len() == max_n
             }
@@ -5121,14 +5121,14 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_euro.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, max_n.to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 let got_euro: str = marrow.Core.command_text()
                 assert got_euro.len() == max_n
             }
         }
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 1u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 let got_euro_t: str = marrow.Core.command_text()
                 assert got_euro_t.len() == max_n
             }
@@ -5139,7 +5139,7 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_e09f.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 1u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
             }
         }
@@ -5148,7 +5148,7 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_f08f.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 2u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
             }
         }
@@ -5157,7 +5157,7 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_f490.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 2u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
             }
         }
@@ -5166,7 +5166,7 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_c0.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 1u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
             }
         }
@@ -5175,7 +5175,7 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_cont.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 1u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
             }
         }
@@ -5184,7 +5184,7 @@ test "op_core_command_text_utf8_truncation_matrix" {
         sys.SysC.msys_mem_write(frame_addr + wire.HF_STATUS_DATA, c_f5.view_of())
         raw_write_u32(frame_addr + wire.HF_STATUS_LEN, (max_n + 3u64).to_u32())
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.command_text() == ""
             }
         }
@@ -5560,7 +5560,7 @@ priv fn lt_zero_alloc_combat_info_and_damage_out(
     uh: u64,
     bh: u64,
 ) -> bool needs { sys.SysC } {
-    let caps: u64 = abi_vtable.SVC_BIT_CORE | abi_vtable.SVC_BIT_WORLD_WRITE
+    let caps: u64 = abi_vtable.SVC_BIT_CORE | abi_vtable.SVC_BIT_UI | abi_vtable.SVC_BIT_WORLD_WRITE
     let flags: u32 = BMOD_SLOT_FLAG_ACTIVE
     let r_ok: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, flags, 0u64, slot, marrow.OP_CORE_COMBAT_INFO, 0u64, 0u32, out_addr, 32u32, uh, bh)
     let r_small: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, flags, 0u64, slot, marrow.OP_CORE_COMBAT_INFO, 0u64, 0u32, out_addr, 31u32, uh, bh)
@@ -5625,7 +5625,7 @@ test "core_combat_info_dispatch_scoping_and_zero_alloc" {
 
         // Outside HOOK_COMBAT_DAMAGE, combat_info returns zeroed struct even with stale fields and frame bytes.
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodGpuLayer(vctx) } {
                 assert marrow.Core.combat_info() == marrow.combat_event_info_empty()
             }
         }
@@ -5635,7 +5635,7 @@ test "core_combat_info_dispatch_scoping_and_zero_alloc" {
         b1.in_combat_damage = true
         std.hot.box_put<HostBridge>(bh, move b1)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
                 assert marrow.Core.combat_info() == stale
                 marrow.WorldWrite.set_damage_out(21.5f32)
             }
@@ -6371,15 +6371,15 @@ priv fn lt_zero_alloc_v93_dispatch(
     let r_f0: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, act, 0u64, slot, marrow.OP_UI_SET_FOCUS, p_focus, 8u32, p_out, 0u32, 0u64, bh)
     let r_kp: i32 = svc_dispatch_with_handles(abi_vtable.SVC_INPUT, caps, act, 0u64, slot, marrow.OP_INPUT_KEY_JUST_PRESSED, p_key, 4u32, p_out, 1u32, uh, bh)
     let r_kr: i32 = svc_dispatch_with_handles(abi_vtable.SVC_INPUT, caps, act, 0u64, slot, marrow.OP_INPUT_KEY_JUST_RELEASED, p_key, 4u32, p_out, 1u32, uh, bh)
-    let r_ce: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, act, 0u64, slot, marrow.OP_CORE_SET_CLIPBOARD, p_empty_str, 4u32, p_out, 1u32, uh, bh)
-    let r_cu: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, act, 0u64, slot, marrow.OP_CORE_SET_CLIPBOARD, p_bad_utf8, 7u32, p_out, 1u32, uh, bh)
-    let r_co: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, act, 0u64, slot, marrow.OP_CORE_SET_CLIPBOARD, p_over_clip_hdr, 16389u32, p_out, 1u32, uh, bh)
-    let r_cq: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, quar, 0u64, slot, marrow.OP_CORE_SET_CLIPBOARD, p_empty_str, 4u32, p_out, 1u32, uh, bh)
-    let r_me: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, act, 0u64, slot, marrow.OP_CORE_SEND_CHAT, p_empty_str, 4u32, p_out, 1u32, uh, bh)
-    let r_mc: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, act, 0u64, slot, marrow.OP_CORE_SEND_CHAT, p_ctrl_chat, 7u32, p_out, 1u32, uh, bh)
-    let r_mu: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, act, 0u64, slot, marrow.OP_CORE_SEND_CHAT, p_bad_utf8, 7u32, p_out, 1u32, uh, bh)
-    let r_mo: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, act, 0u64, slot, marrow.OP_CORE_SEND_CHAT, p_over_chat_hdr, 261u32, p_out, 1u32, uh, bh)
-    let r_mf: i32 = svc_dispatch_with_handles(abi_vtable.SVC_CORE, caps, act, 0u64, slot, marrow.OP_CORE_SEND_CHAT, p_ok_chat, 6u32, p_out, 1u32, uh, bh)
+    let r_ce: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, act, 0u64, slot, marrow.OP_UI_SET_CLIPBOARD, p_empty_str, 4u32, p_out, 1u32, uh, bh)
+    let r_cu: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, act, 0u64, slot, marrow.OP_UI_SET_CLIPBOARD, p_bad_utf8, 7u32, p_out, 1u32, uh, bh)
+    let r_co: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, act, 0u64, slot, marrow.OP_UI_SET_CLIPBOARD, p_over_clip_hdr, 16389u32, p_out, 1u32, uh, bh)
+    let r_cq: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, quar, 0u64, slot, marrow.OP_UI_SET_CLIPBOARD, p_empty_str, 4u32, p_out, 1u32, uh, bh)
+    let r_me: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, act, 0u64, slot, marrow.OP_UI_SEND_CHAT, p_empty_str, 4u32, p_out, 1u32, uh, bh)
+    let r_mc: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, act, 0u64, slot, marrow.OP_UI_SEND_CHAT, p_ctrl_chat, 7u32, p_out, 1u32, uh, bh)
+    let r_mu: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, act, 0u64, slot, marrow.OP_UI_SEND_CHAT, p_bad_utf8, 7u32, p_out, 1u32, uh, bh)
+    let r_mo: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, act, 0u64, slot, marrow.OP_UI_SEND_CHAT, p_over_chat_hdr, 261u32, p_out, 1u32, uh, bh)
+    let r_mf: i32 = svc_dispatch_with_handles(abi_vtable.SVC_UI, caps, act, 0u64, slot, marrow.OP_UI_SEND_CHAT, p_ok_chat, 6u32, p_out, 1u32, uh, bh)
     r_f1 == abi_vtable.SVC_ERR_OK
         && r_f0 == abi_vtable.SVC_ERR_OK
         && r_kp == 1i32
@@ -6500,10 +6500,10 @@ test "sdk_v2_focus_clipboard_chat_key_edges_runtime_dispatch_and_zero_alloc" {
 
         // 3. Core.set_clipboard: valid, empty, invalid UTF-8, > 16384, quarantine, and CMD_CLIPBOARD flush.
         let out1: [u8; 1] = [0xFFu8]
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SET_CLIPBOARD, empty, mut out1) == abi_vtable.SVC_ERR_BAD_ARG
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SET_CLIPBOARD, empty, mut out1) == abi_vtable.SVC_ERR_BAD_ARG
         let ok_clip_req: Vec<u8> = lt_make_len_prefixed("recipe:iron")
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SET_CLIPBOARD, ok_clip_req.view_of(), mut empty) == abi_vtable.SVC_ERR_TOO_SMALL
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SET_CLIPBOARD, ok_clip_req.view_of(), mut out1) == 1i32 && out1[0u64] == 1u8
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SET_CLIPBOARD, ok_clip_req.view_of(), mut empty) == abi_vtable.SVC_ERR_TOO_SMALL
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SET_CLIPBOARD, ok_clip_req.view_of(), mut out1) == 1i32 && out1[0u64] == 1u8
         let bad_utf8_cases: [[u8; 3]; 3] = [
             [0x80u8, 0x41u8, 0x42u8],
             [0xC0u8, 0xAFu8, 0x41u8],
@@ -6513,20 +6513,20 @@ test "sdk_v2_focus_clipboard_chat_key_edges_runtime_dispatch_and_zero_alloc" {
         while ui_i < 3u64 {
             let breq: Vec<u8> = lt_make_len_prefixed(bad_utf8_cases[ui_i])
             out1[0u64] = 0xFFu8
-            assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SET_CLIPBOARD, breq.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
+            assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SET_CLIPBOARD, breq.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
             ui_i += 1u64
         }
         let trunc_u8: Vec<u8> = lt_make_len_prefixed([0xE2u8, 0x82u8])
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SET_CLIPBOARD, trunc_u8.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SET_CLIPBOARD, trunc_u8.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
         let big_clip: Vec<u8> = lt_make_len_prefixed(Vec.filled<u8>(marrow.CLIPBOARD_MAX_BYTES + 1u64, 'a').view_of())
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SET_CLIPBOARD, big_clip.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SET_CLIPBOARD, big_clip.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
         let exact_clip: Vec<u8> = lt_make_len_prefixed(Vec.filled<u8>(marrow.CLIPBOARD_MAX_BYTES, 'z').view_of())
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SET_CLIPBOARD, exact_clip.view_of(), mut out1) == 1i32 && out1[0u64] == 1u8
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SET_CLIPBOARD, ok_clip_req.view_of(), mut out1) == 1i32 && out1[0u64] == 1u8
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SET_CLIPBOARD, exact_clip.view_of(), mut out1) == 1i32 && out1[0u64] == 1u8
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SET_CLIPBOARD, ok_clip_req.view_of(), mut out1) == 1i32 && out1[0u64] == 1u8
         // Quarantined slot cannot overwrite pending_clipboard.
         RtC.mrt_slot_caps_set(slot, abi_vtable.SVC_ALL_MASK, BMOD_SLOT_FLAG_ACTIVE | BMOD_SLOT_FLAG_QUARANTINED)
         let blocked_clip: Vec<u8> = lt_make_len_prefixed("blocked")
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SET_CLIPBOARD, blocked_clip.view_of(), mut out1) == abi_vtable.SVC_ERR_DENIED
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SET_CLIPBOARD, blocked_clip.view_of(), mut out1) == abi_vtable.SVC_ERR_DENIED
         RtC.mrt_slot_caps_set(slot, abi_vtable.SVC_ALL_MASK, BMOD_SLOT_FLAG_ACTIVE)
         let bc: HostBridge = std.hot.box_take<HostBridge>(bh)
         assert bc.pending_clipboard == .Some("recipe:iron")
@@ -6540,17 +6540,17 @@ test "sdk_v2_focus_clipboard_chat_key_edges_runtime_dispatch_and_zero_alloc" {
 
         // 4. Core.send_chat: valid, empty, > 256, ctrl chars, invalid UTF-8, cap 64, flush, reset.
         let empty_req: Vec<u8> = lt_make_len_prefixed(empty)
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SEND_CHAT, empty_req.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SEND_CHAT, empty_req.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
         let big_chat: Vec<u8> = lt_make_len_prefixed(Vec.filled<u8>(marrow.CHAT_MAX_BYTES + 1u64, 'x').view_of())
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SEND_CHAT, big_chat.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SEND_CHAT, big_chat.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
         let ctrl_req: Vec<u8> = lt_make_len_prefixed(['a', 0x1Fu8, 'b'])
         let del_req: Vec<u8> = lt_make_len_prefixed(['a', 0x7Fu8, 'b'])
         let bad_u_req: Vec<u8> = lt_make_len_prefixed(bad_utf8_cases[0u64])
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SEND_CHAT, ctrl_req.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SEND_CHAT, del_req.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SEND_CHAT, bad_u_req.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SEND_CHAT, ctrl_req.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SEND_CHAT, del_req.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SEND_CHAT, bad_u_req.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
         let exact_chat: Vec<u8> = lt_make_len_prefixed(Vec.filled<u8>(marrow.CHAT_MAX_BYTES, 'm').view_of())
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SEND_CHAT, exact_chat.view_of(), mut out1) == 1i32 && out1[0u64] == 1u8
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SEND_CHAT, exact_chat.view_of(), mut out1) == 1i32 && out1[0u64] == 1u8
         let bch: HostBridge = std.hot.box_take<HostBridge>(bh)
         assert rt_flush_pending_chats(mut bch) == 1u64 && bch.pending_chats.len() == 0u64
         std.hot.box_put<HostBridge>(bh, move bch)
@@ -6561,10 +6561,10 @@ test "sdk_v2_focus_clipboard_chat_key_edges_runtime_dispatch_and_zero_alloc" {
         let ok_chat: Vec<u8> = lt_make_len_prefixed("hi")
         let qi: u64 = 0u64
         while qi < marrow.CHAT_MAX_PENDING {
-            assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SEND_CHAT, ok_chat.view_of(), mut out1) == 1i32 && out1[0u64] == 1u8
+            assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SEND_CHAT, ok_chat.view_of(), mut out1) == 1i32 && out1[0u64] == 1u8
             qi += 1u64
         }
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SEND_CHAT, ok_chat.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SEND_CHAT, ok_chat.view_of(), mut out1) == 1i32 && out1[0u64] == 0u8
 
         // 5. Zero-allocation dispatch probe (including oversized clipboard/chat pre-check and full chat queue).
         let p_key: u64 = RtC.mrt_alloc_zero(4u64)
@@ -6593,7 +6593,7 @@ test "sdk_v2_focus_clipboard_chat_key_edges_runtime_dispatch_and_zero_alloc" {
         assert lt_zero_alloc_v93_dispatch(slot, p_f8, p_key, p_es, p_bu, p_cc, p_oc, p_ov_clip, p_ov_chat, p_out, uh, bh)
 
         // 6. reset_all_bridge_slot_states clears pending focus, clipboard, chats, and prev_keys_down.
-        assert lt_raw_mrt_call(abi_vtable.SVC_CORE, slot, marrow.OP_CORE_SET_CLIPBOARD, ok_clip_req.view_of(), mut out1) == 1i32
+        assert lt_raw_mrt_call(abi_vtable.SVC_UI, slot, marrow.OP_UI_SET_CLIPBOARD, ok_clip_req.view_of(), mut out1) == 1i32
         reset_all_bridge_slot_states()
         let br: HostBridge = std.hot.box_take<HostBridge>(bh)
         assert br.pending_ui_focus_id == 0u64
@@ -7249,7 +7249,7 @@ test "rtw_open_screen_updates_active_screen_and_fails_closed_on_ring_full" {
         }
 
         let slot: u32 = BUILTIN_MOD_COUNT
-        let caps: u64 = abi_vtable.SVC_BIT_CORE | abi_vtable.SVC_BIT_WORLD_WRITE
+        let caps: u64 = abi_vtable.SVC_BIT_CORE | abi_vtable.SVC_BIT_UI | abi_vtable.SVC_BIT_WORLD_WRITE
         RtC.mrt_slot_caps_set(slot, caps, BMOD_SLOT_FLAG_ACTIVE)
         defer RtC.mrt_slot_caps_set(slot, 0u64, 0u32)
         let vctx: marrow.VtableCallCtx = marrow.VtableCallCtx {
@@ -7263,15 +7263,15 @@ test "rtw_open_screen_updates_active_screen_and_fails_closed_on_ring_full" {
 
         // 1. Live mode: opening a screen updates gui_screen_open/id in the same tick and queues CMD_OPEN_SCREEN.
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
-                assert !marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
+                assert !marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 0u32
                 // Unknown player fails without mutating screen state.
                 assert !marrow.WorldWrite.open_screen(99u32, 12u16, 0i32, 1i32, 2i32, 3i32)
-                assert !marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
+                assert !marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 0u32
 
                 assert marrow.WorldWrite.open_screen(7u32, 42u16, -1i32, 10i32, 64i32, -5i32)
-                assert marrow.Core.gui_screen_open()
-                assert marrow.Core.gui_screen_id() == 42u32
+                assert marrow.Ui.gui_screen_open()
+                assert marrow.Ui.gui_screen_id() == 42u32
             }
         }
         let b1: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -7293,18 +7293,18 @@ test "rtw_open_screen_updates_active_screen_and_fails_closed_on_ring_full" {
         b2.ring_routes.client_cmd = tiny_cc
         std.hot.box_put<HostBridge>(bh, move b2)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
                 assert !marrow.WorldWrite.open_screen(7u32, 77u16, 0i32, 0i32, 0i32, 0i32)
-                assert marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 42u32
+                assert marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 42u32
             }
         }
         let b3: HostBridge = std.hot.box_take<HostBridge>(bh)
         b3.ring_routes.client_cmd = 0u64
         std.hot.box_put<HostBridge>(bh, move b3)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
                 assert !marrow.WorldWrite.open_screen(7u32, 88u16, 0i32, 0i32, 0i32, 0i32)
-                assert marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 42u32
+                assert marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 42u32
             }
         }
 
@@ -7313,21 +7313,21 @@ test "rtw_open_screen_updates_active_screen_and_fails_closed_on_ring_full" {
         b4.ring_routes.client_cmd = cc
         std.hot.box_put<HostBridge>(bh, move b4)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
                 assert marrow.WorldWrite.close_screen(0u32)
-                assert !marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
+                assert !marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 0u32
 
                 // Opening screen id 0 sets screen_open = true with id 0; closing returns both to false/0.
                 assert marrow.WorldWrite.open_screen(7u32, 0u16, 0i32, 0i32, 0i32, 0i32)
-                assert marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
+                assert marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 0u32
                 assert marrow.WorldWrite.close_screen(0u32)
-                assert !marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
+                assert !marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 0u32
 
                 // Host vanilla screen flag remains visible after close and clears when host resets it.
                 raw_write_u32(f_addr + wire.HF_MC_SCREEN_OPEN, 1u32)
-                assert marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
+                assert marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 0u32
                 raw_write_u32(f_addr + wire.HF_MC_SCREEN_OPEN, 0u32)
-                assert !marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
+                assert !marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 0u32
             }
         }
 
@@ -7337,9 +7337,9 @@ test "rtw_open_screen_updates_active_screen_and_fails_closed_on_ring_full" {
         b5.out_flags = wire.OUT_GRAB_CURSOR
         std.hot.box_put<HostBridge>(bh, move b5)
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
                 assert !marrow.WorldWrite.open_screen(7u32, 55u16, 0i32, 0i32, 0i32, 0i32)
-                assert !marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 0u32
+                assert !marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 0u32
             }
         }
         let b6: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -7415,7 +7415,7 @@ test "close_screen_preserves_state_on_rejected_command_ring" {
         }
 
         let slot: u32 = BUILTIN_MOD_COUNT
-        let caps: u64 = abi_vtable.SVC_BIT_CORE | abi_vtable.SVC_BIT_WORLD_WRITE
+        let caps: u64 = abi_vtable.SVC_BIT_CORE | abi_vtable.SVC_BIT_UI | abi_vtable.SVC_BIT_WORLD_WRITE
         RtC.mrt_slot_caps_set(slot, caps, BMOD_SLOT_FLAG_ACTIVE)
         defer RtC.mrt_slot_caps_set(slot, 0u64, 0u32)
         let vctx: marrow.VtableCallCtx = marrow.VtableCallCtx {
@@ -7429,7 +7429,7 @@ test "close_screen_preserves_state_on_rejected_command_ring" {
 
         // 1. Live mode: open screen 42, then reject close on full and unbound client_cmd rings.
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
                 assert marrow.WorldWrite.open_screen(7u32, 42u16, 0i32, 1i32, 64i32, 2i32)
             }
         }
@@ -7456,9 +7456,9 @@ test "close_screen_preserves_state_on_rejected_command_ring" {
 
         // WorldWrite.close_screen (vtable and direct layer) returns false and preserves ID and cursor flags.
         provide { LiveMrtInvoker(seen) } {
-            provide { marrow.BmodCoreLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
+            provide { marrow.BmodCoreLayer(vctx), marrow.BmodUiLayer(vctx), marrow.BmodWorldWriteLayer(vctx) } {
                 assert !marrow.WorldWrite.close_screen(0u32)
-                assert marrow.Core.gui_screen_open() && marrow.Core.gui_screen_id() == 42u32
+                assert marrow.Ui.gui_screen_open() && marrow.Ui.gui_screen_id() == 42u32
             }
         }
         provide { RuntimeWorldWrite(bh) } {

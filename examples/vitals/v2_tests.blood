@@ -1088,9 +1088,6 @@ priv layer V2tCountingCore(
         })
     }
     fn event_context() -> marrow.EventContext { marrow.event_context_empty() }
-    fn gui_screen_open() -> bool { false }
-    fn gui_screen_id() -> u32 { 0u32 }
-    fn camera_pose() -> marrow.CameraPose { marrow.camera_pose_empty() }
 }
 
 priv fn v2t_region_rect(sim: std.sync.Shared<std.sync.Mutex<marrow.SimState>>, id: str) -> Option<marrow.Rect> {

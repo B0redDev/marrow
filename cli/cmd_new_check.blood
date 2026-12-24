@@ -1903,7 +1903,7 @@ pub fn skill_markdown() -> str {
     b.push_str("pub fn on_client_tick() -> bool needs { marrow.Core, marrow.Input } {\n")
     b.push_str("    if !marrow.Input.key_just_pressed(marrow.KEY_F6) { return false }\n")
     b.push_str("    marrow.Core.log(marrow.LogLevel.Info, \"ping\")\n")
-    b.push_str("    let _: bool = marrow.Core.send_chat(\"hello from marrow\")\n")
+    b.push_str("    let _: bool = marrow.Ui.send_chat(\"hello from marrow\")\n")
     b.push_str("    true\n")
     b.push_str("}\n")
     b.push_str("```\n")

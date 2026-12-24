@@ -27,26 +27,16 @@ pub const OP_CORE_STATE_HANDLE_GET: u32 = 0x000Au32
 pub const OP_CORE_STATE_HANDLE_SET: u32 = 0x000Bu32
 /// Generated SDK vtable opcode for `OP_CORE_EVENT_CONTEXT`.
 pub const OP_CORE_EVENT_CONTEXT: u32 = 0x000Cu32
-/// Generated SDK vtable opcode for `OP_CORE_GUI_SCREEN_OPEN`.
-pub const OP_CORE_GUI_SCREEN_OPEN: u32 = 0x000Du32
-/// Generated SDK vtable opcode for `OP_CORE_GUI_SCREEN_ID`.
-pub const OP_CORE_GUI_SCREEN_ID: u32 = 0x000Eu32
-/// Generated SDK vtable opcode for `OP_CORE_CAMERA_POSE`.
-pub const OP_CORE_CAMERA_POSE: u32 = 0x000Fu32
 /// Generated SDK vtable opcode for `OP_CORE_COMMAND_TEXT`.
-pub const OP_CORE_COMMAND_TEXT: u32 = 0x0010u32
+pub const OP_CORE_COMMAND_TEXT: u32 = 0x000Du32
 /// Generated SDK vtable opcode for `OP_CORE_CANCEL_EVENT`.
-pub const OP_CORE_CANCEL_EVENT: u32 = 0x0011u32
+pub const OP_CORE_CANCEL_EVENT: u32 = 0x000Eu32
 /// Generated SDK vtable opcode for `OP_CORE_COMBAT_INFO`.
-pub const OP_CORE_COMBAT_INFO: u32 = 0x0012u32
-/// Generated SDK vtable opcode for `OP_CORE_SET_CLIPBOARD`.
-pub const OP_CORE_SET_CLIPBOARD: u32 = 0x0013u32
-/// Generated SDK vtable opcode for `OP_CORE_SEND_CHAT`.
-pub const OP_CORE_SEND_CHAT: u32 = 0x0014u32
+pub const OP_CORE_COMBAT_INFO: u32 = 0x000Fu32
 /// Generated SDK vtable opcode for `OP_CORE_SUPPRESS_VANILLA_DROPS`.
-pub const OP_CORE_SUPPRESS_VANILLA_DROPS: u32 = 0x0015u32
+pub const OP_CORE_SUPPRESS_VANILLA_DROPS: u32 = 0x0010u32
 /// Generated SDK vtable opcode for `OP_CORE_MONOTONIC_NS`.
-pub const OP_CORE_MONOTONIC_NS: u32 = 0x0016u32
+pub const OP_CORE_MONOTONIC_NS: u32 = 0x0011u32
 /// Generated SDK vtable opcode for `OP_INPUT_KEY_DOWN`.
 pub const OP_INPUT_KEY_DOWN: u32 = 0x0101u32
 /// Generated SDK vtable opcode for `OP_INPUT_MOUSE_POS`.
@@ -151,6 +141,14 @@ pub const OP_UI_SET_SCROLL_OFFSET: u32 = 0x051Fu32
 pub const OP_UI_CAPTURE_MOUSE: u32 = 0x0520u32
 /// Generated SDK vtable opcode for `OP_UI_SET_FOCUS`.
 pub const OP_UI_SET_FOCUS: u32 = 0x0521u32
+/// Generated SDK vtable opcode for `OP_UI_GUI_SCREEN_OPEN`.
+pub const OP_UI_GUI_SCREEN_OPEN: u32 = 0x0522u32
+/// Generated SDK vtable opcode for `OP_UI_GUI_SCREEN_ID`.
+pub const OP_UI_GUI_SCREEN_ID: u32 = 0x0523u32
+/// Generated SDK vtable opcode for `OP_UI_SET_CLIPBOARD`.
+pub const OP_UI_SET_CLIPBOARD: u32 = 0x0524u32
+/// Generated SDK vtable opcode for `OP_UI_SEND_CHAT`.
+pub const OP_UI_SEND_CHAT: u32 = 0x0525u32
 /// Generated SDK vtable opcode for `OP_GPU_MESH_REGISTER`.
 pub const OP_GPU_MESH_REGISTER: u32 = 0x0601u32
 /// Generated SDK vtable opcode for `OP_GPU_MESH_DRAW_INSTANCED`.
@@ -181,6 +179,8 @@ pub const OP_GPU_TERRAIN_HOST_PASS: u32 = 0x060Du32
 pub const OP_GPU_TEX_UPLOAD_RGBA8: u32 = 0x060Eu32
 /// Generated SDK vtable opcode for `OP_GPU_MESH_BIND_TEX`.
 pub const OP_GPU_MESH_BIND_TEX: u32 = 0x060Fu32
+/// Generated SDK vtable opcode for `OP_GPU_CAMERA_POSE`.
+pub const OP_GPU_CAMERA_POSE: u32 = 0x0610u32
 /// Generated SDK vtable opcode for `OP_WR_GET_BLOCK`.
 pub const OP_WR_GET_BLOCK: u32 = 0x0701u32
 /// Generated SDK vtable opcode for `OP_WR_IS_LOADED`.
@@ -292,13 +292,13 @@ pub fn op_local_index(op: u32) -> u32 {
 /// Returns the number of contiguous `1..=count` opcodes for `svc_id`, or `0` if unknown.
 pub fn op_count_for_service(svc_id: u32) -> u32 {
     match svc_id {
-        0u32 => 22u32,
+        0u32 => 17u32,
         1u32 => 8u32,
         2u32 => 3u32,
         3u32 => 4u32,
         4u32 => 4u32,
-        5u32 => 33u32,
-        6u32 => 15u32,
+        5u32 => 37u32,
+        6u32 => 16u32,
         7u32 => 15u32,
         8u32 => 22u32,
         9u32 => 5u32,

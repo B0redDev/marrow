@@ -31,7 +31,7 @@ priv fn v2t_budget_server_tick() -> i64 needs {
 }
 
 @budget(max_heap_allocs: 0)
-priv fn v2t_budget_client_tick() -> bool needs { marrow.Core, marrow.Input, marrow.Net } {
+priv fn v2t_budget_client_tick() -> bool needs { marrow.Core, marrow.Input, marrow.Net, marrow.Gpu } {
     on_client_tick_v2()
 }
 
@@ -87,9 +87,6 @@ priv layer SiphonDropHandleCore: marrow.Core {
     fn state_handle_get() -> u64 { 0u64 }
     fn state_handle_set(_handle: u64) {}
     fn event_context() -> marrow.EventContext { marrow.event_context_empty() }
-    fn gui_screen_open() -> bool { false }
-    fn gui_screen_id() -> u32 { 0u32 }
-    fn camera_pose() -> marrow.CameraPose { marrow.camera_pose_empty() }
 }
 
 test "siphon_v2_hopper_transfers_with_chunk_and_redstone_guards" {
@@ -552,7 +549,7 @@ test "siphon_v2_core_state_handle_stability_foreign_safety_and_reset" {
 }
 
 @budget(max_heap_allocs: 0)
-priv fn v2t_budget_hud_2d_suppressed() needs { marrow.Core, marrow.Ui, marrow.Input } {
+priv fn v2t_budget_hud_2d_suppressed() needs { marrow.Core, marrow.Ui, marrow.Input, marrow.Gpu } {
     on_hud_2d()
 }
 

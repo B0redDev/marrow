@@ -182,10 +182,10 @@ priv fn mock_dispatch(
         0x000Au32 => { let _ = encode_u64_resp(mut out, 0x0000_7FFF_1234_5678u64); mock_finish(lm, 8u64) },
         0x000Bu32 => abi_vtable.SVC_ERR_OK,
         0x000Cu32 => { let _ = encode_event_context(mut out, sample_event_context()); mock_finish(lm, EVENT_CONTEXT_WIRE_BYTES) },
-        0x000Du32 => { let _ = encode_bool_resp(mut out, true); mock_finish(lm, 1u64) },
-        0x000Eu32 => { let _ = encode_u32_resp(mut out, 37u32); mock_finish(lm, 4u64) },
-        0x000Fu32 => { let _ = encode_camera_pose(mut out, sample_camera_pose()); mock_finish(lm, CAMERA_POSE_WIRE_BYTES) },
-        0x0010u32 => {
+        0x0522u32 => { let _ = encode_bool_resp(mut out, true); mock_finish(lm, 1u64) },
+        0x0523u32 => { let _ = encode_u32_resp(mut out, 37u32); mock_finish(lm, 4u64) },
+        0x0610u32 => { let _ = encode_camera_pose(mut out, sample_camera_pose()); mock_finish(lm, CAMERA_POSE_WIRE_BYTES) },
+        0x000Du32 => {
             let val: Option<str> = if absent {
                 .None
             } else if long_dyn {
@@ -196,12 +196,12 @@ priv fn mock_dispatch(
             let enc: Vec<u8> = encode_opt_str_resp(val)
             mock_write_vec(lm, enc.view_of(), mut out)
         },
-        0x0011u32 => abi_vtable.SVC_ERR_OK,
-        0x0012u32 => { let _ = encode_combat_event_info(mut out, sample_combat_event_info()); mock_finish(lm, COMBAT_EVENT_INFO_WIRE_BYTES) },
-        0x0013u32 => { let _ = encode_bool_resp(mut out, true); mock_finish(lm, 1u64) },
-        0x0014u32 => { let _ = encode_bool_resp(mut out, true); mock_finish(lm, 1u64) },
-        0x0015u32 => abi_vtable.SVC_ERR_OK,
-        0x0016u32 => { let _ = encode_u64_resp(mut out, 1_234_567_890u64); mock_finish(lm, 8u64) },
+        0x000Eu32 => abi_vtable.SVC_ERR_OK,
+        0x000Fu32 => { let _ = encode_combat_event_info(mut out, sample_combat_event_info()); mock_finish(lm, COMBAT_EVENT_INFO_WIRE_BYTES) },
+        0x0524u32 => { let _ = encode_bool_resp(mut out, true); mock_finish(lm, 1u64) },
+        0x0525u32 => { let _ = encode_bool_resp(mut out, true); mock_finish(lm, 1u64) },
+        0x0010u32 => abi_vtable.SVC_ERR_OK,
+        0x0011u32 => { let _ = encode_u64_resp(mut out, 1_234_567_890u64); mock_finish(lm, 8u64) },
 
         // 1: Input
         0x0101u32 => {
@@ -781,14 +781,14 @@ priv fn run_all_118_methods(s: std.sync.Shared<std.sync.Mutex<MockInvokerState>>
             Core.state_handle_set(0x0000_7FFF_8765_4321u64)
             assert decode_u64_resp(mock_last_req(s).view_of()) == .Some(0x0000_7FFF_8765_4321u64)
             assert Core.event_context() == sample_event_context()
-            assert Core.gui_screen_open()
-            assert Core.gui_screen_id() == 37u32
-            assert Core.camera_pose() == sample_camera_pose()
+            assert Ui.gui_screen_open()
+            assert Ui.gui_screen_id() == 37u32
+            assert Gpu.camera_pose() == sample_camera_pose()
             assert Core.command_text() == "ember wisp"
             Core.cancel_event()
             assert Core.combat_info() == sample_combat_event_info()
-            assert Core.set_clipboard("clip")
-            assert Core.send_chat("hello")
+            assert Ui.set_clipboard("clip")
+            assert Ui.send_chat("hello")
             Core.suppress_vanilla_drops()
             assert Core.monotonic_ns() == 1_234_567_890u64
 
@@ -1072,14 +1072,9 @@ test "bmod_layers_reject_ungranted_and_unbound_without_calling_trampoline" {
                         Core.state_handle_set(0x1234u64)
                         Core.log(LogLevel.Error, "blocked")
                         assert Core.event_context() == event_context_empty()
-                        assert !Core.gui_screen_open()
-                        assert Core.gui_screen_id() == 0u32
-                        assert Core.camera_pose() == camera_pose_empty()
                         assert Core.command_text() == ""
                         Core.cancel_event()
                         assert Core.combat_info() == combat_event_info_empty()
-                        assert !Core.set_clipboard("blocked")
-                        assert !Core.send_chat("blocked")
                         Core.suppress_vanilla_drops()
                         assert Core.monotonic_ns() == 0u64
                     },
@@ -1107,6 +1102,10 @@ test "bmod_layers_reject_ungranted_and_unbound_without_calling_trampoline" {
                         Admin.set_weather(0i32, 1.0f32, 1.0f32)
                     },
                     5u32 => {
+                        assert !Ui.gui_screen_open()
+                        assert Ui.gui_screen_id() == 0u32
+                        assert !Ui.set_clipboard("blocked")
+                        assert !Ui.send_chat("blocked")
                         assert Ui.tokens() == theme.vanilla_light()
                         assert !Ui.hit_test(r0)
                         assert Ui.text_edit("e", "keep", "", 8u32, r0, 0u8).value == "keep"
@@ -1120,6 +1119,7 @@ test "bmod_layers_reject_ungranted_and_unbound_without_calling_trampoline" {
                         Ui.set_focus(1u64)
                     },
                     6u32 => {
+                        assert Gpu.camera_pose() == camera_pose_empty()
                         assert Gpu.mesh_register(1u64) == 0u32
                         assert !Gpu.tex_destroy(1u32)
                         let v32: [u8; 32] = [0u8; 32]
@@ -1252,7 +1252,7 @@ test "bmod_layers_host_errors_truncation_dyn_growth_and_large_buffers" {
         st.force_oob_rc = false
     })
     provide { marrow.VtableInvoker = MockVtableInvoker(s) } {
-        provide { marrow.Core = BmodCoreLayer(ctx), marrow.WorldRead = BmodWorldReadLayer(ctx) } {
+        provide { marrow.Core = BmodCoreLayer(ctx), marrow.Ui = BmodUiLayer(ctx), marrow.Gpu = BmodGpuLayer(ctx), marrow.WorldRead = BmodWorldReadLayer(ctx) } {
             assert Core.tick() == 0u64
             let (bl, sl): (u8, u8) = WorldRead.light_at(0i32, 0i32, 0i32, 0i32)
             assert bl == 0u8 && sl == 0u8
@@ -1260,8 +1260,8 @@ test "bmod_layers_host_errors_truncation_dyn_growth_and_large_buffers" {
             assert Core.cfg_get_str("k", "trunc_fb") == "trunc_fb"
             assert Core.state_handle_get() == 0u64
             assert Core.event_context() == event_context_empty()
-            assert Core.gui_screen_id() == 0u32
-            assert Core.camera_pose() == camera_pose_empty()
+            assert Ui.gui_screen_id() == 0u32
+            assert Gpu.camera_pose() == camera_pose_empty()
             assert Core.command_text() == ""
             assert Core.combat_info() == combat_event_info_empty()
             let tpp: Vec3d = WorldRead.player_pos(0u32)
@@ -1439,16 +1439,16 @@ priv layer ZeroAllocInvoker(): VtableInvoker {
             0x000Au32 => { let _ = encode_u64_resp(mut out, 0xABCDu64); 8i32 },
             0x000Bu32 => abi_vtable.SVC_ERR_OK,
             0x000Cu32 => { let _ = encode_event_context(mut out, sample_event_context()); 64i32 },
-            0x000Du32 => { let _ = encode_bool_resp(mut out, true); 1i32 },
-            0x000Eu32 => { let _ = encode_u32_resp(mut out, 37u32); 4i32 },
-            0x000Fu32 => { let _ = encode_camera_pose(mut out, sample_camera_pose()); 48i32 },
-            0x0010u32 => { out[0u64] = 0u8; 1i32 },
-            0x0011u32 => abi_vtable.SVC_ERR_OK,
-            0x0012u32 => { let _ = encode_combat_event_info(mut out, sample_combat_event_info()); 32i32 },
-            0x0013u32 => { let _ = encode_bool_resp(mut out, true); 1i32 },
-            0x0014u32 => { let _ = encode_bool_resp(mut out, true); 1i32 },
-            0x0015u32 => abi_vtable.SVC_ERR_OK,
-            0x0016u32 => { let _ = encode_u64_resp(mut out, 555u64); 8i32 },
+            0x0522u32 => { let _ = encode_bool_resp(mut out, true); 1i32 },
+            0x0523u32 => { let _ = encode_u32_resp(mut out, 37u32); 4i32 },
+            0x0610u32 => { let _ = encode_camera_pose(mut out, sample_camera_pose()); 48i32 },
+            0x000Du32 => { out[0u64] = 0u8; 1i32 },
+            0x000Eu32 => abi_vtable.SVC_ERR_OK,
+            0x000Fu32 => { let _ = encode_combat_event_info(mut out, sample_combat_event_info()); 32i32 },
+            0x0524u32 => { let _ = encode_bool_resp(mut out, true); 1i32 },
+            0x0525u32 => { let _ = encode_bool_resp(mut out, true); 1i32 },
+            0x0010u32 => abi_vtable.SVC_ERR_OK,
+            0x0011u32 => { let _ = encode_u64_resp(mut out, 555u64); 8i32 },
             0x0101u32 => { let _ = encode_bool_resp(mut out, true); 1i32 },
             0x0107u32 => { let _ = encode_bool_resp(mut out, true); 1i32 },
             0x0108u32 => { let _ = encode_bool_resp(mut out, true); 1i32 },
@@ -1527,14 +1527,14 @@ priv fn bmod_zero_alloc_hot_paths() -> bool {
             if Core.state_handle_get() != 0xABCDu64 { ok = false }
             Core.state_handle_set(0xABCDu64)
             if Core.event_context() != sample_event_context() { ok = false }
-            if !Core.gui_screen_open() { ok = false }
-            if Core.gui_screen_id() != 37u32 { ok = false }
-            if Core.camera_pose() != sample_camera_pose() { ok = false }
+            if !Ui.gui_screen_open() { ok = false }
+            if Ui.gui_screen_id() != 37u32 { ok = false }
+            if Gpu.camera_pose() != sample_camera_pose() { ok = false }
             if Core.command_text() != "" { ok = false }
             Core.cancel_event()
             if Core.combat_info() != sample_combat_event_info() { ok = false }
-            if !Core.set_clipboard("clip") { ok = false }
-            if !Core.send_chat("hi") { ok = false }
+            if !Ui.set_clipboard("clip") { ok = false }
+            if !Ui.send_chat("hi") { ok = false }
             Core.suppress_vanilla_drops()
             if Core.monotonic_ns() != 555u64 { ok = false }
             if !Input.key_down(KEY_SPACE) { ok = false }
@@ -1606,14 +1606,14 @@ priv fn bmod_zero_alloc_hot_paths() -> bool {
             Core.log(LogLevel.Info, "a string that is definitely longer than inline sso storage capacity")
             if Core.cfg_get_str("a.config.key.definitely.longer.than.inline.sso.capacity", "fb") != "fb" { ok = false }
             if Core.event_context() != event_context_empty() { ok = false }
-            if Core.gui_screen_open() { ok = false }
-            if Core.gui_screen_id() != 0u32 { ok = false }
-            if Core.camera_pose() != camera_pose_empty() { ok = false }
+            if Ui.gui_screen_open() { ok = false }
+            if Ui.gui_screen_id() != 0u32 { ok = false }
+            if Gpu.camera_pose() != camera_pose_empty() { ok = false }
             if Core.command_text() != "" { ok = false }
             Core.cancel_event()
             if Core.combat_info() != combat_event_info_empty() { ok = false }
-            if Core.set_clipboard("blocked clipboard string longer than inline sso") { ok = false }
-            if Core.send_chat("blocked chat string") { ok = false }
+            if Ui.set_clipboard("blocked clipboard string longer than inline sso") { ok = false }
+            if Ui.send_chat("blocked chat string") { ok = false }
             Core.suppress_vanilla_drops()
             if Core.monotonic_ns() != 0u64 { ok = false }
             if Net.send_server(1u64, "another payload that must not allocate when denied") { ok = false }
@@ -2854,14 +2854,14 @@ priv fn bmod_zero_alloc_v93_probe(over_clip: str, exact_chat: str, over_chat: st
             Ui.set_focus(0u64)
             if !Input.key_just_pressed(65u32) { ok = false }
             if !Input.key_just_released(66u32) { ok = false }
-            if !Core.set_clipboard("minecraft:stone") { ok = false }
-            if !Core.set_clipboard("") { ok = false }
-            if Core.set_clipboard(over_clip) { ok = false }
-            if !Core.send_chat(exact_chat) { ok = false }
-            if Core.send_chat("") { ok = false }
-            if Core.send_chat(over_chat) { ok = false }
-            if Core.send_chat("hi\nthere") { ok = false }
-            if Core.send_chat("hi\x7F") { ok = false }
+            if !Ui.set_clipboard("minecraft:stone") { ok = false }
+            if !Ui.set_clipboard("") { ok = false }
+            if Ui.set_clipboard(over_clip) { ok = false }
+            if !Ui.send_chat(exact_chat) { ok = false }
+            if Ui.send_chat("") { ok = false }
+            if Ui.send_chat(over_chat) { ok = false }
+            if Ui.send_chat("hi\nthere") { ok = false }
+            if Ui.send_chat("hi\x7F") { ok = false }
         }
         provide {
             marrow.Core = BmodCoreLayer(denied),
@@ -2871,8 +2871,8 @@ priv fn bmod_zero_alloc_v93_probe(over_clip: str, exact_chat: str, over_chat: st
             Ui.set_focus(1u64)
             if Input.key_just_pressed(65u32) { ok = false }
             if Input.key_just_released(66u32) { ok = false }
-            if Core.set_clipboard("blocked") { ok = false }
-            if Core.send_chat("blocked") { ok = false }
+            if Ui.set_clipboard("blocked") { ok = false }
+            if Ui.send_chat("blocked") { ok = false }
         }
     }
     ok
@@ -2893,12 +2893,12 @@ test "sdk_v2_focus_clipboard_chat_key_edges_bmod_and_zero_alloc" {
     // Client-side invalid payloads never invoke the trampoline.
     probe_reset(ps, rep_true, true, false)
     provide { marrow.VtableInvoker = ProbeInvoker(ps) } {
-        provide { marrow.Core = BmodCoreLayer(ctx_all) } {
-            assert !Core.set_clipboard(over_clip)
-            assert !Core.send_chat("")
-            assert !Core.send_chat(over_chat)
-            assert !Core.send_chat("a\rb")
-            assert !Core.send_chat("a\x7Fb")
+        provide { marrow.Core = BmodCoreLayer(ctx_all), marrow.Ui = BmodUiLayer(ctx_all) } {
+            assert !Ui.set_clipboard(over_clip)
+            assert !Ui.send_chat("")
+            assert !Ui.send_chat(over_chat)
+            assert !Ui.send_chat("a\rb")
+            assert !Ui.send_chat("a\x7Fb")
         }
     }
     assert probe_call_count(ps) == 0u64
@@ -2907,8 +2907,8 @@ test "sdk_v2_focus_clipboard_chat_key_edges_bmod_and_zero_alloc" {
     let exp_clip: Vec<u8> = bmod_encode_str_only(exact_clip)
     probe_reset(ps, rep_true, true, false)
     provide { marrow.VtableInvoker = ProbeInvoker(ps) } {
-        provide { marrow.Core = BmodCoreLayer(ctx_all) } {
-            assert Core.set_clipboard(exact_clip)
+        provide { marrow.Core = BmodCoreLayer(ctx_all), marrow.Ui = BmodUiLayer(ctx_all) } {
+            assert Ui.set_clipboard(exact_clip)
         }
     }
     assert probe_call_count(ps) == 1u64 && probe_req_matches(ps, 0u64, exp_clip.view_of())

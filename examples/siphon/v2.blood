@@ -889,11 +889,11 @@ pub fn live_state_snapshot() -> SiphonLiveSnapshot needs { marrow.Core } {
 // ---------------------------------------------------------------------------
 
 /// Stateful SDK v2 `.ClientTick` helper: drains queued `SYNC_CHANNEL` packets into
-/// `st`, samples `marrow.Core.camera_pose()`, updates `prev_f9`, and returns `true`
+/// `st`, samples `marrow.Gpu.camera_pose()`, updates `prev_f9`, and returns `true`
 /// while `KEY_F9` is held. Performs zero heap allocations when the inbox is empty.
-pub fn client_tick_v2(mut st: SiphonLiveState) -> bool needs { marrow.Core, marrow.Input, marrow.Net } {
+pub fn client_tick_v2(mut st: SiphonLiveState) -> bool needs { marrow.Core, marrow.Input, marrow.Net, marrow.Gpu } {
     let _tick: u64 = marrow.Core.tick()
-    st.cam_pose = marrow.Core.camera_pose()
+    st.cam_pose = marrow.Gpu.camera_pose()
     let ch: u64 = marrow.channel_hash(SYNC_CHANNEL)
     let buf: [u8; 24] = [0u8; 24]
     loop {
@@ -1213,9 +1213,9 @@ pub fn on_server_tick_v2() -> i64 needs {
 }
 
 /// Standalone 0-argument `.ClientTick` body for SDK v2 (forwarded by `on_client_tick`).
-/// Samples `marrow.Core.camera_pose()`, drains queued `SYNC_CHANNEL` packets into
+/// Samples `marrow.Gpu.camera_pose()`, drains queued `SYNC_CHANNEL` packets into
 /// the resident `std.hot` `SiphonLiveState`, and returns `true` while `KEY_F9` is held.
-pub fn on_client_tick_v2() -> bool needs { marrow.Core, marrow.Input, marrow.Net } {
+pub fn on_client_tick_v2() -> bool needs { marrow.Core, marrow.Input, marrow.Net, marrow.Gpu } {
     match shk_acquire_live_box() {
         .Busy => marrow.Input.key_down(marrow.KEY_F9),
         .Ready { handle, persisted, slot } => {
@@ -1345,12 +1345,12 @@ priv fn v2_cam_dist_blocks(pose: marrow.CameraPose, nx: i32, ny: i32, nz: i32) -
 /// `font_page = 0` with hard 1px drop shadow, zero legacy `ui.UiContext`) while
 /// `KEY_F9` is held and `hud.hidden` (`F1`) is not active. Never fabricates throughput
 /// or energy numbers.
-pub fn on_hud_2d() needs { marrow.Core, marrow.Ui, marrow.Input } {
+pub fn on_hud_2d() needs { marrow.Core, marrow.Ui, marrow.Input, marrow.Gpu } {
     if !marrow.Input.key_down(marrow.KEY_F9) || v2_hud_hidden() {
         return
     }
     let snap: SiphonLiveSnapshot = live_state_snapshot()
-    let pose: marrow.CameraPose = marrow.Core.camera_pose()
+    let pose: marrow.CameraPose = marrow.Gpu.camera_pose()
     let tick: u64 = marrow.Core.tick()
     let mc: u32 = marrow.Core.mc_code()
     let meta: str = if snap.present {
@@ -1418,7 +1418,7 @@ pub fn on_server_tick() -> i64 needs {
 }
 
 /// Canonical 0-argument `.ClientTick` entrypoint forwarding to `on_client_tick_v2`.
-pub fn on_client_tick() -> bool needs { marrow.Core, marrow.Input, marrow.Net } {
+pub fn on_client_tick() -> bool needs { marrow.Core, marrow.Input, marrow.Net, marrow.Gpu } {
     on_client_tick_v2()
 }
 

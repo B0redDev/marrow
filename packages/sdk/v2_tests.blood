@@ -1001,9 +1001,9 @@ test "sdk_v2_cfg_pos_dim_port_bus_effects" {
     defer sim_close(move s2)
     provide { SimHost(s2) } {
         assert Core.event_context() == event_context_empty()
-        assert !Core.gui_screen_open()
-        assert Core.gui_screen_id() == 0u32
-        assert Core.camera_pose() == camera_pose_empty()
+        assert !Ui.gui_screen_open()
+        assert Ui.gui_screen_id() == 0u32
+        assert Gpu.camera_pose() == camera_pose_empty()
     }
     let ev: EventContext = EventContext {
         hook_id: 21u16
@@ -1027,18 +1027,18 @@ test "sdk_v2_cfg_pos_dim_port_bus_effects" {
     sim_set_gui_screen(s2, true, 0u32)
     provide { SimHost(s2) } {
         assert Core.event_context() == ev
-        assert Core.gui_screen_open()
-        assert Core.gui_screen_id() == 0u32
+        assert Ui.gui_screen_open()
+        assert Ui.gui_screen_id() == 0u32
     }
     sim_set_gui_screen(s2, true, 14u32)
     provide { SimHost(s2) } {
-        assert Core.gui_screen_open()
-        assert Core.gui_screen_id() == 14u32
+        assert Ui.gui_screen_open()
+        assert Ui.gui_screen_id() == 14u32
     }
     sim_set_gui_screen(s2, false, 14u32)
     provide { SimHost(s2) } {
-        assert !Core.gui_screen_open()
-        assert Core.gui_screen_id() == 0u32
+        assert !Ui.gui_screen_open()
+        assert Ui.gui_screen_id() == 0u32
     }
     let pose: CameraPose = CameraPose {
         x: -24.5f64
@@ -1052,7 +1052,7 @@ test "sdk_v2_cfg_pos_dim_port_bus_effects" {
     }
     sim_set_camera_pose(s2, pose)
     provide { SimHost(s2) } {
-        assert Core.camera_pose() == pose
+        assert Gpu.camera_pose() == pose
         let (pp, pd): (Vec3d, i32) = narrow_world_pose()
         assert pp.x == -24.5f64 && pp.y == 80.25f64 && pp.z == 19.75f64 && pd == -1i32
     }
@@ -1109,9 +1109,9 @@ test "sdk_v2_cfg_pos_dim_port_bus_effects" {
     sim_set_gui_screen(s2, true, 77u32)
     std.sync.Shared.with_mutex<SimState, ()>(s2, |mut st: SimState| { st.cursor_grabbed = false })
     provide { SimHost(s2) } {
-        assert Core.gui_screen_open() && Core.gui_screen_id() == 77u32
+        assert Ui.gui_screen_open() && Ui.gui_screen_id() == 77u32
         assert WorldWrite.close_screen(0u32)
-        assert !Core.gui_screen_open() && Core.gui_screen_id() == 0u32
+        assert !Ui.gui_screen_open() && Ui.gui_screen_id() == 0u32
     }
     let grabbed: bool = std.sync.Shared.with_mutex<SimState, bool>(s2, |mut st: SimState| -> bool { st.cursor_grabbed })
     assert grabbed
@@ -1634,12 +1634,12 @@ priv fn v2t_zero_alloc_focus_edges_and_rejects(
         if !Input.key_just_released(66u32) { ok = false }
         if Input.key_just_pressed(512u32) { ok = false }
         if Input.key_just_released(512u32) { ok = false }
-        if Core.set_clipboard(over_clip) { ok = false }
-        if Core.send_chat("") { ok = false }
-        if Core.send_chat(over_chat) { ok = false }
-        if Core.send_chat("bad\nline") { ok = false }
-        if Core.send_chat("bad\x7Fdel") { ok = false }
-        if Core.send_chat("full") { ok = false }
+        if Ui.set_clipboard(over_clip) { ok = false }
+        if Ui.send_chat("") { ok = false }
+        if Ui.send_chat(over_chat) { ok = false }
+        if Ui.send_chat("bad\nline") { ok = false }
+        if Ui.send_chat("bad\x7Fdel") { ok = false }
+        if Ui.send_chat("full") { ok = false }
     }
     ok
 }
@@ -1712,13 +1712,13 @@ test "sdk_v2_focus_clipboard_chat_and_key_edges" {
     let s_clip_ok: str = std.text.from_utf8_lossy(clip_ok.view_of())
     let s_clip_big: str = std.text.from_utf8_lossy(clip_big.view_of())
     provide { SimHost(s) } {
-        assert Core.set_clipboard("minecraft:iron_ingot\ncaf\u{00E9}")
+        assert Ui.set_clipboard("minecraft:iron_ingot\ncaf\u{00E9}")
         assert sim_clipboard(s) == "minecraft:iron_ingot\ncaf\u{00E9}"
-        assert Core.set_clipboard("")
+        assert Ui.set_clipboard("")
         assert sim_clipboard(s) == ""
-        assert Core.set_clipboard(s_clip_ok)
+        assert Ui.set_clipboard(s_clip_ok)
         assert sim_clipboard(s).len() == CLIPBOARD_MAX_BYTES
-        assert !Core.set_clipboard(s_clip_big)
+        assert !Ui.set_clipboard(s_clip_big)
         assert sim_clipboard(s).len() == CLIPBOARD_MAX_BYTES
     }
 
@@ -1735,14 +1735,14 @@ test "sdk_v2_focus_clipboard_chat_and_key_edges" {
     let s_chat_ok: str = std.text.from_utf8_lossy(chat_ok.view_of())
     let s_chat_big: str = std.text.from_utf8_lossy(chat_big.view_of())
     provide { SimHost(s) } {
-        assert !Core.send_chat("")
-        assert !Core.send_chat("a\x00b")
-        assert !Core.send_chat("a\nb")
-        assert !Core.send_chat("a\x1Fb")
-        assert !Core.send_chat("a\x7Fb")
-        assert !Core.send_chat(s_chat_big)
-        assert Core.send_chat(s_chat_ok)
-        assert Core.send_chat("\u{00A7}aIron Ingot")
+        assert !Ui.send_chat("")
+        assert !Ui.send_chat("a\x00b")
+        assert !Ui.send_chat("a\nb")
+        assert !Ui.send_chat("a\x1Fb")
+        assert !Ui.send_chat("a\x7Fb")
+        assert !Ui.send_chat(s_chat_big)
+        assert Ui.send_chat(s_chat_ok)
+        assert Ui.send_chat("\u{00A7}aIron Ingot")
     }
     assert sim_pending_chat_count(s) == 2u64
     assert sim_pending_chat_at(s, 1u64) == .Some("\u{00A7}aIron Ingot")
@@ -1750,10 +1750,10 @@ test "sdk_v2_focus_clipboard_chat_and_key_edges" {
     provide { SimHost(s) } {
         let q: u64 = 2u64
         while q < CHAT_MAX_PENDING {
-            assert Core.send_chat("msg")
+            assert Ui.send_chat("msg")
             q += 1u64
         }
-        assert !Core.send_chat("overflow")
+        assert !Ui.send_chat("overflow")
     }
     assert sim_pending_chat_count(s) == CHAT_MAX_PENDING
 

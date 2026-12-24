@@ -509,7 +509,7 @@ pub fn on_frame_begin() -> u32 needs { marrow.Core, marrow.Input, marrow.Gpu } {
         .Ready { handle, persisted, slot } => {
             let live: OpticLiveBox = move slot
             defer ohk_release_live_box(handle, persisted, move live)
-            let pose: marrow.CameraPose = marrow.Core.camera_pose()
+            let pose: marrow.CameraPose = marrow.Gpu.camera_pose()
             let flags: u32 = on_frame_v2(
                 mut live.state,
                 mut live.prev_f7,

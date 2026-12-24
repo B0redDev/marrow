@@ -16,7 +16,7 @@ priv fn v2t_budget_on_server_tick() -> u64 needs { marrow.Core, marrow.WorldRead
 }
 
 @budget(max_heap_allocs: 0)
-priv fn v2t_budget_on_client_tick() -> bool needs { marrow.Core, marrow.Input, marrow.WorldRead, marrow.WorldWrite } {
+priv fn v2t_budget_on_client_tick() -> bool needs { marrow.Core, marrow.Input, marrow.Ui, marrow.Gpu, marrow.WorldRead, marrow.WorldWrite } {
     on_client_tick_v2()
 }
 
@@ -65,9 +65,6 @@ priv layer EmberDropHandleCore: marrow.Core {
     fn state_handle_get() -> u64 { 0u64 }
     fn state_handle_set(_handle: u64) {}
     fn event_context() -> marrow.EventContext { marrow.event_context_empty() }
-    fn gui_screen_open() -> bool { false }
-    fn gui_screen_id() -> u32 { 0u32 }
-    fn camera_pose() -> marrow.CameraPose { marrow.camera_pose_empty() }
 }
 
 test "ember_v2_color_command_parser_and_save_persistence" {
@@ -8500,7 +8497,7 @@ test "ember_v2_escape_tap_latched_across_hud_reopen_through_tick" {
 }
 
 @budget(max_heap_allocs: 0)
-priv fn v2t_budget_on_net_c2s() -> u32 needs { marrow.Core, marrow.Net, marrow.WorldRead, marrow.WorldWrite } {
+priv fn v2t_budget_on_net_c2s() -> u32 needs { marrow.Core, marrow.Ui, marrow.Net, marrow.WorldRead, marrow.WorldWrite } {
     on_net_c2s()
 }
 
