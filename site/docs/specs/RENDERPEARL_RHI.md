@@ -31,7 +31,7 @@ Mojang splits `com.mojang.renderpearl` into a validating frontend (`FrontendGpuD
 
 ## Two-Backend Architecture
 
-- **Windows and Linux (Vulkan):** Reuse Mojang's `VulkanBackend` and `GpuDevice` directly. Marrow's `rhi.GpuDispatch` submits through `CommandEncoder` and `RenderPass` (or an FFM-exposed `VkCommandBuffer` fast path inside the active render pass once profiled). This removes the entire OpenGL `save_state` / `restore_state` firewall in `packages/engine/sys/c/gl_dispatch.c`.
+- **Windows and Linux (Vulkan):** Reuse Mojang's `VulkanBackend` and `GpuDevice` directly. Marrow's `rhi.GpuDispatch` submits through `CommandEncoder` and `RenderPass` (or an FFM-exposed `VkCommandBuffer` fast path inside the active render pass once profiled).
 - **macOS (native Metal):** Implement `MetalBackend` as a `GpuBackend` returning `new FrontendGpuDevice(new MetalDeviceBackend(...), debugOpts)`. It bypasses both deprecated OpenGL 4.1 and MoltenVK, translates `SpvModule` SPIR-V to MSL at `compilePipeline` time using the already-bundled `lwjgl-spvc`, creates the surface with SDL3 `SDL_Metal_CreateView` / `CAMetalLayer`, and executes through a thin Objective-C/Metal shim in `packages/engine/sys/`.
 - **No OpenGL 4.1 investment:** `packages/engine/gl_api` stays frozen until `M3.4` completes the cutover and removes it from core.
 

@@ -15,7 +15,7 @@ By default this runs `--tier all` and writes `tests/e2e/report.json` alongside a
 | Flag | Default | Purpose |
 |---|---|---|
 | `--tier <tier>` | `all` | `0` (check, docs, prop, abi-gen), `1` (workspace `blood test`, host-core, probe), `2` (`NativeE2eTest.java`, scenario validation, snapshot self-check), `3` (live headless Minecraft), or `all` |
-| `--versions <list>` / `--mc <ver>` | `26.4.1` | Comma-separated vanilla Minecraft versions (only `26.4.1` is supported; older versions are archived on `archive/legacy-multi-version`) |
+| `--versions <list>` / `--mc <ver>` | `26.4.1` | Comma-separated vanilla Minecraft versions (only `26.4.1` is supported) |
 | `--headless` / `--no-headless` | `--headless` | Pass `-Dmarrow.headless=true` (SDL3 hidden window and suppressed message boxes, zero focus steal) |
 | `--update-snapshots` | off | Record new golden PNGs into `tests/e2e/snapshots/<mc-ver>/<keyframe>.png` |
 | `--filter <pat>` | none | Filter rows by substring or glob pattern |

@@ -146,12 +146,12 @@ External `.zip` shaderpacks compile and link through `packages/core/glsl` at GLS
 | MakeUp-UltraFast | `840 px` | Linked | `26.4.1` `MRHI` in progress |
 | Bliss | `2048 px` | Linked | `26.4.1` `MRHI` in progress |
 
-Because macOS caps OpenGL at `4.1 Core` (where `layout(binding = N)` is rejected on samplers and UBOs), `glsl.UpgradeOpts.new(410u16)` enables `strip_layout_binding` automatically whenever `target_version <= 410` and returns the stripped `(uniform_name, binding)` pairs in `UpgradeResult.bindings` for `glUniform1i` and `glUniformBlockBinding`.
+When targeting GLSL `410 Core` (where `layout(binding = N)` is rejected on samplers and UBOs), `glsl.UpgradeOpts.new(410u16)` enables `strip_layout_binding` automatically whenever `target_version <= 410` and returns the stripped `(uniform_name, binding)` pairs in `UpgradeResult.bindings` for explicit host binding.
 
 ```blood title=upgrade_core_410.blood
 namespace my_pack_tools
 
-/// Upgrades a legacy GLSL 120 fragment stage for macOS OpenGL 4.1 Core.
+/// Upgrades a legacy GLSL 120 fragment stage to GLSL 410 Core.
 pub fn upgrade_for_macos(legacy_fsh: str) -> glsl.UpgradeResult {
     // target_version <= 410 enables strip_layout_binding automatically.
     let opts: glsl.UpgradeOpts = glsl.UpgradeOpts.new(410u16)

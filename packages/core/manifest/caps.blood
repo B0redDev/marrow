@@ -817,7 +817,7 @@ pub fn cap_service_names(caps_mask: u64) -> Vec<str> {
     out
 }
 
-/// Maps a canonical SDK v2 `marrow.*` service name to its `SVC_BIT_*` constant,
+/// Maps a canonical SDK v3 `marrow.*` service name to its `SVC_BIT_*` constant,
 /// or `.None` if `name` is not one of the 13 SDK v3 services.
 pub fn svc_bit_from_name(name: str) -> Option<u64> {
     let key: [u8] = name
@@ -884,7 +884,7 @@ pub fn svc_required_caps_hint(svc_bit: u64) -> str {
     }
 }
 
-/// Returns an SDK v2 migration hint when `name` is one of the 5 legacy SDK v1 service names,
+/// Returns an SDK v3 migration hint when `name` is one of the 5 legacy SDK v1 service names,
 /// or `.None` otherwise.
 pub fn legacy_service_replacement_hint(name: str) -> Option<str> {
     let key: [u8] = name

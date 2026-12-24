@@ -2,7 +2,7 @@ namespace marrow
 
 // Cross-library vtable call context, canonical `OP_*` opcode tables, little-endian
 // request/response marshaling codecs (reusing `prim` and `wire`), and the pure-Blood
-// `SimHost` layer providing all 11 capability-split SDK v2 services for unit tests.
+// `SimHost` layer providing all 13 capability-split SDK v3 services for unit tests.
 
 // ---------------------------------------------------------------------------
 // Vtable call context and capability-checked slot routing
@@ -2371,14 +2371,14 @@ priv fn sim_slot_locked(mut st: SimState, id: str, stack: ItemView, r: Rect, fla
 }
 
 // ---------------------------------------------------------------------------
-// SimHost: deterministic pure-Blood layer providing all 12 SDK v3 services
+// SimHost: deterministic pure-Blood layer providing all 13 SDK v3 services
 // ---------------------------------------------------------------------------
 
-/// Deterministic in-memory test layer providing all 12 capability-split SDK v3 services
+/// Deterministic in-memory test layer providing all 13 capability-split SDK v3 services
 /// (`Core`, `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`,
-/// `Save`, `Data`, and `InputWrite`) from one shared `SimState` handle with `caps: []` and zero JVM.
+/// `Save`, `Data`, `InputWrite`, and `MenuWrite`) from one shared `SimState` handle with `caps: []` and zero JVM.
 ///
-/// Provide all 12 services at once with `provide { marrow.SimHost(sim) } { ... }`.
+/// Provide all 13 services at once with `provide { marrow.SimHost(sim) } { ... }`.
 /// Functions declaring narrow `needs { ... }` (for example `needs { marrow.Core, marrow.Ui }`)
 /// remain statically restricted to only those services.
 pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):

@@ -1735,7 +1735,7 @@ priv fn doc_path_in_segment(path: str, seg: str) -> bool {
     norm.starts_with(prefix) || norm.contains(mid)
 }
 
-/// Resolves the canonical Marrow architecture tier (`0..6`) for `pkg_name` at `path_hint`.
+/// Resolves the canonical Marrow architecture tier (`0..7`) for `pkg_name` at `path_hint`.
 pub fn doc_resolve_tier(pkg_name: str, path_hint: str) -> u32 {
     let is_mod: bool = doc_path_in_segment(path_hint, "mods")
         || doc_path_in_segment(path_hint, "examples")
@@ -1789,8 +1789,8 @@ pub fn doc_package_summary(pkg: str) -> str {
     else if pkg == "importer" { "License-audited compiler from an upstream mod archive to .clot, ruled by the mod's import.bcfg." }
     else if pkg == "math" { "V2/V3/V4/M4 math, frustum culling, and HDR tonemap helpers." }
     else if pkg == "image" { "Pure-Blood 5-filter PNG decoder and stored-DEFLATE PNG encoder." }
-    else if pkg == "gpu" { "OpenGL program cache, FBO/MRT routing, 6-mip Kawase bloom, and PBO screenshots." }
-    else if pkg == "ui" { "Immediate-mode 1-draw-call SDF UI with live semantic tree emission." }
+    else if pkg == "gpu" { "3D mesh/beam batching, icon atlas helpers, and frozen Bloodstream shader/FBO helpers." }
+    else if pkg == "ui" { "Pure-Blood integer-snapped immediate-mode UI with live semantic tree emission." }
     else if pkg == "agent" { "Loopback HTTP/1.1 control server, VirtualClock, and 3-in-60 trap quarantine." }
     else if pkg == "runtime" { "Single fused native library exporting the 10-function marrow_* C ABI." }
     else if pkg == "sys" { "Thin cross-platform C11 shim for dynload, mmap, IPC, and worker pool (plus native Metal 3 on macOS)." }

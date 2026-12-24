@@ -92,10 +92,9 @@ pub fn draw_toast(node_idx: u32) needs { marrow.Ui } {
     if node_idx != ADV_FIRST_SPARK {
         return
     }
-    if !marrow.Ui.panel("ember:toast", "Advancement Made!", marrow.rect(12.0f32, 12.0f32, 196.0f32, 46.0f32)) {
-        return
-    }
-    marrow.Ui.text("ember:toast:name", "First Spark (+${FIRST_SPARK_XP} XP)", 20.0f32, 34.0f32, 0xFFDF6BFFu32)
+    let th = kit_vanilla.VanillaTheme.dark()
+    kit_vanilla.container_panel_sdk(th, "ember:toast", "Advancement Made!", marrow.rect(12.0f32, 12.0f32, 196.0f32, 46.0f32))
+    marrow.Ui.glyph_run("ember:toast:name", "First Spark (+${FIRST_SPARK_XP} XP)", 20.0f32, 34.0f32, 0u8, 1.0f32, 0xFFDF6BFFu32, marrow.GLYPH_FLAG_SHADOW)
 }
 ```
 

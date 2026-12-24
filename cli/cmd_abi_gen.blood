@@ -10,13 +10,13 @@ pub struct AbiGenOutputs {
     pub schema_hash: u64
     /// Generated Blood ABI source (`wire.emit_blood_abi`).
     pub blood_src: str
-    /// Generated Java 8 `HostAbi` source (`wire.emit_java_host_abi`).
+    /// Generated Java 25 `HostAbi` source (`wire.emit_java_host_abi`).
     pub java_src: str
     /// Generated manifest hook helper source (`wire.emit_manifest_hooks`).
     pub manifest_src: str
 }
 
-/// Validates the canonical `wire` ABI schema and generates Blood, Java 8, and manifest sources.
+/// Validates the canonical `wire` ABI schema and generates Blood, Java 25, and manifest sources.
 pub fn generate_abi_outputs() -> Result<AbiGenOutputs, str> {
     let schema: wire.AbiSchema = wire.canonical_abi_schema()
     let hash: u64 = match wire.validate_abi_schema(schema) {

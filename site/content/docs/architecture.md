@@ -32,7 +32,7 @@ Marrow attaches straight to unmodified, unobfuscated vanilla Minecraft `26.4.1` 
 | 8 | `SECT_SHADER_CACHE` | Pre-validated shader program cache. |
 | 9 | `SECT_DATA_ARENA` | Shared UTF-8 strings and packed raw payloads. |
 | 10 | `SECT_CONTENT_DEFS` | `MCNT` 16 fixed-stride registry tables plus `MTAG` CSR tags, trailing `MSH2` multi-box shapes, and `MBSP` `TBL_STATE_PROP` index pool. |
-| 11 | `SECT_RECIPE_GRAPH` | `MRCP` v2 (`MRC2`) compiled recipe graph with reverse-CSR lookup (**2,805/2,805** real vanilla `1.21.1` + `26.1.2` recipes compiled, `0` dropped). |
+| 11 | `SECT_RECIPE_GRAPH` | `MRCP` v2 (`MRC2`) compiled recipe graph with reverse-CSR lookup. |
 | 12 | `SECT_MODELS_PACK` | `MMDL` v1 compact blockstate and model descriptors. |
 | 13 | `SECT_LOCALIZATION` | `MLOC` v2 hash-indexed multi-locale strings. |
 | 14 | `SECT_ENTITIES_COMBAT` | Entity stats, loot, and combat tables. |

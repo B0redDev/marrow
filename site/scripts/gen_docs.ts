@@ -100,7 +100,7 @@ const TIER_META: readonly TierMeta[] = [
     tier: 1,
     short: "Core",
     label: "OS Shim, Core Codecs & Algebra",
-    desc: "Wire codecs, math, imaging, NBT, compression, config, text, and pure-Blood GL contracts.",
+    desc: "Wire codecs, math, imaging, NBT, compression, config, text, and pure-Blood RHI contracts.",
   },
   {
     tier: 2,

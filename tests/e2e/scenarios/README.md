@@ -1,6 +1,6 @@
 # Live-Running-Game E2E Scenarios
 
-Deterministic JSON scenarios targeting unmodified vanilla Minecraft `26.4.1` (older versions archived on `archive/legacy-multi-version`) over `packages/agent/agent`'s loopback HTTP/1.1 API.
+Deterministic JSON scenarios targeting unmodified vanilla Minecraft `26.4.1` over `packages/agent/agent`'s loopback HTTP/1.1 API.
 
 The scenarios share fixed environment defaults matching `tests/e2e/parity_cases.json`:
 

@@ -422,7 +422,7 @@ priv fn mpf_find_hook_sig(sigs: Vec<HookFnSig>, fn_name: str) -> Option<u64> {
 }
 
 /// Verifies that every hook subscribed by `m` passes `manifest.check_hook_caps`, exists as a
-/// zero-argument top-level `pub fn` in `mod_dir`, and only requests SDK v2 services granted
+/// zero-argument top-level `pub fn` in `mod_dir`, and only requests SDK v3 services granted
 /// by `m.caps_mask`.
 pub fn verify_mod_hook_capabilities(mod_dir: str, m: manifest.ModManifest) -> Result<(), str> needs { std.sys.Fs } {
     let manifest_path: str = mpf_display_path(mod_dir, "marrow.blood")

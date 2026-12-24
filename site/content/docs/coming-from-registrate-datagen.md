@@ -13,11 +13,11 @@ Registrate hides Minecraft's JSON boilerplate behind chained Java builders, then
 |---|---|---|
 | Registrate.object(...).block(...) | `content.ContentPackBuilder.add_block` / `add_block_with_shape` / `with_shape_box` | Packs fixed-stride `48 B` `BlockDef` rows into `MCNT` v1 (magic `0x4D434E54`, BLAKE3-256 digest) plus optional trailing `MSHP` pixel-space `BlockShapeBox` collision boxes. |
 | .item().register() | `content.ContentPackBuilder.add_item` | Writes `88 B` `ItemDef` rows alongside blocks, fluids, chemicals, entities, enchantments, effects, sounds, particles, biomes, dimensions, tabs, keybinds, and advancements. |
-| .blockstate(...) / .model(...) | `pack.ClotBuilder.add_asset` (`SECT_ASSET_VFS`) | Embeds textures, models, and blockstates directly into the `.clot` archive. `marrow import-assets` auto-synthesizes missing `26.1` `assets/<ns>/items/<id>.json` files. |
+| .blockstate(...) / .model(...) | `pack.ClotBuilder.add_asset` (`SECT_ASSET_VFS`) | Embeds textures, models, and blockstates directly into the `.clot` archive. `marrow import-assets` auto-synthesizes missing `26.4.1` `assets/<ns>/items/<id>.json` files. |
 | .lang(...) | `text.parse_mc_lang_json` -> `pack.SECT_LOCALIZATION` (slot `13`) | Compiles language strings into binary `MLOC` for instant lookup, or packs `en_us.json` via `add_asset`. |
 | .loot(...) | `content.LootTable` + `LootPool` + `LootEntry` + `roll_loot` | Built-in `LOOT_FLAG_FORTUNE_ORE`, `SILK_ONLY`, `NO_SILK`, `EXPLOSION_DECAY`, and `SMELT_IF_BURNING`. Test deterministically in `marrow test`. |
 | .recipe(...) | `craft.RecipeIndex` -> `pack.SECT_RECIPE_GRAPH` (slot `11`) | Shared CSR graph consumed by crafting, JEI, and autocrafting with zero runtime JSON parsing. |
-| Copying upstream assets | `marrow import-assets <mod-dir> <archive.zip> -o <out.clot> --extra-jar <jar>` | Imported `36,114` upstream entries across `5` pinned ZIPs in `~420 ms` (`420.34 ms` in `asset_import.json`, `0` failed PNGs, `56.1 MB` -> `28.3 MB`), with ZIP firewall, license/deny-list checks, compiled `MTAG`/`MRC2`/`MMDL`/`MLOC2` sections (default on with `--policy`), and automatic `26.1` `items/*.json` synthesis. |
+| Copying upstream assets | `marrow import-assets <mod-dir> <archive.zip> -o <out.clot> --extra-jar <jar>` | Imported `36,114` upstream entries across `5` pinned ZIPs in `~420 ms` (`420.34 ms` in `asset_import.json`, `0` failed PNGs, `56.1 MB` -> `28.3 MB`), with ZIP firewall, license/deny-list checks, compiled `MTAG`/`MRC2`/`MMDL`/`MLOC2` sections (default on with `--policy`), and automatic `26.4.1` `items/*.json` synthesis. |
 | ./gradlew runData build | `marrow fuse --compile <mods-dir> -o <out.clot>` | Fuses a `200`-mod synthetic pack into `36,864 B` in `0.631 ms` median cold (`0.564 ms` best in `marrow_200mod.json`; `55.6 us` warm `mmap`, `12.26 ns` asset lookup). |
 
 ## 2. Defining a shaped block (MCNT + MSHP) {#reg-def}
@@ -118,7 +118,7 @@ pub fn build_pack_clot(
 
 ## 4. Importing upstream assets and fusing packs {#reg-cli}
 
-When porting an MIT/BSD/Apache-2.0/CC0/Unlicense mod, `marrow import-assets` scans the archive through a ZIP firewall, applies the license and path rules in the mod's own `import.bcfg`, packs atlas PNGs plus standalone sprites, merges `lang`/`tags`/`data_maps`, and **automatically generates `assets/<ns>/items/<id>.json` for Minecraft `26.1.2`** whenever an upstream `1.21.1` archive omits it.
+When porting an MIT/BSD/Apache-2.0/CC0/Unlicense mod, `marrow import-assets` scans the archive through a ZIP firewall, applies the license and path rules in the mod's own `import.bcfg`, packs atlas PNGs plus standalone sprites, merges `lang`/`tags`/`data_maps`, and **automatically generates `assets/<ns>/items/<id>.json` for Minecraft `26.4.1`** whenever an upstream `1.21.1` archive omits it.
 
 ```text title=sample_tech/import.bcfg
 # Required: mod_id and permissive SPDX license (other keys are optional).
@@ -157,7 +157,7 @@ marrow inspect ./pack.clot
 ```
 :::
 
-:::details What 26.1 items/*.json synthesis emits
+:::details What 26.4.1 items/*.json synthesis emits
 ```json title=assets/laserio/items/laser_node.json
 {
   "model": {
@@ -183,7 +183,7 @@ marrow inspect ./pack.clot
 
    Run with `--inspect` first to review included counts, excluded files, and `THIRD_PARTY_LICENSES.md` attribution before building the `.clot`.
 
-4. **Let Minecraft 26.1 item defs generate automatically**
+4. **Let Minecraft 26.4.1 item defs generate automatically**
 
    Rely on the importer's automatic `assets/<ns>/items/<id>.json` emission instead of maintaining duplicate client item wrappers per Minecraft release.
 :::

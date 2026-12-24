@@ -64,6 +64,7 @@ Mod {
     id: "compass"
     name: "Compass HUD"
     version: "0.1.0"
+    sdk: "^0.3.1"
     side: .Client
     mc: ["26.4.1"]
     caps: [.Hud, .Input, .Render]
@@ -121,7 +122,7 @@ pub fn register_charm(mut pack: content.ContentPackBuilder) {
 
 /// Returns true if ember:charm exists in the fused .clot content table.
 pub fn has_charm() -> bool needs { marrow.Data } {
-    marrow.Data.find_item(content.id_hash("ember", "charm")) is .Some(_)
+    marrow.Data.find_def_id(content.TBL_ITEM.to_u8(), content.id_hash("ember", "charm")) is .Some(_)
 }
 ```
 :::

@@ -46,7 +46,7 @@ body:
         - GPU and driver version:
         - RAM (total, speed if known, JVM `-Xmx`):
         - Storage (SSD / NVMe / HDD, for load/build issues):
-        - Graphics backend (Vulkan / Metal / OpenGL):
+        - Graphics backend (Vulkan / Metal):
         - Resolution, GUI scale, render distance, VSync, windowed vs. headless:
         - Installed mods / shaderpack:
     validations:

@@ -278,13 +278,13 @@ pub enum SolveError {
     McVersionMismatch {
         /// Identifier of the incompatible mod.
         mod_id: str
-        /// Requested Minecraft target version (for example `"1.21.1"`).
+        /// Requested Minecraft target version (for example `"26.4.1"`).
         mc_code: str
         /// Comma-separated list of Minecraft versions declared by the mod.
         supported: str
     }
     /// The caller passed a Minecraft target outside Marrow's supported set
-    /// (`"1.7.10"`, `"1.21.1"`, `"26.1.2"`).
+    /// (currently `"26.4.1"`).
     UnsupportedMcVersion {
         /// Rejected Minecraft target string.
         mc_code: str
@@ -928,7 +928,7 @@ pub fn verify_lockfile_v2(lockfile_src: str, resolved: ResolvedPackV2) -> Result
 
 /// Resolves `mods` for Minecraft target `mc_code` using `semver.resolve`, enforcing
 /// SemVer constraints, `breaks`, `provides` virtual aliases, `optional_deps`,
-/// Minecraft version compatibility (`"1.7.10"`, `"1.21.1"`, `"26.1.2"`), and the
+/// Minecraft version compatibility (`"26.4.1"`), and the
 /// per-hook Cap Gate (`hook_required_caps`).
 ///
 /// Engine capabilities (`CAP_ENGINE_MASK`) are enforced per mod via the hook Cap

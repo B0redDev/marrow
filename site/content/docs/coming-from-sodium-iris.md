@@ -16,18 +16,18 @@ Marrow bundles no performance mods. They live in [MarrowMC/vessel](https://githu
 
 ## 2. Iris shaderpacks to Bloodstream {#si-iris}
 
-**Bloodstream** ([MarrowMC/bloodstream](https://github.com/MarrowMC/bloodstream)) ships **`30` built-in native grading presets** (plus `0 = Off`, `31` entries total) over a **single `#version 330 core` pass graph**. Uniform block bindings and sampler units are set explicitly from Blood so the same shaders run on **macOS OpenGL 4.1 Core** as well as Windows and Linux OpenGL 4.6. External OptiFine/Iris `.zip` packs compile and run through `packages/core/glsl`.
+**Bloodstream** ([MarrowMC/bloodstream](https://github.com/MarrowMC/bloodstream)) ships **`30` built-in native grading presets** (plus `0 = Off`, `31` entries total) over a **single `#version 330 core` pass graph**. Uniform block bindings and sampler units are set explicitly from Blood, and external OptiFine/Iris `.zip` packs parse and upgrade through `packages/core/glsl` while `26.4.1` `Renderpearl` / `MRHI` execution (Vulkan on Windows/Linux, native Metal 3 on macOS) is in progress.
 
 | Axis | Iris (.vsh/.fsh packs) | Bloodstream |
 |---|---|---|
 | Switching packs | Reloads and recompiles GLSL programs (`1.1 s` to `5.8 s` measured on M4 Air; `2.96 s` mean across 15 working packs). | Updates one `1,792 B` `std140` `BloodUbo` (`0.002 ms` mean swap, zero recompilation), with hover-dwell preview in the `B` drawer. |
-| Apple Silicon OpenGL 4.1 | `15/30` ran on M4 Air (`2560x1664`, `10` failed, `5` native SIGSEGV crashes). | `30/30` ran on M4 Air (`2560x1664`, NeoForge `1.21.1` harness) with zero crashes. Paired 15-pack mean: `62.52` vs. `33.34` FPS (`1.88x`), faster on `14/15` (Iris was faster on `Mellow`, `77.6` vs. `59.9` FPS). |
-| Disk footprint | `74.2 MiB` for top-30 shaderpack ZIPs; `10.53 MiB` (Fabric + API + Iris + Sodium) or `18.27 MiB` (NeoForge + Iris + Sodium). | `58.7 KiB` for the 30-preset parameter bundle; `5.69 MiB` Marrow Windows runtime core (`marrow.dll` + host JARs). |
+| Graphics backend | OpenGL (capped at 4.1 on macOS). | `Renderpearl` / `MRHI` on Minecraft `26.4.1` (Vulkan on Windows/Linux, native Metal 3 on macOS; `26.4.1` shaderpack port in progress). |
+| Preset footprint | `74.2 MiB` for top-30 shaderpack ZIPs. | `58.7 KiB` for the 30-preset parameter bundle. |
 | Custom external shaderpacks | Loads arbitrary OptiFine/Iris `.zip` packs with custom `.fsh`/`.vsh` programs. | Built-in LDR presets plus the `packages/core/glsl` compiler for external `.zip` packs; `26.4.1` `Renderpearl` / `MRHI` execution is in progress. |
 
 ## 3. GLSL rules for Bloodstream {#si-shader}
 
-Bloodstream stays strictly inside `#version 330 core` so macOS OpenGL 4.1 Core never rejects a shader. Avoid OpenGL 4.2-only `layout(binding = ...)` qualifiers in GLSL; `gpu` binds UBOs and samplers explicitly from Blood.
+Bloodstream's GLSL pass templates stay inside `#version 330 core` without `layout(binding = ...)` qualifiers; bindings are supplied explicitly from Blood.
 
 :::compare
 ```glsl label=Iris title=composite.fsh

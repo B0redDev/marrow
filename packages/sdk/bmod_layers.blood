@@ -1,6 +1,6 @@
 namespace marrow
 
-// Pure capability-checked vtable proxy layers for the 12 SDK v3 services
+// Pure capability-checked vtable proxy layers for the 13 SDK v3 services
 // (`packages/sdk`, Tier 3, `caps: []`, zero `ffi` block, zero `allow_ffi`).
 //
 // Each `Bmod*Layer` wraps a `VtableCallCtx` and delegates encoded requests to an

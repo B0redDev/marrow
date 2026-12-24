@@ -115,24 +115,29 @@ pub fn on_kiln_block_broken(mut reg: KilnRegistry, dim: i32, x: i32, y: i32, z: 
 
 /// Draws a crisp integer-aligned status line showing formed volume or exact error coords.
 pub fn draw_kiln_hint(res: graph.MbResult) needs { marrow.Ui } {
-    if !marrow.Ui.panel("ember:kiln", "Ember Kiln", marrow.rect(8.0f32, 8.0f32, 224.0f32, 46.0f32)) {
-        return
-    }
+    let th = kit_vanilla.VanillaTheme.dark()
+    kit_vanilla.container_panel_sdk(th, "ember:kiln", "Ember Kiln", marrow.rect(8.0f32, 8.0f32, 224.0f32, 46.0f32))
     if res.valid {
-        marrow.Ui.text(
+        marrow.Ui.glyph_run(
             "ember:kiln:ok",
             "Formed: ${res.volume} blocks (${res.interior_vol} interior)",
             16.0f32,
             30.0f32,
+            0u8,
+            1.0f32,
             0x6BD586FFu32,
+            marrow.GLYPH_FLAG_SHADOW,
         )
     } else if res.err_code == graph.MB_ERR_BAD_FRAME {
-        marrow.Ui.text(
+        marrow.Ui.glyph_run(
             "ember:kiln:err",
             "Missing frame at (${res.err_x}, ${res.err_y}, ${res.err_z})",
             16.0f32,
             30.0f32,
+            0u8,
+            1.0f32,
             0xFF6B6BFFu32,
+            marrow.GLYPH_FLAG_SHADOW,
         )
     }
 }

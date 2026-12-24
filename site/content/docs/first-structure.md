@@ -154,6 +154,7 @@ Mod {
     id: "ember"
     name: "Ember"
     version: "0.1.0"
+    sdk: "^0.3.1"
     side: .Both
     mc: ["26.4.1"]
     caps: [.Assets, .Gen]

@@ -327,7 +327,7 @@ function buildLlmsTxt(): string {
 
   return `# Marrow (${ORIGIN})
 
-> Standalone native mod loader for unmodified vanilla Minecraft 26.4.1 (JDK 25 FFM only; legacy 1.7.10, 1.21.1, and 26.1.2 are archived on \`archive/legacy-multi-version\`). No Forge, Fabric, NeoForge, ASM, or Mixin required. Mods are written in Blood with deny-by-default capabilities, packed into BLAKE3-256 verified \`.clot\` images (integrity hash, not an asymmetric signature), and quarantined automatically after 3 traps in 60 seconds.
+> Standalone native mod loader for unmodified vanilla Minecraft 26.4.1 (JDK 25 FFM only). No Forge, Fabric, NeoForge, ASM, or Mixin required. Mods are written in Blood with deny-by-default capabilities, packed into BLAKE3-256 verified \`.clot\` images (integrity hash, not an asymmetric signature), and quarantined automatically after 3 traps in 60 seconds.
 
 ## Install (stable, SHA-256 verified)
 - Windows (PowerShell): \`irm ${ORIGIN}/install.ps1 | iex\`

@@ -47,7 +47,7 @@ Search a class, annotation or API you know to find its Marrow equivalent.
 | `OreDictionary` | Forge 1.7.10 | [datapack MTAG CSR](coming-from-forge-1710.md) | `datapack` |
 | `SimpleNetworkWrapper` | Forge 1.7.10 | [net.ScreenSession + BitWriter](coming-from-forge-1710.md) | `net` |
 | `@Mixin` | Mixin | [Typed hook (0..44) / ClassFileHooker](coming-from-mixin.md) | `wire / host` |
-| `@Inject (cancellable)` | Mixin | [OUT_CANCEL_EVENT on veto hooks](coming-from-mixin.md) | `wire` |
+| `@Inject (cancellable)` | Mixin | [Core.cancel_event() on veto hooks](coming-from-mixin.md) | `marrow` |
 | `@Accessor / @Invoker` | Mixin | [needs { ... } + caps: \[...\]](coming-from-mixin.md) | `marrow` |
 | `refmap.json` | Mixin | [None (unobfuscated 26.4.1)](coming-from-mixin.md) | `host` |
 | `@ExpectPlatform` | Architectury | [Direct marrow.\* SDK call](coming-from-architectury.md) | `marrow` |

@@ -717,16 +717,16 @@ pub fn check_blood_version_support(ver_line: str) -> (str, str) {
     match parse_blood_semver(ver_line) {
         .Some((major, minor, patch)) => {
             if major == 0u32 && minor == 0u32 {
-                if patch >= 19u32 {
+                if patch >= 22u32 {
                     ("ok", "")
                 } else {
-                    ("fail", "upgrade Blood to >= 0.0.19 (run 'blood update')")
+                    ("fail", "upgrade Blood to >= 0.0.22 (run 'blood update')")
                 }
             } else {
-                ("warn", "untested Blood minor/major release (tested with 0.0.19+)")
+                ("warn", "untested Blood minor/major release (tested with 0.0.22+)")
             }
         },
-        .None => ("warn", "untested Blood minor/major release (tested with 0.0.19+)"),
+        .None => ("warn", "untested Blood minor/major release (tested with 0.0.22+)"),
     }
 }
 
@@ -1704,21 +1704,21 @@ test "cmd_doctor_blood_version_support" {
 
     let (s18, f18): (str, str) = check_blood_version_support("blood 0.0.18")
     assert s18 == "fail"
-    assert f18 == "upgrade Blood to >= 0.0.19 (run 'blood update')"
-
-    let (s19, f19): (str, str) = check_blood_version_support("blood 0.0.19 (#dee9d7ba)")
-    assert s19 == "ok"
-    assert f19 == ""
+    assert f18 == "upgrade Blood to >= 0.0.22 (run 'blood update')"
 
     let (s21, f21): (str, str) = check_blood_version_support("blood 0.0.21 (#8cbab21a)")
-    assert s21 == "ok"
-    assert f21 == ""
+    assert s21 == "fail"
+    assert f21 == "upgrade Blood to >= 0.0.22 (run 'blood update')"
+
+    let (s22, f22): (str, str) = check_blood_version_support("blood 0.0.22")
+    assert s22 == "ok"
+    assert f22 == ""
 
     let (s010, f010): (str, str) = check_blood_version_support("blood 0.1.0")
     assert s010 == "warn"
-    assert f010 == "untested Blood minor/major release (tested with 0.0.19+)"
+    assert f010 == "untested Blood minor/major release (tested with 0.0.22+)"
 
     let (sbad, fbad): (str, str) = check_blood_version_support("garbage")
     assert sbad == "warn"
-    assert fbad == "untested Blood minor/major release (tested with 0.0.19+)"
+    assert fbad == "untested Blood minor/major release (tested with 0.0.22+)"
 }

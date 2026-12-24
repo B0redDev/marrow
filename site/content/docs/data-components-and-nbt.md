@@ -156,7 +156,7 @@ Minecraft's binary NBT strings use Java's `DataInput`/`DataOutput` Modified UTF-
 Interning alone is not enough if a click handler merges two stacks by item ID alone. The authoritative `ContainerScreen` and `SlotGroup` transaction engine in `packages/game/storage/container_screen.blood` (`storage.ContainerSession`, `storage.SlotStack`, `storage.apply_click`, `storage.route_quick_move`, and `storage.apply_jei_recipe_transfer`) preserves `meta_id: u32` across every slot movement, drag-split, quick-move, and recipe transfer.
 
 - **Strict merge guard:** `storage.SlotStack.can_merge(a, b)` returns `true` only when both stacks are non-empty and match on **both** `item_hash` and `meta_id`. Shift-clicking a Sharpness V sword or damaged pickaxe never merges it into a plain stack.
-- **Exact mass accounting:** `storage.compute_total_mass(session)` returns sorted `(item_hash, meta_id, total_count)` tuples across all real slots, and `storage.mass_of(totals, item_hash, meta_id)` / `storage.mass_totals_equal` let tests prove zero duplication and zero metadata wipe across `1.7.10`, `1.21.1`, and `26.1.2`.
+- **Exact mass accounting:** `storage.compute_total_mass(session)` returns sorted `(item_hash, meta_id, total_count)` tuples across all real slots, and `storage.mass_of(totals, item_hash, meta_id)` / `storage.mass_totals_equal` let tests prove zero duplication and zero metadata wipe.
 - **Ghost slots stay zero-mass:** `SlotKind.GhostFilter` holds virtual filter templates without creating or destroying real items, and `SlotKind.MachineOutput` blocks inserting or swapping items back in.
 
 ```blood title=meta_id_guard.blood

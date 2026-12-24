@@ -50,6 +50,7 @@ Mod {
     id: "ember"
     name: "Ember"
     version: "0.1.0"
+    sdk: "^0.3.1"
     side: .Both
     mc: ["26.4.1"]
     caps: [.Assets, .Machine, .Hud, .Net]
@@ -191,7 +192,7 @@ pub fn draw_forge(
 ```
 :::
 
-For simple HUD overlays and buttons, call `marrow.Ui.panel`, `marrow.Ui.button`, `marrow.Ui.slot`, and `marrow.Ui.text` directly inside `needs { marrow.Ui }`. For full machine GUIs with classic 9-slice stone bevels, slots, tank gauges, and progress arrows, use `kit_vanilla`.
+For simple HUD overlays and buttons, call `marrow.Ui.surface`, `marrow.Ui.glyph_run`, `marrow.Ui.slot`, and `marrow.Ui.sense` (or `kit_vanilla`'s `container_panel_sdk` and `mc_button_sdk`) directly inside `needs { marrow.Ui }`. For full machine GUIs with classic 9-slice stone bevels, slots, tank gauges, and progress arrows, use `kit_vanilla`.
 
 ## 5. Capabilities: IItemHandler and IEnergyStorage to resource.Inventory {#capabilities}
 

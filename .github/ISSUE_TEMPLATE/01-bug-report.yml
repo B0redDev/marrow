@@ -86,7 +86,7 @@ body:
         - GPU and driver version:
         - RAM (total / JVM `-Xmx`):
         - Display / windowing (Win32 / macOS / X11 / Wayland, resolution, display scale):
-        - Graphics backend (Vulkan / Metal / OpenGL / unknown):
+        - Graphics backend (Vulkan / Metal / unknown):
         - Run mode (windowed / fullscreen / headless `--headless` / dedicated server):
     validations:
       required: true
@@ -165,7 +165,7 @@ body:
       options:
         - label: I searched existing open and closed issues for duplicates.
           required: true
-        - label: This targets unmodified vanilla Minecraft 26.4.1 (no Forge, NeoForge, Fabric, Quilt, or archived MC versions).
+        - label: This targets unmodified vanilla Minecraft 26.4.1 (no Forge, NeoForge, Fabric, Quilt, or older MC versions).
           required: true
         - label: I removed tokens, secrets, and private personal paths, and every log/output above is real (not fabricated).
           required: true

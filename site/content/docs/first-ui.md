@@ -22,7 +22,7 @@ Shareable UI kits build directly on `marrow/theme`'s `KitStyle` and `ThemeMode` 
 
 ## 2. Lay out the panel and resolve the theme {#code}
 
-Call `tree.set_snap_pixels(true)` so every rectangle lands on an exact integer pixel at any `gui_scale`. Every widget emitted via `marrow.Ui` (or the legacy `marrow.Ui` wrapper below) is automatically exposed in `GET /tree`. For the minimal SDK v3 `marrow.Ui` HUD scaffold, see [Your first mod](first-mod.md) or browse the [ui package API](/api?pkg=ui).
+Call `tree.set_snap_pixels(true)` so every rectangle lands on an exact integer pixel at any `gui_scale`. Every widget emitted via `marrow.Ui` (or `kit_vanilla`'s `*_sdk` helpers below) is automatically exposed in `GET /tree`. For the minimal SDK v3 `marrow.Ui` HUD scaffold, see [Your first mod](first-mod.md) or browse the [ui package API](/api?pkg=ui).
 
 ```blood title=ember/ui.blood
 namespace ember
@@ -54,17 +54,16 @@ pub fn compute_forge_layout() -> (layout.Rect, layout.Rect, layout.Rect) {
 pub fn draw_forge_screen(dark: bool, stored_energy: i64) -> bool needs { marrow.Ui } {
     let mode = if dark { theme.ThemeMode.Dark } else { theme.ThemeMode.Light }
     let tok = theme.resolve_theme(theme.KitStyle.Vanilla, mode)
+    let th = kit_vanilla.VanillaTheme.from_mode(mode)
     let (panel_r, r_a, r_b) = compute_forge_layout()
     let box = marrow.rect(40.0f32, 40.0f32, panel_r.w, panel_r.h)
 
-    let next_dark = dark
-    if marrow.Ui.panel("ember:forge", "Ember Forge", box) {
-        let energy_lbl = text.format_energy_fe(stored_energy)
-        marrow.Ui.text("ember:energy", "Energy: ${energy_lbl}", 40.0f32 + r_a.x, 40.0f32 + r_a.y + 12.0f32, tok.text_primary)
-        let tog_r = marrow.rect(40.0f32 + r_b.x, 40.0f32 + r_b.y + 16.0f32, 120.0f32, 18.0f32)
-        next_dark = marrow.Ui.toggle("ember:dark", "Dark slate", dark, tog_r)
-    }
-    next_dark
+    kit_vanilla.container_panel_sdk(th, "ember:forge", "Ember Forge", box)
+    let energy_lbl = text.format_energy_fe(stored_energy)
+    let flags: u8 = if dark { marrow.GLYPH_FLAG_SHADOW } else { 0u8 }
+    marrow.Ui.glyph_run("ember:energy", "Energy: ${energy_lbl}", 40.0f32 + r_a.x, 40.0f32 + r_a.y + 12.0f32, 0u8, 1.0f32, tok.text_primary, flags)
+    let tog_r = marrow.rect(40.0f32 + r_b.x, 40.0f32 + r_b.y + 16.0f32, 120.0f32, 18.0f32)
+    kit_vanilla.mc_toggle_sdk(th, "ember:dark", "Dark slate", dark, tog_r)
 }
 ```
 

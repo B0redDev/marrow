@@ -27,63 +27,6 @@ export const LOOK_BY_ID = Object.fromEntries(
   COMPARE_LOOKS.map((l) => [l.id, l])
 ) as Record<string, CompareLook>;
 
-export interface HeroSlide {
-  id: string;
-  label: string;
-  tag: string;
-  src: string;
-  videoSrc?: string;
-  videoMp4Src?: string;
-  alt: string;
-  caption: string;
-}
-
-// Crisp standalone captures across 1.21.1 and 26.1.2 (Ender IO & JEI first for unmistakable mod proof and fast LCP).
-export const HERO_SLIDES: readonly HeroSlide[] = [
-  {
-    id: "enderio-smelter",
-    label: "Ender IO & JEI",
-    tag: "1.21.1",
-    src: "/media/mod-enderio-smelter.webp",
-    alt: "Ender IO Alloy Smelter screen and JEI overlay on standalone vanilla 1.21.1",
-    caption: "Alloy Smelter and JEI running standalone.",
-  },
-  {
-    id: "rs2-grid",
-    label: "Refined Storage 2",
-    tag: "1.21.1",
-    src: "/media/mod-rs2-grid.webp",
-    alt: "Refined Storage 2 Grid screen with JEI overlay on standalone vanilla 1.21.1",
-    caption: "Refined Storage 2 Grid and storage disks.",
-  },
-  {
-    id: "mekanism-heatgen",
-    label: "Mekanism",
-    tag: "1.21.1",
-    src: "/media/mod-mekanism-heatgen.webp",
-    alt: "Mekanism Heat Generator screen with energy bar and JEI on standalone vanilla 1.21.1",
-    caption: "Mekanism Heat Generator running standalone.",
-  },
-  {
-    id: "laserio",
-    label: "LaserIO beams",
-    tag: "Clip",
-    src: "/media/standalone-laserio-beams.webp",
-    videoSrc: "/media/laserio-beams-loop.webm",
-    videoMp4Src: "/media/laserio-beams-loop.mp4",
-    alt: "Open-cage 3D Laser Nodes and depth-occluded dual-core beams",
-    caption: "3D laser nodes and dual-core beams.",
-  },
-  {
-    id: "native-ui",
-    label: "Native pixel UI",
-    tag: "26.1.2",
-    src: "/media/standalone-showcase-dark.webp",
-    alt: "Dark-slate Minecraft-native UI showcase on standalone vanilla 26.1.2",
-    caption: "Integer-snapped panels on vanilla 26.1.2.",
-  },
-];
-
 // Counts verified against cli/main.blood (registered_cli_subcommands), cli/cmd_new_check.blood (package_tier),
 // packages/core/wire/lib.blood (HOOK_ACTIVE_COUNT), packages/sdk (13-service SDK v3 opcodes),
 // host/src/build-core.ps1 (host-core suites), CrossLangWireTest.java (wire checks),
@@ -117,101 +60,6 @@ export const COMING_FROM_LINKS: readonly ComingFromLink[] = [
   { label: "GeckoLib", slug: "coming-from-geckolib" },
 ];
 
-export const SAMPLE_MOD_CODE = `namespace coords
-
-/// Runs once per client tick.
-pub fn on_client_tick() -> bool needs { marrow.Core } {
-    let tick: u64 = marrow.Core.tick()
-    if tick == 0u64 {
-        return false
-    }
-    marrow.Core.log(marrow.LogLevel.Info, "coords: tick")
-    true
-}
-
-/// Draws a sharp Minecraft-style HUD plate and label.
-pub fn on_hud_2d() needs { marrow.Core, marrow.Ui } {
-    let _tick: u64 = marrow.Core.tick()
-    let panel: marrow.Rect = marrow.rect(16.0f32, 16.0f32, 160.0f32, 32.0f32)
-    marrow.Ui.surface(panel, marrow.SurfaceStyle {
-        mode: marrow.SURF_SOLID_RECT
-        rgba0: 0x100A12D8u32
-        rgba1: 0x100A12D8u32
-        radius_px: 0u8
-        border_half_px: 2u8
-        uv: (0u16, 0u16, 0u16, 0u16)
-        aux: (0u8, 0u8, 0u8, 0u8)
-        flags: marrow.SURF_FLAG_BORDER
-    })
-    marrow.Ui.glyph_run("coords.lbl", "ready", 24.0f32, 26.0f32, 0u8, 1.0f32, 0xFAFAFAFFu32, marrow.GLYPH_FLAG_SHADOW)
-}`;
-
-export const SAMPLE_PACKAGE_CODE = `Package {
-    name: "coords"
-    caps: []
-    unloaded: ["marrow.blood"]
-    deps: [
-        Dep { name: "marrow", caps: [] },
-    ]
-}`;
-
-export const SAMPLE_TEST_CODE = `namespace coords
-
-test "draws coordinates" {
-    let sim = marrow.sim_new()
-    provide { marrow.SimHost(sim) } {
-        on_hud_2d()
-    }
-    let ok: bool = std.sync.Shared.with_mutex<marrow.SimState, bool>(
-        sim,
-        |mut st: marrow.SimState| -> bool {
-            st.surfaces.len() == 1u64 && st.tree.len() == 1u64
-        },
-    )
-    assert ok
-    marrow.sim_close(move sim)
-}`;
-
-export const SAMPLE_MCP_CODE = `# Start the stdio MCP server (7 JSON-RPC tools)
-marrow mcp --game-dir .marrow/run
-
-# Or drive a running instance via CLI (uses MARROW_GAME_DIR)
-marrow drive state --json
-marrow drive tree
-marrow drive act click coords
-marrow drive wait 5
-marrow drive shot --stage final after.png
-marrow diff-png before.png after.png`;
-
-// Mirrors examples/ember/blade.blood (Blood 0.0.22).
-export const SLASH_CODE_CRIMSON_LINES = [
-  "namespace ember",
-  "",
-  "/// Default Ember Blade slash arc color (0xRRGGBBAA).",
-  "pub const DEFAULT_SLASH_RGBA: u32 = 0xDC1F3AFFu32",
-  "",
-  "/// Returns the default blade configuration for swings.",
-  "pub fn blade_config() -> BladeConfig {",
-  "    BladeConfig {",
-  "        slash_rgba: DEFAULT_SLASH_RGBA,",
-  "    }",
-  "}",
-] as const;
-
-export const SLASH_CODE_ICE_LINES = [
-  "namespace ember",
-  "",
-  "/// Default Ember Blade slash arc color (0xRRGGBBAA).",
-  "pub const DEFAULT_SLASH_RGBA: u32 = 0x38BDF8FFu32",
-  "",
-  "/// Returns the default blade configuration for swings.",
-  "pub fn blade_config() -> BladeConfig {",
-  "    BladeConfig {",
-  "        slash_rgba: DEFAULT_SLASH_RGBA,",
-  "    }",
-  "}",
-] as const;
-
 export type OsId = "win" | "mac" | "linux";
 
 
@@ -231,7 +79,7 @@ export const CAP_DEFS: CapDef[] = [
   { id: "Input", bit: 3, group: "engine", service: "marrow.Input", desc: "Read keys, logical player actions, view angles, pointer, scroll, and typed chars." },
   { id: "Hud", bit: 4, group: "engine", service: "marrow.Ui", desc: "Emit 2D HUD surfaces, glyph runs, controls, semantic UI tree nodes, and read the open client menu." },
   { id: "Assets", bit: 5, group: "engine", service: "marrow.Assets, marrow.Data", desc: "Read packaged mod assets, localization, and packed data tables." },
-  { id: "Net", bit: 6, group: "engine", service: "marrow.Net", desc: "Send and receive framed packets over PacketArena / blood:raw." },
+  { id: "Net", bit: 6, group: "engine", service: "marrow.Net", desc: "Send and receive framed packets over marrow:raw." },
   { id: "Gen", bit: 7, group: "engine", service: "marrow.Data", desc: "Emit chunk column heights, biomes, and ores during generation." },
   { id: "Machine", bit: 8, group: "engine", service: "marrow.Data", desc: "Register data-driven machine pools, storage ports, and transport graphs." },
   { id: "Host", bit: 9, group: "engine", service: "marrow.Admin", desc: "Run server commands, broadcast chat, and adjust weather or time." },
@@ -333,9 +181,9 @@ export const CLOT_SECTIONS: ClotSection[] = [
     lookup: "O(1)",
     offsetHex: "0x00E640",
     bytes: 184320,
-    elems: "Registry blobs",
-    desc: "Pre-serialized binary registry tables packed ahead of launch with zero JSON parsing.",
-    record: "64-byte-aligned serialized binary registry directory",
+    elems: "MMET + .bmod",
+    desc: "FourCC-indexed subtables holding MMET v1 version metadata and compiled BWIN/BMAC/BLNX .bmod payloads.",
+    record: "FourCC directory: MMET (48 B + version), BWIN / BMAC / BLNX",
   },
   {
     id: 6,
@@ -343,10 +191,10 @@ export const CLOT_SECTIONS: ClotSection[] = [
     group: "core",
     lookup: "O(log N)",
     offsetHex: "0x03B640",
-    bytes: 61440,
-    elems: "14 classes",
-    desc: "AOT pre-patched .class blobs indexed by xxh64(jvm_name) for zero-transform warm boots.",
-    record: "(hash: u64, off: u64, len: u32, orig_hash: u64)",
+    bytes: 0,
+    elems: "0 (reserved)",
+    desc: "Reserved slot (empty on unobfuscated Minecraft 26.4.1).",
+    record: "Empty (hooks apply via java.lang.classfile in Mc264Hooks)",
   },
   {
     id: 7,
@@ -384,14 +232,14 @@ export const CLOT_SECTIONS: ClotSection[] = [
   {
     id: 10,
     name: "CONTENT_DEFS",
-    magic: "MCDF",
+    magic: "MCNT",
     group: "content",
     lookup: "O(1)",
     offsetHex: "0x100040",
     bytes: 49152,
     elems: "16 tables",
     desc: "Declarative blocks, items, tools, armor, fluids, and tags packed into fixed-stride tables.",
-    record: "MCNT v1 header (0x4D434E54) + 16 fixed-stride tables + optional MSHP shapes",
+    record: "MCNT v1 header (0x4D434E54) + 16 fixed-stride tables + optional MSH2 / MBSP / MBLB",
   },
   {
     id: 11,
@@ -456,23 +304,6 @@ export const CLOT_SECTIONS: ClotSection[] = [
 ];
 
 // Canonical 7 topological PassKind phases from packages/core/glsl/pass_graph.blood.
-export interface GlslPipelinePhase {
-  id: string;
-  label: string;
-  stage: string;
-  role: string;
-}
-
-export const GLSL_PIPELINE_PHASES: readonly GlslPipelinePhase[] = [
-  { id: "shadow", label: "Shadow", stage: "shadow", role: "Depth and shadowcolor geometry pass" },
-  { id: "shadowcomp", label: "ShadowComp", stage: "shadowcomp*", role: "Post-shadow fullscreen compute/composite" },
-  { id: "prepare", label: "Prepare", stage: "prepare*", role: "Pre-gbuffer fullscreen preparation" },
-  { id: "gbuffers", label: "Gbuffers", stage: "gbuffers_*", role: "Terrain, entity, sky, and hand geometry" },
-  { id: "deferred", label: "Deferred", stage: "deferred*", role: "Post-opaque fullscreen lighting" },
-  { id: "composite", label: "Composite", stage: "composite*", role: "Post-translucent effects and ping-pong" },
-  { id: "final", label: "Final", stage: "final", role: "Tonemap and present to host backbuffer" },
-];
-
 export interface GlslVerifiedPack {
   id: string;
   name: string;
@@ -496,7 +327,7 @@ export const GLSL_VERIFIED_PACKS: readonly GlslVerifiedPack[] = [
       "Volumetric clouds and 2048 px shadows match Iris (MAE 0.0372)",
       "#line-accurate #include expansion",
     ],
-    status: "Live · 63.8 FPS (M4)",
+    status: "63.8 FPS on 1.21.1 (M4)",
   },
   {
     id: "comp-reimagined",
@@ -508,7 +339,7 @@ export const GLSL_VERIFIED_PACKS: readonly GlslVerifiedPack[] = [
       "Lit terrain side faces, water sheet, and 3D clouds",
       "Conditional DRAWBUFFERS and RENDERTARGETS",
     ],
-    status: "Live on 1.21.1",
+    status: "26.4.1 MRHI in progress",
   },
   {
     id: "makeup-ultrafast",
@@ -520,7 +351,7 @@ export const GLSL_VERIFIED_PACKS: readonly GlslVerifiedPack[] = [
       "Clouds, shadows, and waves match Iris (MAE 0.0424)",
       "Custom RPN uniform evaluation",
     ],
-    status: "Live · 82.7 FPS (M4)",
+    status: "82.7 FPS on 1.21.1 (M4)",
   },
   {
     id: "bliss",
@@ -532,81 +363,7 @@ export const GLSL_VERIFIED_PACKS: readonly GlslVerifiedPack[] = [
       "Cold-start and hot-switch parity (MAE 0.0086)",
       "Phase-scoped texture overrides",
     ],
-    status: "Live on 1.21.1",
-  },
-];
-
-export interface GameplaySwipePair {
-  id: string;
-  label: string;
-  leftSrc: string;
-  leftLabel: string;
-  leftAlt: string;
-  rightSrc: string;
-  rightLabel: string;
-  rightAlt: string;
-  caption: string;
-  packages: readonly string[];
-  guideSlug: string;
-  guideLabel: string;
-}
-
-export const GAMEPLAY_SWIPE_PAIRS: readonly GameplaySwipePair[] = [
-  {
-    id: "cmd-particles",
-    label: "Command & particles",
-    leftSrc: "/media/ember-cmd-crimson.webp",
-    leftLabel: "/ember color #DC1F3A",
-    leftAlt: "Standalone vanilla 26.1.2 sunset courtyard after running /ember color #DC1F3A with crimson GPU particle slash arc",
-    rightSrc: "/media/ember-cmd-ice.webp",
-    rightLabel: "/ember color #38BDF8",
-    rightAlt: "Standalone vanilla 26.1.2 sunset courtyard after running /ember color #38BDF8 with ice-blue GPU particle slash arc",
-    caption: "Typed /ember color slash commands mutate live GPU particle slash-arc tints from crimson (#DC1F3A) to ice-blue (#38BDF8).",
-    packages: ["packages/game/cmd", "packages/engine/particle"],
-    guideSlug: "first-command",
-    guideLabel: "First command guide",
-  },
-  {
-    id: "multiblock",
-    label: "3x3x3 multiblock",
-    leftSrc: "/media/docs/first-multiblock-compare-before.webp",
-    leftLabel: "Unformed shell",
-    leftAlt: "Camera-locked superflat arena showing an unformed 3x3x3 brick structure before controller assembly",
-    rightSrc: "/media/docs/first-multiblock-compare-after.webp",
-    rightLabel: "Formed controller",
-    rightAlt: "Camera-locked superflat arena showing the formed and lit Ember 3x3x3 multiblock controller",
-    caption: "Identical-camera capture of a 3x3x3 brick shell snapping into a formed Ember multiblock controller.",
-    packages: ["packages/game/content", "packages/game/world_pool"],
-    guideSlug: "first-multiblock",
-    guideLabel: "First multiblock guide",
-  },
-  {
-    id: "dimension",
-    label: "Custom dimension",
-    leftSrc: "/media/docs/first-dimension-compare-before-poster.webp",
-    leftLabel: "Crimson wastes",
-    leftAlt: "Camera-locked custom dimension portal shrine with crimson wastes sky and fog",
-    rightSrc: "/media/docs/first-dimension-compare-after-poster.webp",
-    rightLabel: "Amethyst twilight",
-    rightAlt: "Camera-locked custom dimension portal shrine shifted to amethyst twilight sky and fog",
-    caption: "Custom dimension sky, fog, and atmosphere state switching cleanly across the same portal shrine.",
-    packages: ["packages/game/portal", "packages/game/worldgen"],
-    guideSlug: "first-dimension",
-    guideLabel: "First dimension guide",
-  },
-  {
-    id: "redstone",
-    label: "Redstone logic",
-    leftSrc: "/media/docs/first-redstone-compare-before.webp",
-    leftLabel: "Unpowered ring",
-    leftAlt: "Camera-locked redstone repeater and lamp logic ring in its unpowered state",
-    rightSrc: "/media/docs/first-redstone-compare-after.webp",
-    rightLabel: "Powered signal",
-    rightAlt: "Camera-locked redstone repeater and lamp logic ring with repeaters and lamps lit",
-    caption: "Redstone repeater and lamp logic ring toggling from unpowered idle to full lit signal propagation.",
-    packages: ["packages/game/graph", "packages/engine/world_mirror"],
-    guideSlug: "first-redstone",
-    guideLabel: "First redstone guide",
+    status: "26.4.1 MRHI in progress",
   },
 ];
 
@@ -653,6 +410,7 @@ Mod {
     id: "ember"
     name: "Ember"
     version: "0.1.0"
+    sdk: "^0.3.1"
     side: .Both
     mc: ["26.4.1"]
     caps: [.Assets, .Machine, .Hud]
@@ -699,13 +457,14 @@ Mod {
     id: "compass"
     name: "Compass HUD"
     version: "0.1.0"
+    sdk: "^0.3.1"
     side: .Client
     mc: ["26.4.1"]
     caps: [.Hud]
     hooks: [.Hud2d]
 }`,
     delta: "Direct typed hook",
-    summary: "Export a plain HUD function with explicit capabilities in package.blood.",
+    summary: "Export a plain HUD function with explicit capabilities in marrow.blood.",
     guideSlug: "coming-from-fabric",
   },
   {
@@ -736,6 +495,7 @@ Mod {
     id: "ember"
     name: "Ember"
     version: "0.1.0"
+    sdk: "^0.3.1"
     side: .Both
     mc: ["26.4.1"]
     caps: [.Assets, .Machine]
@@ -803,16 +563,16 @@ pub fn should_cancel_break(x: i32, y: i32, z: i32) -> bool {
     y < 0i32 && x == 0i32 && z == 0i32
 }
 
-/// Cancels protected breaks via the typed BlockBreak hook.
-pub fn on_block_break(x: i32, y: i32, z: i32) -> u32 needs { marrow.Host } {
-    if should_cancel_break(x, y, z) {
-        marrow.Host.log(marrow.LogLevel.Warn, "blocked break")
-        return wire.OUT_CANCEL_EVENT
+/// Cancels protected breaks via the zero-arg BlockBreak hook.
+pub fn on_block_break() needs { marrow.Core } {
+    let ev: marrow.EventContext = marrow.Core.event_context()
+    if should_cancel_break(ev.x, ev.y, ev.z) {
+        marrow.Core.log(marrow.LogLevel.Warn, "blocked break")
+        marrow.Core.cancel_event()
     }
-    0u32
 }`,
     delta: "Typed, ordered hooks",
-    summary: "Cancel an event by returning OUT_CANCEL_EVENT from a typed hook, ordered by each mod's declared dependencies.",
+    summary: "Cancel an event with marrow.Core.cancel_event() inside a typed hook, ordered by each mod's declared dependencies.",
     guideSlug: "coming-from-mixin",
   },
   {
@@ -837,99 +597,20 @@ pub fn on_block_break(x: i32, y: i32, z: i32) -> u32 needs { marrow.Host } {
     bloodCode: `namespace forge
 
 /// Draws the Ember Forge panel on the integer pixel grid (called from on_hud_2d).
-pub fn draw_forge_panel(mut dark: bool) -> bool needs { marrow.Ui } {
+pub fn draw_forge_panel(dark: bool) -> bool needs { marrow.Ui } {
+    let th = if dark { kit_vanilla.VanillaTheme.dark() } else { kit_vanilla.VanillaTheme.light() }
     let r: marrow.Rect = marrow.rect(90.0f32, 108.0f32, 216.0f32, 192.0f32)
-    if marrow.Ui.panel("machine_panel", "Ember Forge", r) {
-        let lbl: str = if dark { "Dark" } else { "Light" }
-        let btn: marrow.Rect = marrow.rect(256.0f32, 114.0f32, 42.0f32, 14.0f32)
-        if marrow.Ui.button("theme_toggle", lbl, btn) {
-            return !dark
-        }
+    kit_vanilla.container_panel_sdk(th, "machine_panel", "Ember Forge", r)
+    let lbl: str = if dark { "Dark" } else { "Light" }
+    let btn: marrow.Rect = marrow.rect(256.0f32, 114.0f32, 42.0f32, 14.0f32)
+    if kit_vanilla.mc_button_sdk(th, "theme_toggle", lbl, true, btn) {
+        return !dark
     }
     dark
 }`,
     delta: "Immediate-mode UI",
     summary: "Draw pixel-snapped panels directly in your render hook. Every control automatically shows up in the CLI and MCP UI tree.",
     guideSlug: "coming-from-modularui",
-  },
-];
-
-export interface TierDagLayer {
-  tier: number;
-  name: string;
-  role: string;
-  ceiling: string;
-  packages: readonly string[];
-}
-
-// Exact 67 canonical packages and Tier 0..7 assignments verified against cli/cmd_new_check.blood (package_tier).
-// Counts: 1, 21, 24, 9, 1, 4, 6, 1 (total = 67).
-export const TIER_DAG_LAYERS: readonly TierDagLayer[] = [
-  {
-    tier: 0,
-    name: "Bedrock",
-    role: "Zero-allocation endian, UTF-8, hashing, sorting, and bounded slice helpers.",
-    ceiling: "@budget(max_heap_allocs: 0) · pure",
-    packages: ["prim"],
-  },
-  {
-    tier: 1,
-    name: "Core Codecs & OS",
-    role: "Wire ABI, .clot packing, math, imaging, C11 sys shim, resources, graphs, NBT, text, ZIP, font, and GL dispatch.",
-    ceiling: "Depends on Tier 0 only",
-    packages: [
-      "wire", "pack", "math", "image", "sys", "resource", "graph", "thermo", "nbt",
-      "text", "cmd", "semver", "audio", "font", "zip", "input", "expr", "theme", "http", "bcfg", "gl_api",
-    ],
-  },
-  {
-    tier: 2,
-    name: "Compilers & Domain",
-    role: "GLSL PassGraph compiler, ABI vtable, MCP1 components, datapacks, meshes, combat, net, and chunks.",
-    ceiling: "Depends on Tiers 0..1",
-    packages: [
-      "manifest", "save", "craft", "layout", "mesh", "content", "combat", "ai", "net",
-      "noise", "anim", "schematic", "particle", "diag", "portal", "chunk", "video", "launcher",
-      "abi_vtable", "glsl", "component", "datapack",
-    ],
-  },
-  {
-    tier: 3,
-    name: "SDK & Engine Pools",
-    role: "13-service capability-split mod SDK v3, GPU backend (HudFbo, IconBaker, MDI), world mirrors/pools, storage, worldgen, bot, and asset importer.",
-    ceiling: "Depends on Tiers 0..2",
-    packages: [
-      "marrow", "storage", "progress", "worldgen", "bot", "importer", "gpu",
-      "world_mirror", "world_pool",
-    ],
-  },
-  {
-    tier: 4,
-    name: "Native Pixel UI",
-    role: "Constraint, flex, grid, scroll, and 9-slice immediate-mode widget engine snapped to integer GUI scale, with a 4,096-slot lazy multi-layer item icon atlas.",
-    ceiling: "Depends on Tiers 0..3",
-    packages: ["ui"],
-  },
-  {
-    tier: 5,
-    name: "Tooling & Kits",
-    role: `Single native CLI (${SITE_COUNTS.cliCommands} commands), headless agent/MCP driver, vanilla stone UI kit, and studio inspector kit.`,
-    ceiling: "Depends on Tiers 0..4",
-    packages: ["agent", "kit_studio", "kit_vanilla", "cli"],
-  },
-  {
-    tier: 6,
-    name: "Mods & Examples",
-    role: "6 showcase and example mods, plus every mod from its own repository.",
-    ceiling: "Sandboxed engine caps (host caps opt-in)",
-    packages: ["vitals", "optic", "probe", "siphon", "ember", "showcase"],
-  },
-  {
-    tier: 7,
-    name: "Host Runtime",
-    role: "Native C ABI shared library (marrow.dll, libmarrow.dylib, libmarrow.so) bridging the JVM host to fused mods.",
-    ceiling: "Top-level orchestrator · 0 dependents",
-    packages: ["runtime"],
   },
 ];
 
@@ -1049,114 +730,3 @@ export const SHOWCASE_DIFF_RECEIPT = {
   changedPixelPct: 76.079319,
   thresholdPct: 1.5,
 } as const;
-
-export interface NbtComponentSample {
-  id: string;
-  label: string;
-  itemId: string;
-  legacy1710: string;
-  mcp1: string;
-  modern2612: string;
-  note: string;
-}
-
-export const NBT_COMPONENT_SAMPLES: readonly NbtComponentSample[] = [
-  {
-    id: "diamond-pickaxe",
-    label: "Enchanted Diamond Pickaxe",
-    itemId: "minecraft:diamond_pickaxe",
-    legacy1710: `ItemStack (1.7.10)
-id: "minecraft:diamond_pickaxe"
-Count: 1b
-Damage: 142s
-tag: {
-  display: { Name: "Quarry Breaker" },
-  ench: [
-    { id: 32s, lvl: 4s },
-    { id: 34s, lvl: 3s }
-  ]
-}`,
-    mcp1: `MCP1 Binary Patch (12 B hdr + 16 B/entry)
-magic: 0x3150434D ("MCP1")  version: 1
-order: sorted by (xxh64(key_id, 0), key_id)
-
-[0] flags=0  "minecraft:custom_name"  -> "Quarry Breaker"
-[1] flags=0  "minecraft:damage"       -> i32(142)
-[2] flags=0  "minecraft:enchantments" -> {
-      "minecraft:efficiency": 4,
-      "minecraft:unbreaking": 3
-    }`,
-    modern2612: `DataComponentPatch (1.21.1 / 26.1.2)
-item: "minecraft:diamond_pickaxe"
-count: 1
-components: {
-  "minecraft:custom_name": "\\"Quarry Breaker\\"",
-  "minecraft:damage": 142,
-  "minecraft:enchantments": {
-    levels: {
-      "minecraft:efficiency": 4,
-      "minecraft:unbreaking": 3
-    }
-  }
-}`,
-    note: "Damage, numeric 1.7.10 enchant IDs (32, 34), and display.Name round-trip deterministically into canonical MCP1 entries sorted by xxh64(key_id, 0).",
-  },
-  {
-    id: "ember-fluid-cell",
-    label: "Custom Fluid Cell",
-    itemId: "ember:fluid_cell",
-    legacy1710: `ItemStack (1.7.10)
-id: "ember:fluid_cell"
-Count: 1b
-Damage: 0s
-tag: {
-  FluidName: "ember:molten_ember",
-  Amount: 2500,
-  Locked: 1b
-}`,
-    mcp1: `MCP1 Binary Patch (12 B hdr + 16 B/entry)
-magic: 0x3150434D ("MCP1")  version: 1
-order: sorted by (xxh64(key_id, 0), key_id)
-
-[0] flags=0  "minecraft:custom_data" -> TLV {
-      FluidName: "ember:molten_ember",
-      Amount: 2500,
-      Locked: true
-    }`,
-    modern2612: `DataComponentPatch (1.21.1 / 26.1.2)
-item: "ember:fluid_cell"
-count: 1
-components: {
-  "minecraft:custom_data": {
-    FluidName: "ember:molten_ember",
-    Amount: 2500,
-    Locked: 1b
-  }
-}`,
-    note: "Mod-specific legacy NBT keys are preserved untouched inside minecraft:custom_data with identical bytes regardless of insertion order.",
-  },
-  {
-    id: "lore-removal",
-    label: "Removal !minecraft:lore",
-    itemId: "minecraft:iron_sword",
-    legacy1710: `ItemStack (1.7.10)
-id: "minecraft:iron_sword"
-Count: 1b
-Damage: 0s
-tag: {
-  display: {} // lore stripped
-}`,
-    mcp1: `MCP1 Binary Patch (12 B hdr + 16 B/entry)
-magic: 0x3150434D ("MCP1")  version: 1
-flags: ENTRY_FLAG_REMOVED = 1
-
-[0] flags=1 (REMOVED)  "minecraft:lore"  len=0`,
-    modern2612: `DataComponentPatch (1.21.1 / 26.1.2)
-item: "minecraft:iron_sword"
-count: 1
-components: {
-  "!minecraft:lore": {}
-}`,
-    note: "ENTRY_FLAG_REMOVED (bit 0) encodes Minecraft 1.21+ !minecraft:* component removals explicitly without carrying payload bytes.",
-  },
-];

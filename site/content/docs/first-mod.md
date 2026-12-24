@@ -62,6 +62,7 @@ Mod {
     id: "coords"
     name: "coords"
     version: "0.1.0"
+    sdk: "^0.3.1"
     side: .Client
     mc: ["26.4.1"]
     caps: [.Hud]
@@ -85,7 +86,7 @@ Package {
 > `let` bindings are mutable by default (never write `let mut`), comments use `//`, numeric casts are methods like `.to_i64()`, and every top-level item starts with `pub` or `priv`.
 
 > [!WARNING] Compile-time capability rejection
-> Capabilities are checked before a single byte ships. `marrow test`, `marrow check`, and `marrow build` all verify every subscribed hook's `needs` clause against `marrow.blood` before running tests or generating dispatch code, pointing straight at your hook's file and line with the exact capability to add (and a migration hint if a hook still names a legacy SDK v1 service such as `marrow.Host`). If a call still slips past, the generated `provide` sandbox fails compilation with `rejected service_wiring`. See [Multi-tier packages](multi-tier-packages.md) for how `emit_fused_dispatch_v2` isolates each mod.
+> Capabilities are checked before a single byte ships. `marrow test`, `marrow check`, and `marrow build` all verify every subscribed hook's `needs` clause against `marrow.blood` before running tests or generating dispatch code, pointing straight at your hook's file and line with the exact capability to add. If a call still slips past, the generated `provide` sandbox fails compilation with `rejected service_wiring`. See [Multi-tier packages](multi-tier-packages.md) for how `emit_fused_dispatch_v2` isolates each mod.
 
 ### Capability to SDK v3 service {#cap-service-map}
 

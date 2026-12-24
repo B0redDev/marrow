@@ -3,7 +3,6 @@ import { LogoMark } from "../components/LogoMark";
 import { PxArrowRight } from "../components/PixelIcons";
 import { CopyButton } from "../components/Primitives";
 import {
-  ARCHIVE_BRANCH_URL,
   LATEST_STABLE,
   RELEASE_LIST,
   RELEASES_PAGE_URL,
@@ -282,13 +281,6 @@ export function DownloadPage() {
             </ul>
           )}
 
-          <p className="dl-footnote">
-            Older Minecraft (26.1.2, 1.21.1, 1.7.10) lives on the{" "}
-            <a href={ARCHIVE_BRANCH_URL} target="_blank" rel="noopener noreferrer">
-              legacy branch
-            </a>
-            .
-          </p>
         </section>
       </div>
     </div>

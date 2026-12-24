@@ -47,6 +47,7 @@ Mod {
     id: "waystones"
     name: "Waystones"
     version: "0.1.0"
+    sdk: "^0.3.1"
     side: .Server
     mc: ["26.4.1"]
     caps: [.WorldRead, .WorldWrite, .Net]

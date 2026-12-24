@@ -41,7 +41,7 @@ Marrow therefore separates three things that change at different speeds:
 Mojang ships multiple game drops per year. Marrow does not maintain a branch for every historical drop.
 - **`latest` track:** Tracks the newest stable Minecraft Java Edition release (currently `26.4.1`, JDK 25, `DataVersion = 5141`, resource pack format `104`, data pack format `129`, LWJGL `3.4.3-mojang`). All new features land here.
 - **`lts` track:** At most one designated anchor drop per year (the drop major modpacks settle on). When the next drop moves `main` forward, the anchor receives a `release/x.y` branch for crash, dupe, and security fixes only. No new features and no breaking changes.
-- **Older drops:** The ~2,800-LOC `com.marrow.mc<ver>` adapter may be maintained by the community against a compatible `HostAbi`. Pre-v3 `1.7.10`, `1.21.1`, and `26.1.2` (Java 8, JNI, `MVMAP`, `MCPT1`) remain frozen on `archive/legacy-multi-version`.
+- **Older drops:** A `com.marrow.mc<ver>` adapter may be maintained by the community against a compatible `HostAbi`. Pre-v3 `1.7.10`, `1.21.1`, and `26.1.2` (Java 8, JNI, `MVMAP`, `MCPT1`) remain frozen on `archive/legacy-multi-version`.
 - **Adapter packaging:** While `26.4.1` is the sole active release, `com.marrow.mc264` is compiled and bundled straight into `marrow-agent-core.jar`. When `27.1` lands, split each adapter into its own `marrow-host-<mc>.jar` under `hosts/<mc>-<rev>/` speaking the same `HostAbi`.
 
 ### 2.4 Binary ABIs and Schema Fingerprints
@@ -106,7 +106,7 @@ $MARROW_HOME/
 
 ## 5. `.clot` Metadata Subtable (`MMET` v1)
 
-Because `MVMAP` was removed on unobfuscated `26.4.1`, every fused `.clot` writes a canonical `MMET` subtable inside `SECT_BIN_TABLES` (slot `5`).
+Every fused `.clot` writes a canonical `MMET` subtable inside `SECT_BIN_TABLES` (slot `5`).
 
 - **FourCC:** `MMET` (`0x5445_4D4D` little-endian).
 - **Layout (48-byte little-endian header + UTF-8 version string):**

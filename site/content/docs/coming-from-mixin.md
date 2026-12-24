@@ -12,7 +12,7 @@ Mixin lets any mod rewrite any Minecraft method at launch. That power comes with
 | In Mixin | In Marrow | Key difference |
 |---|---|---|
 | @Mixin + @Inject | 45 typed engine hooks (`hooks: [...]`) | Shared contract across all mods; `0.3 ns` skip when unused. |
-| @Inject(..., cancellable = true) | `OUT_CANCEL_EVENT` on vetoable hooks | Supported on `BlockPlace`, `BlockBreak`, and `BlockInteract`. |
+| @Inject(..., cancellable = true) | `marrow.Core.cancel_event()` on vetoable hooks | Supported on `BlockPlace`, `BlockBreak`, and `BlockInteract`. |
 | @Redirect / @ModifyVariable | Typed overrides & runtime config | Use `Gpu.set_fov`, `Gpu.set_camera`, `WorldWrite.player_set_move`, or `fog.rgba`. |
 | @Accessor / @Invoker | `needs { ... }` + `caps: [...]` | Explicit, audited access through the 13 SDK v3 services (174 opcodes). |
 | refmap.json | None | Mods never name an obfuscated or Mojang-mapped JVM class. |
@@ -62,13 +62,13 @@ pub fn should_cancel_break(x: i32, y: i32, z: i32) -> bool {
     y < 0i32 && x == 0i32 && z == 0i32
 }
 
-/// Logs protected breaks in the .BlockBreak hook; host honors OUT_CANCEL_EVENT.
-pub fn on_block_break(x: i32, y: i32, z: i32) -> u32 needs { marrow.Core } {
-    if should_cancel_break(x, y, z) {
-        marrow.Core.log(marrow.LogLevel.Warn, "blocked break at (${x}, ${y}, ${z})")
-        return wire.OUT_CANCEL_EVENT
+/// Cancels protected breaks in the zero-argument .BlockBreak hook.
+pub fn on_block_break() needs { marrow.Core } {
+    let ev: marrow.EventContext = marrow.Core.event_context()
+    if should_cancel_break(ev.x, ev.y, ev.z) {
+        marrow.Core.log(marrow.LogLevel.Warn, "blocked break at (${ev.x}, ${ev.y}, ${ev.z})")
+        marrow.Core.cancel_event()
     }
-    0u32
 }
 ```
 :::

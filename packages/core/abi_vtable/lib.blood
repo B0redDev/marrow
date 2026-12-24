@@ -259,7 +259,7 @@ pub struct BmodHeader {
     pub abi_version: u32
     /// Must equal `BMOD_HEADER_BYTES` (`88`).
     pub struct_size: u32
-    /// Explicit alignment padding; must be `0` in ABI v1.
+    /// Explicit alignment padding; must be `0` in ABI v4.
     pub reserved: u32
     /// Bitmask of lifecycle hooks (`wire.HOOK_*`) subscribed to by this mod.
     pub hooks_mask: u64
