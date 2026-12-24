@@ -468,7 +468,7 @@ priv fn recompute_xp(total_points: i32) -> (i32, f32, i32) {
         let need: i64 = xp_for_next_level(lvl)
         if need <= 0i64 || rem < need || lvl >= SIM_I32_MAX_I64 {
             let prog: f32 = if need > 0i64 {
-                math.clamp_f32(rem.to_f32() / need.to_f32(), 0.0f32, 1.0f32)
+                std.num.clamp(rem.to_f32() / need.to_f32(), 0.0f32, 1.0f32)
             } else {
                 0.0f32
             }

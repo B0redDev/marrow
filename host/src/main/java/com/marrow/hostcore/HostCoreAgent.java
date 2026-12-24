@@ -1254,6 +1254,66 @@ public final class HostCoreAgent {
                 }
                 com.marrow.bridge.VesselRuntime.terrainDrawHandler = terrain26;
                 adapter = adapter26;
+            } else if (mcVersion == HostAbi.MC_26_4_1) {
+                final boolean ded = server;
+                final HostDiagRing diag264 = runtime.diagnostics();
+                final ClassFileTransformer tx264 = new ClassFileTransformer() {
+                    @Override
+                    public byte[] transform(
+                        ClassLoader loader,
+                        String className,
+                        Class<?> classBeingRedefined,
+                        java.security.ProtectionDomain pd,
+                        byte[] classfileBuffer
+                    ) {
+                        if (className == null || classfileBuffer == null || !Mc264Hooks.isTargetClass(className, ded)) {
+                            return null;
+                        }
+                        try {
+                            java.lang.classfile.ClassHierarchyResolver resolver =
+                                ClassFileHooker.offlineResolver(ClassFileHooker.resolverFor(loader));
+                            return Mc264Hooks.patchClass(className, classfileBuffer, ded, resolver);
+                        } catch (Throwable t) {
+                            diag264.error("MC264_TRANSFORM_ERROR", "Failed transforming " + className + ": " + t);
+                            if (t instanceof VirtualMachineError vme) {
+                                throw vme;
+                            }
+                            return null;
+                        }
+                    }
+                };
+                Object ad264 = null;
+                try {
+                    Class<?> adCls = Class.forName(
+                        "com.marrow.mc264.Mc264Adapter", true, HostCoreAgent.class.getClassLoader());
+                    ad264 = adCls.getConstructor(HostCoreRuntime.class).newInstance(runtime);
+                    adCls.getMethod("install").invoke(ad264);
+                    final Object installedAd = ad264;
+                    final java.lang.reflect.Method uninstallFn = adCls.getMethod("uninstall");
+                    adapterCleanup = () -> {
+                        try {
+                            uninstallFn.invoke(installedAd);
+                        } catch (ReflectiveOperationException e) {
+                            diag264.warn("MC264_UNINSTALL_FAIL", "Mc264Adapter.uninstall failed: " + e);
+                        }
+                    };
+                } catch (ClassNotFoundException e) {
+                    throw new IllegalStateException(
+                        "Minecraft 26.4.1 requires com.marrow.mc264.Mc264Adapter (rebuild host with MARROW_MC264_CP set)", e);
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Failed to initialize Mc264Adapter", e);
+                }
+                adapterTransformer = tx264;
+                inst.addTransformer(tx264, false);
+                registeredAdapterTx = tx264;
+                inst.addTransformer(transformer, false);
+                registeredCoreTx = transformer;
+                adapter = ad264;
+                diag264.info(
+                    "MC264_PLAN_READY",
+                    "Registered 26.4.1 ClassFileHooker plan: classes="
+                        + Mc264Hooks.targetClasses(ded).size() + " server=" + ded
+                );
             } else {
                 inst.addTransformer(transformer, false);
                 registeredCoreTx = transformer;

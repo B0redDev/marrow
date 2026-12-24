@@ -2530,8 +2530,8 @@ priv fn sim_place_tooltip_locked(mut st: SimState, id: str, label: str, w: f32, 
     } else {
         py - SIM_TOOLTIP_PAD - ch
     }
-    let cx: f32 = math.clamp_f32(x, mx, mx + (avail_w - cw))
-    let cy: f32 = math.clamp_f32(y, my, my + (avail_h - ch))
+    let cx: f32 = std.num.clamp(x, mx, mx + (avail_w - cw))
+    let cy: f32 = std.num.clamp(y, my, my + (avail_h - ch))
     let placed: Rect = Rect { x: cx, y: cy, w: cw, h: ch }
     st.tooltips.push((id.clone(), placed))
     st.tree.push(UiNode {
@@ -2897,8 +2897,8 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
     }
     fn set_weather(dim: i32, rain: f32, thunder: f32) {
         std.sync.Shared.with_mutex<SimState, ()>(s, |mut st: SimState| {
-            let r: f32 = if std.f32.is_finite(rain) { math.clamp01(rain) } else { 0.0f32 }
-            let t: f32 = if std.f32.is_finite(thunder) { math.clamp01(thunder) } else { 0.0f32 }
+            let r: f32 = if std.f32.is_finite(rain) { std.num.clamp(rain, 0.0f32, 1.0f32) } else { 0.0f32 }
+            let t: f32 = if std.f32.is_finite(thunder) { std.num.clamp(thunder, 0.0f32, 1.0f32) } else { 0.0f32 }
             let idx: u64 = ensure_dim_idx(mut st, dim)
             st.dims[idx].has_weather_override = true
             st.dims[idx].rain = r
@@ -3165,10 +3165,10 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
             let min_v: f32 = if lo <= hi { lo } else { hi }
             let max_v: f32 = if lo <= hi { hi } else { lo }
             let raw_v: f32 = if st.slider_values.remove(id) is .Some(ov) { ov } else { val }
-            let clamped: f32 = if std.f32.is_finite(raw_v) { math.clamp_f32(raw_v, min_v, max_v) } else { min_v }
+            let clamped: f32 = if std.f32.is_finite(raw_v) { std.num.clamp(raw_v, min_v, max_v) } else { min_v }
             let snapped: f32 = if std.f32.is_finite(step) && step > 0.0f32 {
                 let k: f32 = std.f32.floor((clamped - min_v) / step + 0.5f32)
-                math.clamp_f32(min_v + k * step, min_v, max_v)
+                std.num.clamp(min_v + k * step, min_v, max_v)
             } else {
                 clamped
             }
@@ -3245,7 +3245,7 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
             let step: f64 = sim_clamp_scroll(step_px).to_f64()
             let max_off: f64 = if ch > vh { ch - vh } else { 0.0f64 }
             let cur: f32 = sim_clamp_scroll(st.scroll_offsets.lookup(id) ?? 0.0f32)
-            let prev: f32 = sim_clamp_scroll(math.clamp_f64(cur.to_f64(), 0.0f64, max_off).to_f32())
+            let prev: f32 = sim_clamp_scroll(std.num.clamp(cur.to_f64(), 0.0f64, max_off).to_f32())
             let next: f32 = prev
             let hovered: bool = rect_is_finite(area)
                 && area.w > 0.0f32
@@ -3254,7 +3254,7 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
             if hovered && std.f32.is_finite(st.scroll) && st.scroll != 0.0f32 {
                 st.mouse_captured = true
                 let candidate: f64 = prev.to_f64() - st.scroll.to_f64() * step
-                next = sim_clamp_scroll(math.clamp_f64(candidate, 0.0f64, max_off).to_f32())
+                next = sim_clamp_scroll(std.num.clamp(candidate, 0.0f64, max_off).to_f32())
                 if next != prev {
                     st.scroll = 0.0f32
                 }
@@ -3742,7 +3742,7 @@ pub layer SimHost(s: std.sync.Shared<std.sync.Mutex<SimState>>):
                         false,
                     )
                     let absorbed: f32 = if safe_in > mit.final_hp_dmg { safe_in - mit.final_hp_dmg } else { 0.0f32 }
-                    st.players[pi].hp = math.clamp_f32(st.players[pi].hp - mit.final_hp_dmg, 0.0f32, st.players[pi].max_hp)
+                    st.players[pi].hp = std.num.clamp(st.players[pi].hp - mit.final_hp_dmg, 0.0f32, st.players[pi].max_hp)
                     let _: f32 = ai.EntityWorld.damage(mut st.entities, target, mit.final_hp_dmg)
                     return DamageEvent {
                         target
