@@ -37,28 +37,7 @@ export interface RuntimeRelease {
   readonly changelogHref: string;
 }
 
-export interface ReleaseAssets {
-  readonly win: string;
-  readonly mac: string;
-  readonly linux: string;
-  readonly agentJar: string;
-  readonly bridgeJar: string;
-  readonly sdkTgz: string;
-  readonly sdkZip: string;
-  readonly sums: string;
-}
-
-export interface McSupportRow {
-  readonly mc: string;
-  readonly track: "Latest" | "LTS" | "Archived";
-  readonly tone: "ok" | "warn" | "muted";
-  readonly meta: string;
-  readonly endLabel: string;
-  readonly href?: string;
-}
-
-const ARCHIVE_BRANCH_URL = "https://github.com/MarrowMC/marrow/tree/archive/legacy-multi-version";
-export const VERSIONING_SPEC_URL = "https://github.com/MarrowMC/marrow/blob/main/site/docs/specs/VERSIONING.md";
+export const ARCHIVE_BRANCH_URL = "https://github.com/MarrowMC/marrow/tree/archive/legacy-multi-version";
 export const RELEASES_PAGE_URL = "https://github.com/MarrowMC/marrow/releases";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
@@ -134,45 +113,3 @@ export const LATEST_STABLE: RuntimeRelease | null =
   RELEASE_LIST[0] ??
   null;
 
-export function releaseAssets(tag: string): ReleaseAssets {
-  const base = `${RELEASES_PAGE_URL}/download/${encodeURIComponent(tag)}`;
-  return {
-    win: `${base}/marrow-${tag}-windows-x86_64.zip`,
-    mac: `${base}/marrow-${tag}-macos-arm64.tar.gz`,
-    linux: `${base}/marrow-${tag}-linux-x86_64.tar.gz`,
-    agentJar: `${base}/marrow-agent-core.jar`,
-    bridgeJar: `${base}/marrow-bridge-core.jar`,
-    sdkTgz: `${base}/marrow-sdk-${tag}.tar.gz`,
-    sdkZip: `${base}/marrow-sdk-${tag}.zip`,
-    sums: `${base}/SHA256SUMS`,
-  };
-}
-
-export const MC_SUPPORT_ROWS: readonly McSupportRow[] = [
-  {
-    mc: RUNTIME_MC,
-    track: "Latest",
-    tone: "ok",
-    meta: `JDK ${RUNTIME_JDK}`,
-    endLabel: LATEST_STABLE ? LATEST_STABLE.tag : "Active",
-  },
-  ...(RUNTIME_LTS_MC
-    ? [
-        {
-          mc: RUNTIME_LTS_MC,
-          track: "LTS" as const,
-          tone: "warn" as const,
-          meta: `JDK ${RUNTIME_JDK}`,
-          endLabel: "Fixes only",
-        },
-      ]
-    : []),
-  {
-    mc: "26.1.2, 1.21.1, 1.7.10",
-    track: "Archived",
-    tone: "muted",
-    meta: "Pre-v3",
-    endLabel: "Legacy branch",
-    href: ARCHIVE_BRANCH_URL,
-  },
-];
