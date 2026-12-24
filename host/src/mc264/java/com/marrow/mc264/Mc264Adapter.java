@@ -47,7 +47,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * changes on future releases surface directly as {@code javac} errors instead of runtime
  * {@code MVMAP} or {@code MethodHandle} failures.
  */
-public final class Mc264Adapter {
+public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener {
     private static volatile Mc264Adapter active;
 
     private final HostCoreRuntime runtime;
@@ -98,10 +98,12 @@ public final class Mc264Adapter {
                 return opcode == HostAbi.CMD_OPEN_SCREEN;
             }
         });
+        runtime.setServerCommandListener(this);
         active = this;
     }
 
     public void uninstall() {
+        runtime.setServerCommandListener(null);
         runtime.setClientCommandListener(null);
         marrowScreenOpen = false;
         if (active == this) {
@@ -130,6 +132,133 @@ public final class Mc264Adapter {
             boolean vanillaOpen = mc != null && mc.gui != null && mc.gui.screen() != null;
             frame.putInt(HostAbi.HF_MC_SCREEN_OPEN, (vanillaOpen || marrowScreenOpen) ? 1 : 0);
         }
+    }
+
+    /** Resolves a live {@link ServerLevel} for Marrow's compact integer dimension ID, or {@code null}. */
+    public ServerLevel levelForDim(int dimId) {
+        MinecraftServer srv = this.server;
+        if (srv == null) {
+            return null;
+        }
+        if (dimId == 0) return srv.overworld();
+        if (dimId == -1) return srv.getLevel(Level.NETHER);
+        if (dimId == 1) return srv.getLevel(Level.END);
+        for (ServerLevel lvl : srv.getAllLevels()) {
+            if (dimensionId(lvl) == dimId) {
+                return lvl;
+            }
+        }
+        return null;
+    }
+
+    /** Returns the runtime {@link BlockState} numeric ID for a namespaced block ID, or {@code 0} if unknown. */
+    public static int blockStateIdForName(String id) {
+        Identifier parsed = Identifier.tryParse(id);
+        if (parsed == null || !BuiltInRegistries.BLOCK.containsKey(parsed)) {
+            return 0;
+        }
+        return Block.getId(BuiltInRegistries.BLOCK.getValue(parsed).defaultBlockState());
+    }
+
+    /** Returns the canonical namespaced block ID for a runtime {@link BlockState} numeric ID. */
+    public static String blockNameForStateId(int stateId) {
+        BlockState state = Block.stateById(stateId);
+        Identifier key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        return key != null ? key.toString() : "minecraft:air";
+    }
+
+    private static int le32(byte[] b, int i) {
+        return (b[i] & 0xFF) | ((b[i + 1] & 0xFF) << 8) | ((b[i + 2] & 0xFF) << 16) | ((b[i + 3] & 0xFF) << 24);
+    }
+
+    @Override
+    public boolean onServerCommand(int opcode, int flags, byte[] payload, int offset, int length) {
+        MinecraftServer srv = this.server;
+        if (srv == null || payload == null || offset < 0 || length < 0 || offset > payload.length - length) {
+            return false;
+        }
+        return switch (opcode) {
+            case HostAbi.CMD_EXEC -> {
+                String cmd = new String(payload, offset, length, java.nio.charset.StandardCharsets.UTF_8);
+                if (cmd.isBlank()) {
+                    yield true;
+                }
+                CommandSourceStack src = srv.createCommandSourceStack().withCallback((ok, result) -> {
+                    if (!ok) {
+                        runtime.diagnostics().warn("CMD_EXEC_FAIL", "Command failed (result=" + result + "): " + cmd);
+                    }
+                });
+                srv.getCommands().performPrefixedCommand(src, cmd);
+                yield true;
+            }
+            case HostAbi.CMD_CHAT -> {
+                String msg = new String(payload, offset, length, java.nio.charset.StandardCharsets.UTF_8);
+                srv.getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal(msg), false);
+                yield true;
+            }
+            case HostAbi.CMD_SET_BLOCK -> {
+                int dim;
+                int x;
+                int y;
+                int z;
+                int stateId;
+                if (length == 20) {
+                    dim = le32(payload, offset);
+                    x = le32(payload, offset + 4);
+                    y = le32(payload, offset + 8);
+                    z = le32(payload, offset + 12);
+                    stateId = le32(payload, offset + 16);
+                } else if (length == 16) {
+                    dim = 0;
+                    x = le32(payload, offset);
+                    y = le32(payload, offset + 4);
+                    z = le32(payload, offset + 8);
+                    stateId = le32(payload, offset + 12);
+                } else {
+                    yield false;
+                }
+                ServerLevel lvl = levelForDim(dim);
+                if (lvl == null) {
+                    yield false;
+                }
+                lvl.setBlock(new net.minecraft.core.BlockPos(x, y, z), Block.stateById(stateId), 3, 512);
+                yield true;
+            }
+            case HostAbi.CMD_APPLY_DAMAGE -> {
+                if (length < 24) {
+                    yield false;
+                }
+                int targetId = le32(payload, offset);
+                float amount = Float.intBitsToFloat(le32(payload, offset + 4));
+                if (!Float.isFinite(amount) || amount <= 0.0f) {
+                    yield true;
+                }
+                for (ServerLevel lvl : srv.getAllLevels()) {
+                    Entity target = lvl.getEntity(targetId);
+                    if (target instanceof LivingEntity living) {
+                        living.hurtServer(lvl, lvl.damageSources().generic(), amount);
+                        yield true;
+                    }
+                }
+                yield false;
+            }
+            case HostAbi.CMD_CHUNK_FORCE -> {
+                if (length < HostAbi.CMD_CHUNK_FORCE_BYTES) {
+                    yield false;
+                }
+                int dim = le32(payload, offset + HostAbi.CMD_CHUNK_FORCE_OFF_DIM);
+                int cx = le32(payload, offset + HostAbi.CMD_CHUNK_FORCE_OFF_CX);
+                int cz = le32(payload, offset + HostAbi.CMD_CHUNK_FORCE_OFF_CZ);
+                boolean force = payload[offset + HostAbi.CMD_CHUNK_FORCE_OFF_FORCE] != 0;
+                ServerLevel lvl = levelForDim(dim);
+                if (lvl == null) {
+                    yield false;
+                }
+                lvl.setChunkForced(cx, cz, force);
+                yield true;
+            }
+            default -> false;
+        };
     }
 
     /** Maps a {@link Level}'s dimension key to Marrow's compact integer dimension ID. */
