@@ -53,33 +53,33 @@
 
 ## Why Marrow
 
-- **Compact, memory-mapped `.clot` images.** Mod manifests, hook tables, `MCPT1` patches, compiled native code, and assets pack ahead of time into one immutable file verified with a BLAKE3-256 integrity hash (not an asymmetric cryptographic signature).
+- **Compact, memory-mapped `.clot` images.** Mod manifests, hook tables, compiled native code, and assets pack ahead of time into one immutable file verified with a BLAKE3-256 integrity hash (not an asymmetric cryptographic signature).
 - **Native hot paths.** Mod logic compiles to native machine code in Blood with zero garbage-collection pauses in tight simulation loops.
 - **Safe by default.** Every mod starts with `caps: []` (no filesystem, network, or renderer access unless declared) and is quarantined automatically after 3 traps in 60 seconds.
-- **Unified multi-release Java host.** `host-core` (`host/src/`) packages a single `marrow-agent-core.jar` (`--release 8` base plus `META-INF/versions/25` FFM overlay) with zero ASM or Mixin, backed by `2,996` `MVMAP` entries (`650` `1.7.10` [`128/188/334`, `70,626 B`] + `1,129` `1.21.1` [`273/223/633`, `139,593 B`] + `1,217` `26.1.2` [`326/241/650`, `203,054 B`], `413,273 B` total, `2,996/2,996` verified against all 3 real Mojang client JARs with `0` JAR errors, `412b72bb`) and `34` declarative `MCPT1` AOT bytecode patch targets (`7,670 B`, `25` client / `11` server active on `1.21.1` and `26.1.2`, `0` on `1.7.10`, `20/20` owner classes verified with `0` `VerifyError`s via JDK 25 `ClassFile.of().verify`, `c4f3765`).
+- **Thin JDK 25 FFM Java host.** `host-core` (`host/src/`) builds `marrow-agent-core.jar` and `marrow-bridge-core.jar` with `--release 25` and JDK 25 FFM only (no JNI, no ASM, no Mixin, no `MVMAP`). Hooks on unobfuscated Minecraft `26.4.1` use the standard `java.lang.classfile` API (`ClassFileHooker` + `Mc264Hooks`) and direct-compiled typed classes in `com.marrow.mc264`. Legacy `1.7.10`, `1.21.1`, `26.1.2`, Java 8, and JNI live on `archive/legacy-multi-version`.
 - **Live code reload workflow.** `marrow dev` watches, rebuilds `--dev --cdylib` mod logic, and swaps running slots without Gradle or an IDE debugger. Adding new blocks, items, or `.clot` content still requires a restart because vanilla registries freeze during startup.
 - **Built-in headless testing.** Unit-test mod logic without a JVM using `marrow.SimHost`, drive a real client over loopback HTTP with `marrow drive` and `marrow mcp`, and verify screenshots with `marrow parity`, `marrow snapshot`, and `marrow diff-png --crop`.
 
 ## A mod in 12 lines
 
-Marrow mods are written in **Blood**, where every required service is declared directly on the function signature. This mod sends your coordinates to chat when you press `F6`, asking only for `marrow.Core`, `marrow.Input`, and `marrow.WorldRead`:
+Marrow mods are written in **Blood**, where every required service is declared directly on the function signature. This mod sends your coordinates to chat when you press `F6`, asking only for `marrow.Input`, `marrow.Ui`, and `marrow.WorldRead`:
 
 ```blood
 namespace whereami
 
-pub fn on_client_tick() needs { marrow.Core, marrow.Input, marrow.WorldRead } {
+pub fn on_client_tick() needs { marrow.Input, marrow.Ui, marrow.WorldRead } {
     if !marrow.Input.key_just_pressed(marrow.KEY_F6) {
         return
     }
-    let pos: marrow.Vec3d = marrow.WorldRead.player_pos()
+    let pos: marrow.Vec3d = marrow.WorldRead.player_pos(marrow.LOCAL_PLAYER_ID)
     let x: i64 = std.f64.floor(pos.x).to_i64()
     let y: i64 = std.f64.floor(pos.y).to_i64()
     let z: i64 = std.f64.floor(pos.z).to_i64()
-    let _: bool = marrow.Core.send_chat("At ${x}, ${y}, ${z}")
+    let _: bool = marrow.Ui.send_chat("At ${x}, ${y}, ${z}")
 }
 ```
 
-SDK v2 splits host access across **11** capability-scoped services under `marrow`: `Core`, `Input`, `Assets`, `Net`, `Admin`, `UiV2`, `GpuV2`, `WorldRead`, `WorldWrite`, `Save`, and `DataV2`.
+SDK v3 splits host access across **11** capability-scoped services under `marrow`: `Core` (pure `Common`), `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`, `Save`, and `Data`.
 
 ## Honest status
 
@@ -142,7 +142,7 @@ The single `cli` binary exposes **41** commands (with **800/800** property check
 Requires Git, the [Blood](https://blood-lang.org/) toolchain ([`anomalyco/blood`](https://github.com/anomalyco/blood)), a JDK, and a C11 compiler (to build the native runtime library):
 
 - **Blood toolchain:** requires **`v0.0.19+`** from [`anomalyco/blood`](https://github.com/anomalyco/blood) (`v0.0.21+` recommended on Windows for the prebuilt `windows-x86_64` archive; prebuilt archives also cover Linux `x86_64` and macOS `arm64`; see [CI](.github/workflows/ci.yml) for the pinned version and `BLOOD_URL_WINDOWS` / `BLOOD_VERSION_WINDOWS` overrides).
-- **JDK:** `host/src/build-core.sh` / `.ps1` builds with **JDK 25** (full multi-release FFM + JNI JAR; optional JRE 8 runs Java 8 tests locally) or **JDK 8-24** (JNI-only JAR; pass `--jni-only` / `-JniOnly` or `MARROW_JNI_ONLY=1` to force it).
+- **JDK:** `host/src/build-core.sh` / `.ps1` requires **JDK 25** (`--release 25`, FFM only; set `MARROW_MC264_CP` to also compile `host/src/mc264` against unobfuscated Minecraft `26.4.1`).
 
 You can build from a local checkout below, or use [`site/public/install.ps1`](site/public/install.ps1) (Windows) / [`site/public/install.sh`](site/public/install.sh) (macOS/Linux) to install `marrow`, the SDK workspace tree, and built runtime/agent artifacts.
 
@@ -157,12 +157,12 @@ marrow build-host                        # build standalone Java host JARs
 marrow sdk install
 marrow new whereami
 marrow test whereami
-marrow fuse whereami -o pack.clot --compile # add --no-vessel-patches for an empty 0-patch MCPT1 table
+marrow fuse whereami -o pack.clot --mc 26.4.1 --compile
 marrow inspect pack.clot
 marrow dev whereami --game-dir ./run
 
-# 3. Install into PrismLauncher (1.7.10, 1.21.1, or 26.1.2)
-marrow install --prism --mc 1.7.10
+# 3. Install into PrismLauncher (26.4.1)
+marrow install --prism --mc 26.4.1
 
 # 4. Verify ABI, workspace DAG, snapshots, parity cases, and pixel diffs
 marrow check .

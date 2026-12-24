@@ -13135,7 +13135,7 @@ test "v99_rt_prewater_deferred_once_and_shutdown_lighting_reset" {
             // Shutdown calls bs_destroy_with_host and resets gpu.old_lighting_disabled to "0".
             rt_shutdown()
             let b_off: HostBridge = std.hot.box_take<HostBridge>(bh)
-            assert b_off.config.lookup("bloodstream.old_lighting_disabled") != .Some("1")
+            assert b_off.config.lookup("shader.old_lighting_disabled") != .Some("1")
             std.hot.box_put<HostBridge>(bh, move b_off)
             assert gl_api.mock_gl_is_balanced(mock)
             assert gl_api.mock_gl_is_clean(mock)

@@ -583,13 +583,13 @@ pub fn demo_mvmap() -> Vec<u8> fails { mappings.MvmapError } {
             "Tier 2",
             "`24`",
             "Higher-level engines, compilers, and ABI contracts",
-            "`manifest`, `save`, `craft`, `layout`, `mesh`, `content`, `combat`, `ai`, `net`, `noise`, `anim`, `schematic`, `particle`, `diag`, `portal`, `chunk`, `video`, `launcher`, `mappings`, `abi_vtable`, `patch`, `glsl`, `component`, `datapack`",
+            "`manifest`, `save`, `craft`, `layout`, `mesh`, `content`, `combat`, `ai`, `net`, `noise`, `anim`, `schematic`, `particle`, `diag`, `portal`, `chunk`, `video`, `launcher`, `abi_vtable`, `glsl`, `component`, `datapack`",
           ],
           [
             "Tier 3",
             "`9`",
             "Mod SDK, storage, GPU renderer, and world runtime",
-            "`marrow` (11-service capability-split mod SDK v2, 136 opcodes across `Core`, `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`, `Save`, `Data`, including `PortBus`, `Core.state_handle_{get,set}`, `Core.cfg_get_str`, `Core.event_context`, `Core.gui_screen_open/id`, `Core.camera_pose`, `WorldWrite.port_sync_state`, `WorldWrite.close_screen`, `Data.read_clot_section`, and `Gpu.mesh_upload_v32/unregister`; plus deprecated v1 compatibility wrappers), `storage`, `progress`, `worldgen`, `bot`, `importer`, `gpu`, `world_mirror`, `world_pool`",
+            "`marrow` (11-service capability-split mod SDK v3, 136 schema-generated opcodes across `Core`, `Input`, `Assets`, `Net`, `Admin`, `Ui`, `Gpu`, `WorldRead`, `WorldWrite`, `Save`, `Data`, with open `u64` `PortBus` domains, fail-loud `SdkError`, `state_claim`/`state_release`/`state_drop`, pure-`Common` `Core`, `Ui.gui_screen_open/id`/`set_clipboard`/`send_chat`, `Gpu.camera_pose`, and explicit `player_id` on `player_pos`/`player_dim`/`close_screen`), `storage`, `progress`, `worldgen`, `bot`, `importer`, `gpu`, `world_mirror`, `world_pool`",
           ],
           [
             "Tier 4",

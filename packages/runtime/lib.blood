@@ -4211,7 +4211,7 @@ priv fn rt_apply_shader_host_sync_out(mut core: RuntimeCore, mut b: HostBridge, 
         b.config.insert("bloodstream.source_kind", sk.clone())
     }
     if out.set_old_lighting_disabled is .Some(old_off) {
-        b.config.insert("bloodstream.old_lighting_disabled", if old_off { "1" } else { "0" })
+        b.config.insert("shader.old_lighting_disabled", if old_off { "1" } else { "0" })
     }
     if out.set_separate_ao is .Some(sep_ao) {
         b.config.insert("bloodstream.separate_ao", if sep_ao { "1" } else { "0" })
