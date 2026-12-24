@@ -2060,14 +2060,14 @@ priv fn prism_is_managed_marrow_prop(tok: str) -> bool {
 
 priv const PRISM_DEFAULT_STACK_ARG: str = "-Xss8m"
 
-priv const INSTALL_USAGE: str = "usage: marrow install --prism <1.7.10|1.21.1|26.1.2|dir> [--mc <ver>] [--create] [--create-flatworld <name>] [--prism-dir <dir>] [--name <inst>] [--agent-jar <path>] [--bridge-jar <path>] [--legacy-agent] [--dll <path>] [--mvmap <path>] [--pack <path.clot>] [--clot <path>] [--build-pack <mods_dir>] [--assets-from <jars_dir>]... [--merge-clot <path>]... [--sdk <dir>] [--shaderpacks <dir>] [--gamedir <dir>] [--patch-jvm-args] [--force] [--json] [--dry-run]"
+priv const INSTALL_USAGE: str = "usage: marrow install --prism <26.4.1|dir> [--mc <ver>] [--create] [--create-flatworld <name>] [--prism-dir <dir>] [--name <inst>] [--agent-jar <path>] [--bridge-jar <path>] [--legacy-agent] [--dll <path>] [--mvmap <path>] [--pack <path.clot>] [--clot <path>] [--build-pack <mods_dir>] [--assets-from <jars_dir>]... [--merge-clot <path>]... [--sdk <dir>] [--shaderpacks <dir>] [--gamedir <dir>] [--patch-jvm-args] [--force] [--json] [--dry-run]"
 
 priv const INSTALL_EXAMPLE: str = "example: marrow install --prism <dir> --mc <ver> --build-pack <mods_dir> [--assets-from <jars_dir>] [--merge-clot <path>] [--shaderpacks <dir>] [--sdk <dir>]"
 
 priv const INSTALL_NOTE: str = "note: attaches directly to unmodified vanilla Minecraft (standalone host, zero third-party loaders)"
 
 priv fn prism_is_supported_mc(v: str) -> bool {
-    launcher.is_mc_1_7_10(v) || v == "1.21.1" || v == "26.1.2"
+    launcher.is_mc_1_7_10(v) || v == "1.21.1" || v == "26.1.2" || v == "26.4.1"
 }
 
 priv fn prism_is_xss_arg(tok: str) -> bool {
@@ -3964,6 +3964,14 @@ test "cli_install_prism_1_21_1_dll_lwjgl_341_and_abs_jar" {
     assert fresh26.contains("\"cachedVersion\": \"3.4.1\"")
     assert !fresh26.contains("\"3.3.3\"")
     assert merge_mmc_pack_json(fresh26, "26.1.2") == fresh26
+
+    let fresh264: str = merge_mmc_pack_json("", "26.4.1")
+    assert fresh264.contains("\"uid\": \"org.lwjgl3\"")
+    assert fresh264.contains("\"version\": \"3.4.3-mojang\"")
+    assert fresh264.contains("\"cachedVersion\": \"3.4.3-mojang\"")
+    assert fresh264.contains("\"version\": \"26.4.1\"")
+    assert merge_mmc_pack_json(fresh264, "26.4.1") == fresh264
+    assert prism_is_supported_mc("26.4.1")
 
     let fresh17: str = merge_mmc_pack_json("", "1.7.10")
     assert fresh17.contains("\"uid\": \"org.lwjgl\"")

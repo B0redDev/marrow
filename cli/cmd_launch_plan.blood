@@ -176,6 +176,8 @@ pub fn default_suggested_lwjgl(version: str) -> str {
         launcher.LWJGL_1_7_10_VERSION
     } else if version == "1.21.1" {
         "3.3.3"
+    } else if version == "26.4.1" {
+        launcher.LWJGL_26_4_1_VERSION
     } else {
         launcher.LWJGL_JAVA25_VERSION
     }

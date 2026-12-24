@@ -7,6 +7,9 @@ namespace launcher
 /// Minimum LWJGL 3 version required under Java 24+ / Java 25 LTS (`JNI_VERSION_24`, `BLK-008`).
 pub const LWJGL_JAVA25_VERSION: str = "3.4.1"
 
+/// Default LWJGL 3 version required by PrismLauncher's `net.minecraft/26.4.1.json`.
+pub const LWJGL_26_4_1_VERSION: str = "3.4.3-mojang"
+
 /// Default LWJGL 2 version suggested by PrismLauncher's `net.minecraft/1.7.10.json`.
 pub const LWJGL_1_7_10_VERSION: str = "2.9.4-nightly-20150209"
 
