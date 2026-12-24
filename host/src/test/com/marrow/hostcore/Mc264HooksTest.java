@@ -79,6 +79,17 @@ public final class Mc264HooksTest {
             new VersionPolicy.Handshake(99, HostAbi.MC_26_4_1, 3, 0xABCDL)).code()), "NET_HANDSHAKE_ABI");
         check("NET_HANDSHAKE_ABI".equals(VersionPolicy.verifyHandshake(2, HostAbi.MC_26_4_1, 0xABCDL, hs).code()),
             "NET_HANDSHAKE_ABI server newer");
+        check(VersionPolicy.handshakeTimeoutTicks() == VersionPolicy.HANDSHAKE_TIMEOUT_TICKS, "default handshake timeout");
+        System.setProperty(VersionPolicy.PROP_HANDSHAKE_TIMEOUT_TICKS, "0");
+        try {
+            check(VersionPolicy.handshakeTimeoutTicks() == VersionPolicy.MIN_HANDSHAKE_TIMEOUT_TICKS, "handshake timeout clamped");
+        } finally {
+            System.clearProperty(VersionPolicy.PROP_HANDSHAKE_TIMEOUT_TICKS);
+        }
+        check(!VersionPolicy.isHandshakeExpired(199L, 200L) && VersionPolicy.isHandshakeExpired(200L, 200L), "handshake expiry");
+        VersionPolicy.Verdict to = VersionPolicy.handshakeTimeoutVerdict(HostAbi.MC_26_4_1, 0xABCDL);
+        check("NET_HANDSHAKE_TIMEOUT".equals(to.code()) && to.message().contains("26.4.1") && to.message().contains("0x000000000000abcd"),
+            "NET_HANDSHAKE_TIMEOUT verdict");
     }
 
     private static void testDecodeBlocksFromMcnt() {

@@ -120,6 +120,8 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
     private volatile boolean marrowScreenOpen;
     private int lastFbWidth;
     private int lastFbHeight;
+    private final java.util.concurrent.ConcurrentHashMap<java.util.UUID, Long> pendingHandshakes =
+        new java.util.concurrent.ConcurrentHashMap<>();
 
     public Mc264Adapter(HostCoreRuntime runtime) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
@@ -1240,6 +1242,9 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
             return;
         }
         ad.server = srv;
+        if (srv != null && !ad.pendingHandshakes.isEmpty()) {
+            ad.sweepExpiredHandshakes(srv);
+        }
         if (ad.runtime.isInitialized() && ad.runtime.activeHooksMask() != 0L) {
             ad.streamEntityMirror(srv);
         }
@@ -1261,6 +1266,7 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         }
         ad.runtime.onWorldSave(srv != null ? srv.getWorldPath(LevelResource.ROOT) : null);
         ad.runtime.onServerStop();
+        ad.pendingHandshakes.clear();
         ad.transientToMcId.clear();
         ad.damageTypeByHash = null;
         ad.server = null;
@@ -1305,12 +1311,22 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
             VersionPolicy.Verdict v = VersionPolicy.verifyHandshake(
                 ad.runtime.mcVersion(), ad.runtime.requiredPackHash(), hs
             );
-            if (!v.ok()) {
+            if (v.ok()) {
+                if (listener instanceof ServerGamePacketListenerImpl game && game.player != null) {
+                    ad.pendingHandshakes.remove(game.player.getUUID());
+                }
+            } else {
                 ad.runtime.diagnostics().warn(v.code(), v.message());
                 if (listener != null) {
                     listener.disconnect(net.minecraft.network.chat.Component.literal(v.message()));
                 }
             }
+            return true;
+        }
+        if (listener instanceof ServerGamePacketListenerImpl game
+            && game.player != null
+            && ad.pendingHandshakes.containsKey(game.player.getUUID())) {
+            // Drop C2S mod payloads until the client passes marrow:handshake.
             return true;
         }
         long senderId = listener instanceof ServerGamePacketListenerImpl game ? game.player.getId() : 0L;
@@ -1385,7 +1401,13 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
             ad.runtime.ensureServerInitialized();
         }
         if (player.connection != null) {
-            byte[] frame = VersionPolicy.encodeHandshake(ad.runtime.mcVersion(), ad.runtime.requiredPackHash());
+            long reqHash = ad.runtime.requiredPackHash();
+            if (reqHash != 0L) {
+                MinecraftServer srv = ad.server;
+                long nowTick = srv != null ? Integer.toUnsignedLong(srv.getTickCount()) : 0L;
+                ad.pendingHandshakes.put(player.getUUID(), nowTick + VersionPolicy.handshakeTimeoutTicks());
+            }
+            byte[] frame = VersionPolicy.encodeHandshake(ad.runtime.mcVersion(), reqHash);
             player.connection.send(new ClientboundCustomPayloadPacket(
                 new MarrowPayload(MarrowPayload.typeFor(VersionPolicy.HANDSHAKE_CHANNEL), frame)
             ));
@@ -1399,8 +1421,32 @@ public final class Mc264Adapter implements HostCoreRuntime.ServerCommandListener
         if (ad == null || player == null) {
             return;
         }
+        ad.pendingHandshakes.remove(player.getUUID());
         ad.pushPlayerEvent(HostAbi.EV_PLAYER_LEAVE, player);
         ad.runtime.dispatchIfActive(HostAbi.HOOK_PLAYER_LEAVE);
+    }
+
+    private void sweepExpiredHandshakes(MinecraftServer srv) {
+        long nowTick = Integer.toUnsignedLong(srv.getTickCount());
+        long reqHash = runtime.requiredPackHash();
+        if (reqHash == 0L) {
+            pendingHandshakes.clear();
+            return;
+        }
+        var it = pendingHandshakes.entrySet().iterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            if (!VersionPolicy.isHandshakeExpired(nowTick, entry.getValue())) {
+                continue;
+            }
+            it.remove();
+            ServerPlayer p = srv.getPlayerList() != null ? srv.getPlayerList().getPlayer(entry.getKey()) : null;
+            if (p != null && p.connection != null) {
+                VersionPolicy.Verdict v = VersionPolicy.handshakeTimeoutVerdict(runtime.mcVersion(), reqHash);
+                runtime.diagnostics().warn(v.code(), v.message());
+                p.connection.disconnect(net.minecraft.network.chat.Component.literal(v.message()));
+            }
+        }
     }
 
     private void pushPlayerEvent(int kind, ServerPlayer player) {

@@ -166,6 +166,7 @@ Players must be able to keep their own `.Client`-only mods (HUDs, shaders, zoom,
   - Client responds with its own `MHS1` (and checks the server's `MHS1` for clear client-side diagnostics).
   - If the server's `required_pack_hash == 0` (server-only mods), any client on the same `mc_code` and `net_abi` is allowed.
   - Otherwise, the server verifies `mc_code`, `net_abi`, and `required_pack_hash` and disconnects on mismatch with the exact message from Section 8.
+  - While a player's `MHS1` reply is pending (when `required_pack_hash != 0`), the server drops any other incoming Marrow C2S custom payload from that player and disconnects the player with `NET_HANDSHAKE_TIMEOUT` if no valid reply arrives within `200` server ticks (10 s at 20 TPS; configurable via `-Dmarrow.handshakeTimeoutTicks`, clamped to `>= 20`). This cleanly rejects vanilla clients without Marrow.
 
 ## 8. Canonical Rejection Codes and Messages
 
@@ -182,16 +183,29 @@ Every version mismatch must fail closed with one plain, human-readable message s
 | `NET_HANDSHAKE_MC` | `VersionPolicy.verifyHandshake` | `Incompatible Minecraft version: server is <srv_mc>, client is <cli_mc>.` |
 | `NET_HANDSHAKE_ABI` | `VersionPolicy.verifyHandshake` | `Incompatible Marrow network protocol: server is v<srv_abi>, client is v<cli_abi>. Update Marrow to match the server.` |
 | `NET_HANDSHAKE_PACK` | `VersionPolicy.verifyHandshake` | `Incompatible modpack: server requires pack <srv_hash>, client has <cli_hash>. Client-only mods are ignored; sync your instance to the server's modpack.` |
+| `NET_HANDSHAKE_TIMEOUT` | `VersionPolicy.handshakeTimeoutVerdict` | `This server requires Marrow <ver> (Minecraft <srv_mc>) and modpack <srv_hash>. Install Marrow from https://marrowmc.com to join.` |
 
 ## 9. Atomic Release Pipeline (`.github/workflows/release.yml`)
 
 Every `v*` tag push runs `.github/workflows/release.yml`:
-1. **Verify version:** Confirms tag `vX.Y.Z` matches `wire.MARROW_VERSION` (fails fast if someone forgot to bump it).
+1. **Verify version and changelog (fail-closed):** Confirms tag `vX.Y.Z` matches `wire.MARROW_VERSION` and `VersionPolicy.MARROW_VERSION`, and extracts and validates the mandatory `## YYYY-MM-DD vX.Y.Z` entry from `site/content/docs/changelog.md` (Section 9.1). Fails fast if missing, empty, or malformed.
 2. **Build host JARs (with `com.marrow.mc264` bundled):** Downloads the official Mojang `26.4.1` `client.jar` (verified against SHA-1 `c51ee711a01fe08367403248f57ab6be85b372ac`) and compile-only libraries from Mojang's version manifest into a scratch directory (never committed or redistributed), runs `host/src/build-core.sh` with `MARROW_MC264_CP`, validates both JARs, and confirms `com/marrow/mc264/Mc264Adapter.class` is inside `marrow-agent-core.jar`.
 3. **Build native CLI + runtime (`--opt=2`):** Matrix across `linux-x86_64`, `macos-arm64`, and `windows-x86_64` using the pinned Blood toolchain (`0.0.19`). Packages `marrow-<tag>-<target>.{tar.gz,zip}` containing `bin/marrow(.exe)` and `lib/<runtime-lib>`.
 4. **Package SDK and metadata:** Produces `marrow-sdk-<tag>.tar.gz`, `marrow-agent-core.jar`, `marrow-bridge-core.jar`, `release.json`, and `SHA256SUMS`.
-5. **Publish GitHub Release:** Marks tags containing `-` as prerelease; stable tags become `releases/latest`.
+5. **Publish GitHub Release:** Uploads the extracted changelog entry via `--notes-file` on both `gh release create` and `gh release edit` (title `vX.Y.Z`). Marks tags containing `-` as prerelease; stable tags become `releases/latest`.
 6. **Sync docs and registry:** Update `MarrowMC/registry/runtime.json` with the new release entry and dispatch `site.yml` so `marrowmc.com/docs`, `install.{sh,ps1}`, and `llms.txt` match the exact same `stable` release.
+
+### 9.1 Mandatory Release Changelogs (Hard Rule)
+
+Every release (stable, beta, or rc) MUST have curated, human-readable changelog notes written in `site/content/docs/changelog.md` before tagging and uploaded to the GitHub Release body. Never publish a release with empty notes, a one-line boilerplate string, or a raw `git log` dump.
+
+Format (modeled on OpenCode's release changelogs; single source of truth for both `marrowmc.com/docs/changelog` and GitHub Releases):
+- **Heading in `site/content/docs/changelog.md`:** `## YYYY-MM-DD vX.Y.Z` (newest first, matching Bloodline's changelog timeline).
+- **Heading levels inside the entry:** Use `###` for `Highlights`, `Breaking changes`, and area sections, and `####` for `Improvements` and `Bug fixes`. Never use `#` or `##` inside the release body.
+- **`### Highlights`:** 2 to 5 user-visible changes worth telling people about, ordered by user impact (omit if nothing qualifies; never pad). Write each bullet as `- **Title Case Title**: One or two plain sentences in second person about what you can now do and why it matters. ([#123](...))`. Name exact commands, flags, or APIs; avoid vague words like "better". Every highlight must also appear in a detailed section below.
+- **Area sections (omit empty ones and purely internal/CI/test-only noise):** `### Breaking changes` (when applicable), `### Core & Runtime`, `### SDK`, `### Host`, `### Renderer`, `### CLI & Installers`, `### Site & Docs`. Group `#### Improvements` and `#### Bug fixes` separately inside each area.
+- **Links and attribution:** Link every bullet to its PR (`[#123](...)`) or commit (`[\`abc1234\`](...)`). Thank external community contributors in the detailed sections (`Thanks [@handle](https://github.com/handle).`), never in `Highlights`, and never thank core maintainers or AI tools.
+- **Style and hygiene:** Plain, concise prose, verified against actual diffs (not commit titles alone). No em dashes (U+2014), no `TODO`/`TBD` placeholders, and no model IDs or codenames. End with `**Full Changelog**: https://github.com/MarrowMC/marrow/compare/<prev>...<tag>`.
 
 ## 10. Rollout Status
 

@@ -39,6 +39,13 @@ public final class VersionPolicy {
     public static final int HANDSHAKE_MAGIC = 0x3153_484D;
     public static final int HANDSHAKE_BYTES = 24;
 
+    /** Default server ticks (10 s at 20 TPS) to wait for a client {@code MHS1} reply when mods are required. */
+    public static final int HANDSHAKE_TIMEOUT_TICKS = 200;
+    /** Minimum allowed {@code MHS1} reply timeout in server ticks (1 s at 20 TPS). */
+    public static final int MIN_HANDSHAKE_TIMEOUT_TICKS = 20;
+    /** System property overriding {@link #HANDSHAKE_TIMEOUT_TICKS} (clamped to {@code >= 20}). */
+    public static final String PROP_HANDSHAKE_TIMEOUT_TICKS = "marrow.handshakeTimeoutTicks";
+
     /** System property allowing an explicit world downgrade for manual recovery. */
     public static final String PROP_ALLOW_WORLD_DOWNGRADE = "marrow.allowWorldDowngrade";
 
@@ -301,6 +308,28 @@ public final class VersionPolicy {
             );
         }
         return Verdict.OK;
+    }
+
+    /** Returns the configured {@code MHS1} reply timeout in server ticks (clamped to {@code >= 20}). */
+    public static int handshakeTimeoutTicks() {
+        int raw = Integer.getInteger(PROP_HANDSHAKE_TIMEOUT_TICKS, HANDSHAKE_TIMEOUT_TICKS);
+        return Math.max(MIN_HANDSHAKE_TIMEOUT_TICKS, raw);
+    }
+
+    /** Returns {@code true} once {@code nowTick} has reached or passed {@code deadlineTick}. */
+    public static boolean isHandshakeExpired(long nowTick, long deadlineTick) {
+        return nowTick >= deadlineTick;
+    }
+
+    /** Builds the {@code NET_HANDSHAKE_TIMEOUT} disconnect verdict for clients that never reply to {@code MHS1}. */
+    public static Verdict handshakeTimeoutVerdict(int serverMcCode, long serverRequiredPackHash) {
+        return new Verdict(
+            "NET_HANDSHAKE_TIMEOUT",
+            "This server requires Marrow " + MARROW_VERSION
+                + " (Minecraft " + formatMc(serverMcCode) + ") and modpack "
+                + hex64(serverRequiredPackHash)
+                + ". Install Marrow from https://marrowmc.com to join."
+        );
     }
 
     private static int parseIntField(Pattern p, String raw) {
