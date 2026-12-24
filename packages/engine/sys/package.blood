@@ -3,14 +3,13 @@ Package {
     caps: []
     test_caps: [.Env, .Fs, .Process]
     ffi: Ffi {
-        symbols: ["msys_*", "Java_com_marrow_*"]
+        symbols: ["msys_*"]
         common: Link {
             c_sources: [
                 "c/gl_dispatch.c",
                 "c/dynload.c",
                 "c/mmap_file.c",
                 "c/ipc_win_posix.c",
-                "c/jni_bridge.c",
                 "c/worker_pool.c",
             ]
         }

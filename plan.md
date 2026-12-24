@@ -48,7 +48,7 @@ Use the move to Minecraft `26.4.1` to remove five full problem classes before ex
   - Build `com.marrow.mc264` with `javac --release 25` directly against `26.4.1`: plain typed `MarrowBlock`, `MarrowItem`, `MarrowBlockItem`, `MarrowPayload`, `Mc264Hooks` (via `ClassFileHooker`), and `Mc264Adapter`.
   - Retire `ProxyBlockFactory`, `ProxyItemFactory`, `ProxyEntityFactory`, `MinecraftAdapter26`, `SymbolTable`, and `MVMAP` once `Mc264Adapter` reaches parity with the active host contract.
   - Exit check: `com.marrow.mc264` compiles cleanly with zero reflection against `26.4.1`, passes `ClassFile.verify` on every hooked class in the real `26.4.1` JAR, and passes host tests.
-- [ ] **M1.4 Remove dead JNI exports from Blood and C shims.**
+- [x] **M1.4 Remove dead JNI exports from Blood and C shims.**
   - Remove `packages/runtime/jni_exports.blood` and unused `Java_com_marrow_*` C11 JNI bridge code.
   - Exit check: C11 strict syntax check passes and `runtime` checks/builds cleanly.
 

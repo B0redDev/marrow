@@ -325,8 +325,7 @@ static void msys_wp_unpin(struct MsysWpPool *p) {
     msys_wp_unlock(&g_wp_reg_lock);
 }
 
-static void msys_wp_run_worker(struct MsysWpPool *p) {
-    g_tls_current_pool = p;
+int32_t msys_wp_thread_enter(void) {
     msys_wp_lock(&g_wp_reg_lock);
     int32_t (*enter_fn)(void) = g_wp_thread_enter_fn;
     int need_enter_resolve = (enter_fn == NULL && !g_wp_enter_fn_checked);
@@ -342,9 +341,33 @@ static void msys_wp_run_worker(struct MsysWpPool *p) {
         enter_fn = g_wp_thread_enter_fn;
         msys_wp_unlock(&g_wp_reg_lock);
     }
-    if (enter_fn) {
-        (void)enter_fn();
+    return enter_fn ? enter_fn() : 0;
+}
+
+void msys_wp_thread_leave(void) {
+    msys_wp_lock(&g_wp_reg_lock);
+    void (*exit_fn)(void) = g_wp_thread_exit_fn;
+    int need_resolve = (exit_fn == NULL && !g_wp_exit_fn_checked);
+    msys_wp_unlock(&g_wp_reg_lock);
+    if (need_resolve) {
+        void (*resolved)(void) = NULL;
+        msys_wp_resolve_self_sym("blood_thread_leave", &resolved, sizeof(resolved));
+        msys_wp_lock(&g_wp_reg_lock);
+        if (!g_wp_exit_fn_checked && g_wp_thread_exit_fn == NULL) {
+            g_wp_thread_exit_fn = resolved;
+        }
+        g_wp_exit_fn_checked = 1;
+        exit_fn = g_wp_thread_exit_fn;
+        msys_wp_unlock(&g_wp_reg_lock);
     }
+    if (exit_fn) {
+        exit_fn();
+    }
+}
+
+static void msys_wp_run_worker(struct MsysWpPool *p) {
+    g_tls_current_pool = p;
+    (void)msys_wp_thread_enter();
     msys_wp_lock(&p->lock);
     for (;;) {
         while (p->queued == 0u && !p->stopping) {
@@ -377,24 +400,7 @@ static void msys_wp_run_worker(struct MsysWpPool *p) {
     msys_wp_unlock(&p->lock);
     g_tls_current_pool = NULL;
 
-    msys_wp_lock(&g_wp_reg_lock);
-    void (*exit_fn)(void) = g_wp_thread_exit_fn;
-    int need_resolve = (exit_fn == NULL && !g_wp_exit_fn_checked);
-    msys_wp_unlock(&g_wp_reg_lock);
-    if (need_resolve) {
-        void (*resolved)(void) = NULL;
-        msys_wp_resolve_self_sym("blood_thread_leave", &resolved, sizeof(resolved));
-        msys_wp_lock(&g_wp_reg_lock);
-        if (!g_wp_exit_fn_checked && g_wp_thread_exit_fn == NULL) {
-            g_wp_thread_exit_fn = resolved;
-        }
-        g_wp_exit_fn_checked = 1;
-        exit_fn = g_wp_thread_exit_fn;
-        msys_wp_unlock(&g_wp_reg_lock);
-    }
-    if (exit_fn) {
-        exit_fn();
-    }
+    msys_wp_thread_leave();
 }
 
 #ifdef _WIN32

@@ -69,19 +69,19 @@ pub struct RuntimeWorkerPool {
 /// Latches Blood's cross-thread-safe slab-free path before spawning raw OS worker threads.
 ///
 /// Leaving two small slab-backed `Vec<u8>` buffers live across `blood_thread_leave` (via
-/// `msys_jni_thread_leave` in `--cdylib` builds) triggers `slab_abandon` ->
+/// `msys_wp_thread_leave` in `--cdylib` builds) triggers `slab_abandon` ->
 /// `rt_latch_slow_free()` so small blocks (`<= 64 B`) freed on a different thread are never
 /// spliced into another thread's TLS free list.
 priv fn worker_pool_latch_mt_allocator() needs { sys.SysC } {
-    sys.SysC.msys_jni_thread_leave(0u64, 0u64)
+    sys.SysC.msys_wp_thread_leave()
     let pin0: Vec<u8> = Vec.with_capacity<u8>(16u64)
     pin0.push(1u8)
     let pin1: Vec<u8> = Vec.with_capacity<u8>(48u64)
     pin1.push(2u8)
-    sys.SysC.msys_jni_thread_leave(0u64, 0u64)
+    sys.SysC.msys_wp_thread_leave()
     let keep: u64 = (pin0[0u64] ^ pin1[0u64]).to_u64()
     let _: u64 = std.u64.black_box(keep)
-    let _: i32 = sys.SysC.msys_jni_thread_enter(0u64, 0u64)
+    let _: i32 = sys.SysC.msys_wp_thread_enter()
 }
 
 /// Clamps a requested worker thread count into `0` (auto-detect) or
