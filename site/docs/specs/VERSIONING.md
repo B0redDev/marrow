@@ -1,0 +1,207 @@
+# Marrow Versioning, Release Channels, and Compatibility Spec
+
+Status: **Canonical (permanent policy starting at `v0.3.1`)**
+Applies to: `MarrowMC/marrow`, `MarrowMC/registry`, the Marrow launcher, `marrowmc.com`, and all `MarrowMC/*` and third-party mods and modpacks.
+
+## 1. Core Principle: Three Independent Axes
+
+Legacy Minecraft loaders break every mod on every Mojang release because mods compile directly against `net.minecraft.*`. Marrow mods compile only against `namespace marrow` (the capability-split Blood SDK).
+
+Marrow therefore separates three things that change at different speeds:
+
+| Layer | Artifacts | Version format | What bumps it |
+|---|---|---|---|
+| **Marrow Core & SDK** | `marrow` CLI, `marrow.dll`/`.dylib`/`.so`, `packages/sdk`, `marrow-bridge-core.jar`, `marrow-agent-core.jar` (core) | Strict SemVer (`0.3.1`, `1.0.0`), Git tag `vX.Y.Z` | Marrow features, bug fixes, or SDK/ABI breaks |
+| **MC Host Adapter** | `com.marrow.mc<ver>` (`~2,800` LOC typed Java 25, `java.lang.classfile`) | `<mc>+<rev>` (for example `26.4.1+1`, `27.1+1`) | Mojang releases or host-hook fixes |
+| **Instance / Modpack** | `marrow.lock.json` and `<world>/.marrow/pack.lock.json` | Exact pinned tuple (`mc`, `marrow`, `host`, `blood`, mod BLAKE3 digests) | Only an explicit user or pack-author update |
+
+**Rule:** Never fork the 66-package Blood engine per Minecraft drop, and never silently upgrade an existing instance's Minecraft version or Marrow major/minor version.
+
+## 2. Version Numbers and Immutability
+
+### 2.1 Marrow Core & SDK (SemVer 2.0.0)
+- **Single source of truth:** `wire.MARROW_VERSION` (in `packages/core/wire/lib.blood`), mirrored by `cli.CLI_VERSION` and `HostCoreRuntime.MARROW_VERSION` (via `VersionPolicy`).
+- **Git tags:** `vMAJOR.MINOR.PATCH` for stable releases, `vMAJOR.MINOR.PATCH-beta.N` (or `-rc.N`) for prereleases.
+- **Immutability:** Once a tag is published as a GitHub Release, never move or overwrite it. Fix mistakes by shipping the next patch tag. (The unreleased, broken pre-spec `v0.3.0` tag is removed once before cutting `v0.3.1`.)
+- **Pre-`1.0` (`0.x.y`):**
+  - `0.x.Z` (patch): bug fixes, security fixes, and non-breaking improvements. Never renumbers existing opcodes or breaks `marrow.blood` / `.clot` compatibility.
+  - `0.X.0` (minor): may include breaking SDK or ABI changes; bumps `ABI_VTABLE_VERSION` whenever `.bmod` binary compatibility changes.
+- **`1.0.0` and later:**
+  - `X.y.Z` (patch): backwards-compatible bug, crash, dupe, and security fixes only. Never changes worldgen output.
+  - `X.Y.0` (minor): backwards-compatible additions only. Opcodes are strictly append-only at the end of each service.
+  - `X.0.0` (major): breaking SDK, ABI, `.clot`, or network protocol changes.
+
+### 2.2 Release Channels
+- **`stable` (default):** Latest non-prerelease `vX.Y.Z` GitHub Release. Used by `install.sh`, `install.ps1`, the Marrow launcher, `marrowmc.com/docs`, and `marrowmc.com/llms.txt`.
+- **`beta` (opt-in):** Latest `vX.Y.Z-beta.N` / `-rc.N` prerelease for mod authors and testers ahead of a minor/major release.
+- **`nightly` (opt-in):** Builds directly from `main` HEAD (`MARROW_CHANNEL=nightly` or `--channel nightly` / `-Channel nightly`). Never the default for players or setup guides.
+
+### 2.3 Minecraft Support Tracks (Two-Track Policy)
+Mojang ships multiple game drops per year. Marrow does not maintain a branch for every historical drop.
+- **`latest` track:** Tracks the newest stable Minecraft Java Edition release (currently `26.4.1`, JDK 25, `DataVersion = 5141`, resource pack format `104`, data pack format `129`, LWJGL `3.4.3-mojang`). All new features land here.
+- **`lts` track:** At most one designated anchor drop per year (the drop major modpacks settle on). When the next drop moves `main` forward, the anchor receives a `release/x.y` branch for crash, dupe, and security fixes only. No new features and no breaking changes.
+- **Older drops:** The ~2,800-LOC `com.marrow.mc<ver>` adapter may be maintained by the community against a compatible `HostAbi`. Pre-v3 `1.7.10`, `1.21.1`, and `26.1.2` (Java 8, JNI, `MVMAP`, `MCPT1`) remain frozen on `archive/legacy-multi-version`.
+- **Adapter packaging:** While `26.4.1` is the sole active release, `com.marrow.mc264` is compiled and bundled straight into `marrow-agent-core.jar`. When `27.1` lands, split each adapter into its own `marrow-host-<mc>.jar` under `hosts/<mc>-<rev>/` speaking the same `HostAbi`.
+
+### 2.4 Binary ABIs and Schema Fingerprints
+- **Host ABI (Java <-> `marrow.dll`):** `wire.ABI_VERSION` (`1`) and `HostAbi.ABI_SCHEMA_HASH` (64-bit `xxh64` from `packages/core/wire/abi_schema.blood`). Verified on `HostCoreRuntime.init()`.
+- **`.bmod` Vtable ABI (`marrow.dll` <-> `.bmod`):** `abi_vtable.ABI_VTABLE_VERSION` (`3`, matching `manifest` `BMOD_ABI_VERSION_CONST = 3` in both `bmod_entry(0, 0, 0)` and `BMOD_HEADER_BYTES` offset `4`).
+- **SDK Schema Hash:** `marrow.SDK_SCHEMA_HASH` (64-bit FNV-1a generated by `marrow abi-gen --out-sdk-opcodes` from `packages/core/wire/sdk_schema.blood`).
+  - During `0.x`: `loader.blood` queries `bmod_entry(BMOD_OP_ABI_VER, 1, 0)` and requires an exact 63-bit match (`SDK_SCHEMA_HASH & 0x7FFF_FFFF_FFFF_FFFF`).
+  - At `1.0.0+`: replace exact equality with append-only `(abi_major, abi_minor)` and per-service prefix checks (`mod.major == host.major && mod.minor <= host.minor`) so a `1.0` `.bmod` loads cleanly on `1.1+` without recompiling, while a `1.2` `.bmod` fails loudly on `1.0`.
+- **Network Handshake ABI:** `NET_ABI_VERSION = 1` on channel `marrow:handshake`.
+- **Blood Toolchain Pin:** Every Marrow release pins one exact Blood compiler version in `release.json` and `MarrowMC/registry/runtime.json` (currently `0.0.19`). Players running prebuilt releases never need Blood, Clang, or Git installed.
+
+## 3. Mod Manifests (`marrow.blood`)
+
+Mods declare their own SemVer `version`, a Marrow SDK SemVer requirement `sdk`, and a Minecraft constraint `mc`:
+
+```blood
+Mod {
+    id: "my_mod"
+    name: "My Mod"
+    version: "0.1.0"
+    sdk: "^0.3.1"
+    side: .Both
+    mc: ["26.4.1"]
+    caps: [.WorldRead]
+    hooks: [.Init, .ServerTick]
+    deps: []
+}
+```
+
+- **`sdk`:** SemVer requirement string parsed by `packages/core/semver` (for example `"^0.3.1"`, `">=0.3.1, <0.4.0"`, `"^1.0.0"`). Optional during the `0.3.x` transition (empty string skips the check); required by `marrow new` and `MarrowMC/registry` submissions. Checked by `manifest.check_sdk_compat` before compiling or fusing so an incompatible mod fails immediately with one clear message instead of dozens of compiler errors.
+- **`mc`:** List of exact Minecraft versions or SemVer ranges (`["26.4.1"]`, `[">=26.4.1"]`, or `["*"]` for pure-SDK mods with no version-specific vanilla content, datapack format, or worldgen assumptions).
+- **Modpacks (`kind: .Pack`):** Always pin exact `mc`, `marrow`, `host`, `blood`, and per-mod versions plus BLAKE3 digests in `marrow.lock.json`.
+
+## 4. Side-by-Side On-Disk Layout (`rustup` Model)
+
+A player must be able to run a `26.4.1` pack on Marrow `0.3.1` and a `27.3` pack on Marrow `1.4.0` on the same machine without either overwriting the other.
+
+Root `$MARROW_HOME` (`%LOCALAPPDATA%\marrow` on Windows, `$HOME/.local/share/marrow` on macOS/Linux):
+
+```text
+$MARROW_HOME/
+  runtimes/
+    0.3.1/
+      bin/marrow(.exe)
+      lib/marrow.dll | libmarrow.dylib | libmarrow.so
+      lib/marrow-agent-core.jar
+      lib/marrow-bridge-core.jar
+      sdk/                      # optional, for mod authors / source builds
+      release.json              # version, mc, blood, abi, sdk_schema_hash, sha256
+  hosts/
+    26.4.1-1/                   # used once adapters split from agent-core at 27.1
+  toolchains/
+    blood-0.0.19/               # managed by launcher / source-build workflows
+  store/                        # content-addressed BLAKE3 mod & asset layers
+  lib/                          # active default stable runtime (copied from runtimes/<ver>/lib)
+  sdk/                          # active default stable SDK (copied from runtimes/<ver>/sdk)
+```
+
+- `install.sh` and `install.ps1` always write into `runtimes/<version>/` first and then refresh the active default `bin/`, `lib/`, and `sdk/` (skipping the default swap when `MARROW_NO_DEFAULT=1`).
+- Each launcher/Prism instance points `-javaagent:` and `-Dmarrow.dll=` at its pinned runtime (or its own `<instance>/marrow/` copy) and never mutates another instance.
+
+## 5. `.clot` Metadata Subtable (`MMET` v1)
+
+Because `MVMAP` was removed on unobfuscated `26.4.1`, every fused `.clot` writes a canonical `MMET` subtable inside `SECT_BIN_TABLES` (slot `5`).
+
+- **FourCC:** `MMET` (`0x5445_4D4D` little-endian).
+- **Layout (48-byte little-endian header + UTF-8 version string):**
+
+| Offset | Size | Field | Meaning |
+|---:|---:|---|---|
+| `0` | `4` | `magic` | `0x5445_4D4D` (`"MMET"`) |
+| `4` | `4` | `format_version` | `1` |
+| `8` | `4` | `mc_code` | Packed `major*10000 + minor*100 + patch` (for example `260401`); `0` = version-independent asset/tag-only pack |
+| `12` | `4` | `bmod_abi_version` | `ABI_VTABLE_VERSION` (`3`) |
+| `16` | `4` | `sdk_version` | `marrow.SDK_VERSION` (`3`) |
+| `20` | `4` | `net_abi_version` | `1` |
+| `24` | `8` | `sdk_schema_hash` | `marrow.SDK_SCHEMA_HASH` |
+| `32` | `8` | `required_pack_hash` | Deterministic 64-bit hash over `.Both` mod `(id, version)` pairs (sorted) and `MCNT` bytes; excludes `.Client`-only and `.Server`-only mods |
+| `40` | `4` | `world_data_version` | Minecraft `DataVersion` (`5141` for `26.4.1`; `0` if unknown/agnostic) |
+| `44` | `4` | `marrow_ver_len` | Byte length of `marrow_version` (`0..=64`) |
+| `48` | `N` | `marrow_version` | UTF-8 SemVer string (for example `"0.3.1"`) |
+
+- `marrow fuse` emits `MMET` on every fused pack and strips any stale `MMET` when merging external `.clot` images.
+- `marrow inspect` reads `MMET` to print `mc`, `marrow`, `bmod_abi`, `sdk_schema_hash`, and `required_pack_hash`.
+- `HostCoreRuntime.mountClots` reads `MMET` before mounting and refuses any `.clot` whose non-zero `mc_code` does not match the running Minecraft version (or whose `bmod_abi_version` does not match when a `.bmod` is present).
+
+## 6. World Saves, Worldgen, and Downgrade Protection
+
+- **No numeric IDs in saves:** `MCNT` assigns `defId = baseDefIndex + i`, which shifts when mods are added or removed. Mods and core MUST persist `xxh64("ns:path")` and `save.SchemaPlan` versions, never raw `defId`, `mod_slot`, or numeric `BlockState` IDs.
+- **Worldgen stability:** Patch releases (`x.y.Z`) of Marrow or a modpack MUST NOT alter noise, biome, or structure output for an existing seed. Breaking worldgen changes require a minor/major bump and must stay opt-in for existing worlds.
+- **World lock snapshot (`<world>/.marrow/pack.lock.json`):** Written atomically (temp file + replace) on `HostCoreRuntime.onWorldSave`:
+  ```json
+  {
+    "schema": 1,
+    "mc": "26.4.1",
+    "mc_code": 260401,
+    "world_data_version": 5141,
+    "marrow_version": "0.3.1",
+    "host_abi": 1,
+    "bmod_abi": 3,
+    "required_pack_hash": "0x0000000000000000",
+    "clots": ["pack.clot"]
+  }
+  ```
+- **Checks on `HostCoreRuntime.onWorldLoad`:**
+  1. **Downgrade (`saved.mc_code > current.mc_code` or `saved.world_data_version > current.world_data_version`):** Refused with `WORLD_DOWNGRADE_REFUSED` (throws `IllegalStateException` and logs to `HostDiagRing`) unless `-Dmarrow.allowWorldDowngrade=true` is explicitly set.
+  2. **Upgrade (`saved.mc_code < current.mc_code` or `saved.world_data_version < current.world_data_version`):** Logs `WORLD_UPGRADE_DETECTED` warning. The launcher must prompt for a backup before upgrading an instance's Minecraft version.
+  3. **Pack change (`saved.required_pack_hash != current.required_pack_hash`, both non-zero):** Logs `WORLD_PACK_CHANGED` warning showing both hashes so removed or changed content mods are visible immediately.
+
+## 7. Multiplayer Server-Join Handshake (`marrow:handshake` v1)
+
+Players must be able to keep their own `.Client`-only mods (HUDs, shaders, zoom, performance, recipe viewers) while mismatched content or protocol versions fail cleanly with an actionable message.
+
+- **Channel:** `marrow:handshake`
+- **Frame (24 bytes, little-endian):**
+  - `0..4`: `magic = 0x3153_484D` (`"MHS1"`)
+  - `4..8`: `net_abi = 1`
+  - `8..12`: `mc_code` (for example `260401`)
+  - `12..16`: `bmod_abi` (for example `3`)
+  - `16..24`: `required_pack_hash` (XOR/mixed `required_pack_hash` across mounted `.clot`s; `0` when the server has no `.Both` content mods)
+- **Flow:**
+  - Server sends `MHS1` to the joining `ServerPlayer` (or verifies the client's `MHS1` reply on `marrow:handshake`).
+  - Client responds with its own `MHS1` (and checks the server's `MHS1` for clear client-side diagnostics).
+  - If the server's `required_pack_hash == 0` (server-only mods), any client on the same `mc_code` and `net_abi` is allowed.
+  - Otherwise, the server verifies `mc_code`, `net_abi`, and `required_pack_hash` and disconnects on mismatch with the exact message from Section 8.
+
+## 8. Canonical Rejection Codes and Messages
+
+Every version mismatch must fail closed with one plain, human-readable message stating **what was rejected, what you have, what is required, and how to fix it**:
+
+| Code | Where | Message shape |
+|---|---|---|
+| `MOD_SDK_MISMATCH` | `marrow build` / `fuse` | `mod '<id>' requires Marrow SDK '<req>', but this SDK is <ver>. Update the mod or install Marrow matching '<req>'.` |
+| `CLOT_MC_MISMATCH` | `HostCoreRuntime.mountClots` | `Refused <file>: pack was fused for Minecraft <pack_mc>, but this instance runs Minecraft <host_mc>. Re-fuse with 'marrow fuse --mc <host_mc>' or launch a <pack_mc> instance.` |
+| `CLOT_ABI_MISMATCH` | `HostCoreRuntime.mountClots` | `Refused <file>: pack uses Marrow .bmod ABI v<pack_abi> (Marrow <pack_ver>), but this host expects ABI v<host_abi> (Marrow <host_ver>). Rebuild the pack or switch to Marrow <pack_ver>.` |
+| `LOADER_ERR_ABI` | `runtime/loader.blood` | `bmod ABI version mismatch` or `bmod SDK schema hash mismatch: got <got>, expected <want>` |
+| `ABI_SCHEMA_MISMATCH` | `HostCoreRuntime.init` | `Marrow ABI schema mismatch: java=<j> native=<n>` |
+| `WORLD_DOWNGRADE_REFUSED` | `HostCoreRuntime.onWorldLoad` | `Refused to open world '<name>': saved on Minecraft <saved_mc> (DataVersion <saved_dv>), cannot downgrade to <cur_mc> (DataVersion <cur_dv>). Open it with a <saved_mc> instance (or pass -Dmarrow.allowWorldDowngrade=true after backing up).` |
+| `NET_HANDSHAKE_MC` | `VersionPolicy.verifyHandshake` | `Incompatible Minecraft version: server is <srv_mc>, client is <cli_mc>.` |
+| `NET_HANDSHAKE_ABI` | `VersionPolicy.verifyHandshake` | `Incompatible Marrow network protocol: server is v<srv_abi>, client is v<cli_abi>. Update Marrow to match the server.` |
+| `NET_HANDSHAKE_PACK` | `VersionPolicy.verifyHandshake` | `Incompatible modpack: server requires pack <srv_hash>, client has <cli_hash>. Client-only mods are ignored; sync your instance to the server's modpack.` |
+
+## 9. Atomic Release Pipeline (`.github/workflows/release.yml`)
+
+Every `v*` tag push runs `.github/workflows/release.yml`:
+1. **Verify version:** Confirms tag `vX.Y.Z` matches `wire.MARROW_VERSION` (fails fast if someone forgot to bump it).
+2. **Build host JARs (with `com.marrow.mc264` bundled):** Downloads the official Mojang `26.4.1` `client.jar` (verified against SHA-1 `c51ee711a01fe08367403248f57ab6be85b372ac`) and compile-only libraries from Mojang's version manifest into a scratch directory (never committed or redistributed), runs `host/src/build-core.sh` with `MARROW_MC264_CP`, validates both JARs, and confirms `com/marrow/mc264/Mc264Adapter.class` is inside `marrow-agent-core.jar`.
+3. **Build native CLI + runtime (`--opt=2`):** Matrix across `linux-x86_64`, `macos-arm64`, and `windows-x86_64` using the pinned Blood toolchain (`0.0.19`). Packages `marrow-<tag>-<target>.{tar.gz,zip}` containing `bin/marrow(.exe)` and `lib/<runtime-lib>`.
+4. **Package SDK and metadata:** Produces `marrow-sdk-<tag>.tar.gz`, `marrow-agent-core.jar`, `marrow-bridge-core.jar`, `release.json`, and `SHA256SUMS`.
+5. **Publish GitHub Release:** Marks tags containing `-` as prerelease; stable tags become `releases/latest`.
+6. **Sync docs and registry:** Update `MarrowMC/registry/runtime.json` with the new release entry and dispatch `site.yml` so `marrowmc.com/docs`, `install.{sh,ps1}`, and `llms.txt` match the exact same `stable` release.
+
+## 10. Rollout Status
+
+- [x] `site/docs/specs/VERSIONING.md` written and locked.
+- [ ] `wire.MARROW_VERSION = "0.3.1"` + `cli.CLI_VERSION` + `VersionPolicy.MARROW_VERSION` unified.
+- [ ] `marrow.blood` `sdk:` field parsed, cloned, formatted, and enforced via `manifest.check_sdk_compat` in `marrow build`/`fuse`; `marrow new` + `marrow skill` + `examples/*` updated.
+- [ ] `MMET` v1 subtable emitted by `marrow fuse`, displayed by `marrow inspect`, and validated by `HostCoreRuntime.mountClots` (`CLOT_MC_MISMATCH`, `CLOT_ABI_MISMATCH`).
+- [ ] `VersionPolicy.java`: `<world>/.marrow/pack.lock.json` atomic save, downgrade refusal (`WORLD_DOWNGRADE_REFUSED`), upgrade/pack-change warnings, and `marrow:handshake` (`MHS1`) codec + verifier wired into `Mc264Adapter`.
+- [ ] `.github/workflows/release.yml` (prebuilt binaries + `com.marrow.mc264`-bundled `marrow-agent-core.jar` + SDK archive + `release.json` + `SHA256SUMS`).
+- [ ] `site/public/install.sh` and `site/public/install.ps1` switched to `stable` GitHub Release downloads with SHA-256 verification and side-by-side `runtimes/<ver>/` (with `MARROW_CHANNEL=nightly` source-build opt-in), plus `site/public/llms.txt` and honest `InstallModal.tsx` copy.
+- [ ] Delete unreleased `v0.3.0` tag, push `v0.3.1`, update `MarrowMC/registry/runtime.json`, and trigger `site.yml`.
+- [ ] **Deferred to `27.1`:** Split `com.marrow.mc264` into standalone `hosts/26.4.1-1/marrow-host-26.4.1.jar` and cut `release/x.y` LTS branch.
+- [ ] **Deferred to `1.0.0`:** Switch `SDK_SCHEMA_HASH` from exact match to append-only `(abi_major, abi_minor)` prefix compatibility.
