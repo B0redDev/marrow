@@ -1,0 +1,208 @@
+namespace marrow
+
+// Typed, runtime-anchored mod state and typed event wrappers (SDK v3).
+//
+// Replaces per-mod `std.hot.try_box_*` + `Core.state_handle_get`/`set`
+// boilerplate with a single 3-line lease API, and gives hooks typed event
+// structs plus an explicit `EventOutcome` instead of ambient mutation.
+
+/// Exclusive lease over a mod's persistent `T` state anchored in its `Core` slot.
+///
+/// Always return the lease with `state_release(move lease)` before the hook returns
+/// (for example via `defer marrow.state_release<MyState>(move lease)`).
+pub struct StateLease<T> {
+    /// Opaque `std.hot` shared-box handle (`0` when running against a non-persisting host).
+    pub handle: u64
+    /// Owned mutable state for the duration of the hook call.
+    pub value: T
+}
+
+/// Result of attempting to claim an existing mod state box without initializing one.
+pub enum StateClaim<T> {
+    /// Existing state box claimed exclusively for this call.
+    Ready { pub lease: StateLease<T> }
+    /// No state box is currently installed for this mod slot (or a stale foreign handle was cleared).
+    Missing
+    /// Another frame or re-entrant call currently holds the state box.
+    Busy
+}
+
+/// Attempts to claim the calling mod's existing `T` state box without allocating.
+pub fn state_try_claim<T: std.Storable>() -> StateClaim<T> needs { Core } {
+    let h: u64 = Core.state_handle_get()
+    if h == 0u64 {
+        return .Missing
+    }
+    match std.hot.try_box_claim<T>(h) {
+        .Claimed { value } => .Ready { lease: StateLease { handle: h, value: move value } },
+        .Busy => .Busy,
+        .Invalid => {
+            // Never drop a handle that belongs to a different type; just clear the slot.
+            Core.state_handle_set(0u64)
+            .Missing
+        },
+    }
+}
+
+/// Installs `initial` as the calling mod's persistent `T` state box and returns an exclusive lease.
+///
+/// Returns `.None` only if the newly installed box is concurrently claimed as busy.
+pub fn state_init<T: std.Storable>(move initial: T) -> Option<StateLease<T>> needs { Core } {
+    let new_h: u64 = match std.hot.try_box_new_shared<T>(move initial) {
+        .Ok(val) => val,
+        .Err(unboxed) => return .Some(StateLease { handle: 0u64, value: move unboxed }),
+    }
+    Core.state_handle_set(new_h)
+    if Core.state_handle_get() != new_h {
+        let .Some(inner) = std.hot.try_box_into_inner<T>(new_h) else { return .None }
+        return .Some(StateLease { handle: 0u64, value: move inner })
+    }
+    match std.hot.try_box_claim<T>(new_h) {
+        .Claimed { value } => .Some(StateLease { handle: new_h, value: move value }),
+        .Busy => .None,
+        .Invalid => {
+            Core.state_handle_set(0u64)
+            .None
+        },
+    }
+}
+
+/// Claims the calling mod's persistent `T` state box, calling `init` only on the first call.
+///
+/// Returns `.None` when the box is currently busy (re-entrant call).
+pub fn state_claim<T: std.Storable>(init: () -> T) -> Option<StateLease<T>> needs { Core } {
+    match state_try_claim<T>() {
+        .Ready { lease } => .Some(move lease),
+        .Busy => .None,
+        .Missing => state_init<T>(init()),
+    }
+}
+
+/// Returns an exclusive `StateLease<T>` back to the calling mod's persistent slot.
+pub fn state_release<T: std.Storable>(move lease: StateLease<T>) {
+    let StateLease { handle, value } = move lease
+    if handle != 0u64 {
+        let _: Option<T> = std.hot.try_box_put<T>(handle, move value)
+    }
+}
+
+/// Drops the calling mod's persistent `T` state box and resets its slot handle to `0`.
+///
+/// Safe and idempotent when empty, busy, or pointing at a foreign-type handle.
+pub fn state_drop<T: std.Storable>() needs { Core } {
+    let h: u64 = Core.state_handle_get()
+    if h == 0u64 {
+        return
+    }
+    match std.hot.try_box_claim<T>(h) {
+        .Claimed { value } => {
+            let _: Option<T> = std.hot.try_box_put<T>(h, move value)
+            let _: bool = std.hot.try_box_drop<T>(h)
+            Core.state_handle_set(0u64)
+        },
+        .Busy => {},
+        .Invalid => {
+            Core.state_handle_set(0u64)
+        },
+    }
+}
+
+/// Explicit return value for cancellable or modifying event hooks.
+@derive(Copy, Eq)
+pub enum EventOutcome {
+    /// Let vanilla and downstream mods continue unchanged.
+    Pass
+    /// Cancel the event (for example veto a block break, command, or damage hit).
+    Cancel
+    /// Allow the block break to proceed while suppressing vanilla loot drops.
+    SuppressDrops
+}
+
+/// Explicit return value for combat-damage hooks.
+@derive(Copy, Eq)
+pub enum DamageOutcome {
+    /// Keep the incoming damage amount unchanged.
+    Pass
+    /// Cancel the damage hit completely.
+    Cancel
+    /// Replace the incoming damage amount with `amount`.
+    Modify { pub amount: f32 }
+}
+
+/// Applies an `EventOutcome` to the active hook invocation.
+pub fn apply_event_outcome(outcome: EventOutcome) needs { Core } {
+    match outcome {
+        .Pass => {},
+        .Cancel => Core.cancel_event(),
+        .SuppressDrops => Core.suppress_vanilla_drops(),
+    }
+}
+
+/// Applies a `DamageOutcome` to the active combat-damage hook invocation.
+pub fn apply_damage_outcome(outcome: DamageOutcome) needs { Core, WorldWrite } {
+    match outcome {
+        .Pass => {},
+        .Cancel => Core.cancel_event(),
+        .Modify { amount } => WorldWrite.set_damage_out(amount),
+    }
+}
+
+@derive(Copy, Eq)
+priv struct StateTestBox {
+    pub count: u32
+    pub label_id: u64
+}
+
+@derive(Copy, Eq)
+priv struct StateTestOther {
+    pub flag: bool
+}
+
+test "state_claim_persists_isolates_types_and_drops" {
+    let sim = std.sync.Shared.new_mutex<SimState>(SimState.new())
+    provide { SimHostV2(sim) } {
+        assert state_try_claim<StateTestBox>() is .Missing
+
+        let .Some(l1) = state_claim<StateTestBox>(|| StateTestBox { count: 10u32, label_id: 7u64 }) else {
+            assert false
+            return
+        }
+        assert l1.handle != 0u64
+        assert l1.value.count == 10u32
+        // Re-entrant claim while held reports Busy.
+        assert state_try_claim<StateTestBox>() is .Busy
+        l1.value.count = 42u32
+        state_release<StateTestBox>(move l1)
+
+        // Second claim sees persisted mutation without re-running init.
+        let .Some(l2) = state_claim<StateTestBox>(|| StateTestBox { count: 999u32, label_id: 0u64 }) else {
+            assert false
+            return
+        }
+        assert l2.value.count == 42u32
+        assert l2.value.label_id == 7u64
+        state_release<StateTestBox>(move l2)
+
+        // Clean drop clears slot handle and is idempotent.
+        state_drop<StateTestBox>()
+        assert Core.state_handle_get() == 0u64
+        state_drop<StateTestBox>()
+
+        // Foreign-type handle is cleared without dropping the other type's box.
+        let .Ok(other_h) = std.hot.try_box_new_shared<StateTestOther>(StateTestOther { flag: true }) else {
+            assert false
+            return
+        }
+        Core.state_handle_set(other_h)
+        assert state_try_claim<StateTestBox>() is .Missing
+        assert Core.state_handle_get() == 0u64
+        assert std.hot.try_box_drop<StateTestOther>(other_h)
+
+        // EventOutcome & DamageOutcome helpers compile and apply cleanly.
+        apply_event_outcome(.Pass)
+        apply_event_outcome(.SuppressDrops)
+        apply_event_outcome(.Cancel)
+        apply_damage_outcome(.Modify { amount: 3.5f32 })
+    }
+    std.sync.Shared.release_mutex<SimState>(move sim)
+}
